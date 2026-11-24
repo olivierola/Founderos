@@ -23,6 +23,7 @@ import { judgeNeedsHuman, judgeSemanticLoop, recordDecision } from "../edge/_sha
 import type { TrailEntry } from "./bridge.ts";
 import type { BoundRun } from "./store.ts";
 import { legacyNameFor } from "./toolkit/catalogue.ts";
+import { quiet, quietAs, dbQuiet } from "./quiet.ts";
 
 type Admin = SupabaseClient;
 
@@ -113,7 +114,7 @@ export function createController(deps: ControllerDeps) {
   };
 
   const event = (run: BoundRun, kind: string, payload: Record<string, unknown>) =>
-    admin().from("internal_agent_run_events").insert({ run_id: run.runId, agent_id: run.agentId, kind, payload }).then(() => {}, () => {});
+    admin().from("internal_agent_run_events").insert({ run_id: run.runId, agent_id: run.agentId, kind, payload }).then(dbQuiet("harness/controller"), quiet("harness/controller"));
 
   return {
     /** Après chaque étape du run : les signaux, la décision, son application. */
@@ -157,7 +158,7 @@ export function createController(deps: ControllerDeps) {
       let loopSource: "signature" | "semantic" | null = loopDetected ? "signature" : null;
       if (!loopDetected && fresh.length >= 1 && info.steps - s.lastJudgeStep >= JUDGE_EVERY && s.recentSigs.length >= 6) {
         s.lastJudgeStep = info.steps;
-        if (await judgeSemanticLoop(pilotCtx, task, s.recentSigs, s.recentErrors).catch(() => false)) {
+        if (await judgeSemanticLoop(pilotCtx, task, s.recentSigs, s.recentErrors).catch(quietAs("harness/controller", false))) {
           loopDetected = true;
           loopSource = "semantic";
         }
@@ -186,7 +187,7 @@ export function createController(deps: ControllerDeps) {
       let decision = decideNext(signals);
       // AgentPilot : avant de replanifier, ce qui manque est-il hors de portée de l'agent ?
       if (decision.action === "replan") {
-        const needsHuman = await judgeNeedsHuman(pilotCtx, task, decision.reason, s.recentErrors, "").catch(() => false);
+        const needsHuman = await judgeNeedsHuman(pilotCtx, task, decision.reason, s.recentErrors, "").catch(quietAs("harness/controller", false));
         if (needsHuman) {
           signals.needsHuman = true;
           decision = decideNext(signals);
@@ -199,16 +200,16 @@ export function createController(deps: ControllerDeps) {
       switch (decision.action) {
         case "continue":
           // Un outil en panne ou des refus en série : la consigne part, sans replanifier.
-          if (steerText) await deps.steer(run.sessionId, steerText).catch(() => {});
+          if (steerText) await deps.steer(run.sessionId, steerText).catch(quiet("harness/controller"));
           // Les compteurs de ces consignes repartent de zéro : on ne la répète pas à chaque étape.
           if (signals.brokenTools.length) for (const t of signals.brokenTools) s.toolFails.set(t, 0);
           if (s.denialsConsecutive >= 3) s.denialsConsecutive = 0;
           return;
         case "replan": {
-          if (steerText) await deps.steer(run.sessionId, steerText).catch(() => {});
+          if (steerText) await deps.steer(run.sessionId, steerText).catch(quiet("harness/controller"));
           if (decision.consumesReplan) { s.replans++; s.errorCount = 0; s.stepsNoProgress = 0; s.sigCount = 0; s.recentSigs = []; }
           let escalated: string | null = null;
-          if (decision.escalateModel) escalated = await deps.escalate(run).catch(() => null);
+          if (decision.escalateModel) escalated = await deps.escalate(run).catch(quietAs("harness/controller", null));
           await event(run, "status", { message: `${decision.reason}${escalated ? ` Modèle de raisonnement pour la suite : ${escalated}.` : ""}` });
           break;
         }
@@ -217,7 +218,7 @@ export function createController(deps: ControllerDeps) {
           if (s.wrapupSent) {
             if (info.steps >= s.budgets.maxRounds * 1.25) {
               s.abort = `${decision.reason} L'agent n'a pas conclu après la consigne de fin : arrêt.`;
-              await deps.interrupt(run.sessionId).catch(() => {});
+              await deps.interrupt(run.sessionId).catch(quiet("harness/controller"));
             }
             return;
           }
@@ -225,13 +226,13 @@ export function createController(deps: ControllerDeps) {
           await deps.steer(run.sessionId, [
             steerText,
             `STOP : ${decision.reason} N'explore plus rien. Mets ta liste de tâches à jour une dernière fois (todowrite), enregistre ce qui est livrable, puis donne ta réponse finale : ce qui est FAIT, ce qui RESTE, et pourquoi.`,
-          ].filter(Boolean).join("\n\n")).catch(() => {});
+          ].filter(Boolean).join("\n\n")).catch(quiet("harness/controller"));
           await event(run, "status", { message: decision.reason });
           break;
         case "abort":
           s.abort = decision.reason;
           await event(run, "error", { error: decision.reason });
-          await deps.interrupt(run.sessionId).catch(() => {});
+          await deps.interrupt(run.sessionId).catch(quiet("harness/controller"));
           break;
       }
       await event(run, "loop", {

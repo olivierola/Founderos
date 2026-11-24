@@ -26,6 +26,7 @@ import { CONNECTOR_OPS_DOCTRINE } from "../edge/_shared/assistant-connectors.ts"
 import { defaultTimezone, renderClock } from "../edge/_shared/clock.ts";
 import { PROACTIVITY_DOCTRINE, ORCHESTRATOR_PROACTIVITY } from "../edge/_shared/proactivity.ts";
 import type { AgentRow } from "./context.ts";
+import { quietAs } from "../harness/quiet.ts";
 
 // Security operating doctrine — adapted from the strix pentesting agent prompt
 // (Apache-2.0). Injected ONLY for agents with a cybersecurity skill activated,
@@ -124,7 +125,7 @@ export async function rankSkills(
       ),
     },
     { subject: `${bySlug.size} skill(s)` },
-  ).catch(() => null);
+  ).catch(quietAs("agents/prompt", null));
   if (!verdict?.apply) return undefined;
 
   const answer = readChoice(verdict, "skill");

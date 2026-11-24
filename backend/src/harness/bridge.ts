@@ -20,6 +20,7 @@
 
 import type { OpenCodeHost } from "./host.ts";
 import type { BoundRun, HarnessStore } from "./store.ts";
+import { quiet, quietAs } from "./quiet.ts";
 
 type Ev = { type: string; data?: Record<string, any> };
 
@@ -199,10 +200,10 @@ export function startBridge(opencode: OpenCodeHost, store: HarnessStore, options
       });
       // Le plafond de dépense du run et les crédits de l'espace : au-delà, on arrête.
       if (options.overBudget && source === "step" && !s.ended) {
-        const reason = await options.overBudget(s.run, { costUsd: s.cost, tokensIn: s.tokensIn, tokensOut: s.tokensOut }).catch(() => null);
+        const reason = await options.overBudget(s.run, { costUsd: s.cost, tokensIn: s.tokensIn, tokensOut: s.tokensOut }).catch(quietAs("harness/bridge", null));
         if (reason) {
           await store.insertEvent(s.run.runId, s.run.agentId, "error", { error: reason });
-          await opencode.session.interrupt({ sessionID: s.run.sessionId }).catch(() => {});
+          await opencode.session.interrupt({ sessionID: s.run.sessionId }).catch(quiet("harness/bridge"));
         }
       }
     });
@@ -226,7 +227,7 @@ export function startBridge(opencode: OpenCodeHost, store: HarnessStore, options
           await store.updateRun(s.run.runId, {
             status: "failed", finished_at: new Date().toISOString(), live_output: null,
             error_message: `fin de run impossible : ${e instanceof Error ? e.message : String(e)}`.slice(0, 500),
-          }).catch(() => {});
+          }).catch(quiet("harness/bridge"));
         }
         if (next === "continue") {
           // Relancé dans la même session : un nouveau tour du même run.
@@ -416,15 +417,15 @@ export function startBridge(opencode: OpenCodeHost, store: HarnessStore, options
     if (!ids.length) return;
     store.cancelledAmong(ids).then(async (cancelled) => {
       for (const s of [...sessions.values()].filter((x) => cancelled.includes(x.run.runId))) {
-        await opencode.session.interrupt({ sessionID: s.run.sessionId }).catch(() => {});
+        await opencode.session.interrupt({ sessionID: s.run.sessionId }).catch(quiet("harness/bridge"));
       }
-    }).catch(() => {});
+    }).catch(quiet("harness/bridge"));
   }, options.cancelPollMs ?? 2000);
   // Une minuterie de surveillance ne doit pas, seule, garder le processus en vie.
   cancelTimer.unref?.();
 
   // Les runs en cours avant un redémarrage : réattachés.
-  void store.runningRuns().then((runs) => { for (const r of runs) if (!sessions.has(r.sessionId)) bind(r); }).catch(() => {});
+  void store.runningRuns().then((runs) => { for (const r of runs) if (!sessions.has(r.sessionId)) bind(r); }).catch(quiet("harness/bridge"));
 
   return {
     bind,

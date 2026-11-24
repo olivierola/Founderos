@@ -65,7 +65,7 @@ export function createApp(registry: EdgeRegistry = edgeFunctions, options: AppOp
     llmCallerStore.run({ userId }, next);
   });
 
-  // Le harnais OpenCode (PLATFORM=self, HARNESS_OPENCODE=1) prend les tours
+  // Le harnais OpenCode (éteint par HARNESS_OPENCODE=0) prend les tours
   // de chat des agents marqués « opencode » ; le reste passe, intact.
   app.use("/functions/v1", harnessRouter(harnessRuntime));
   // La passerelle des agents embarqués : leurs conteneurs, avec leur clé d'API.

@@ -20,6 +20,7 @@ import { primaryModel, resolveModelAlias, routeAlias } from "../edge/_shared/llm
 import { logLlmUsage } from "../edge/_shared/llm-tracking.ts";
 import { PROVIDER_ID, platformConnection } from "./agent-profile.ts";
 import type { Harness } from "./host.ts";
+import { quiet } from "./quiet.ts";
 
 export const EPHEMERAL_AGENT = "eph";
 
@@ -208,7 +209,7 @@ export async function runEphemeral(harness: Harness, input: EphemeralInput): Pro
   // Un nouvel outil, ou un modèle pas encore déclaré : l'instance relit ses définitions.
   const newModel = !fam.models.has(model);
   fam.models.add(model);
-  if (fresh.length || newModel) await fam.reload?.().catch(() => {});
+  if (fresh.length || newModel) await fam.reload?.().catch(quiet("harness/ephemeral"));
 
   const directory = await harness.agentDir(`ephemeral-${input.family}`);
   const session = await opencode.sessions.create({
@@ -248,7 +249,7 @@ export async function runEphemeral(harness: Harness, input: EphemeralInput): Pro
         tokensIn += Number(t.input) || 0;
         tokensOut += (Number(t.output) || 0) + (Number(t.reasoning) || 0);
         cost += Number(d.cost) || 0;
-        if (input.maxSteps && steps >= input.maxSteps) await opencode.session.interrupt({ sessionID: session.id }).catch(() => {});
+        if (input.maxSteps && steps >= input.maxSteps) await opencode.session.interrupt({ sessionID: session.id }).catch(quiet("harness/ephemeral"));
       }
       if (ev.type === "session.retry.scheduled") input.onNotice?.(`Nouvelle tentative : ${String(d.error?.message ?? "").slice(0, 200)}`);
       if (ev.type === "session.execution.succeeded") return;
@@ -266,7 +267,7 @@ export async function runEphemeral(harness: Harness, input: EphemeralInput): Pro
       new Promise<void>((resolve) => {
         timer = setTimeout(() => {
           failure = failure ?? "délai dépassé";
-          void opencode.session.interrupt({ sessionID: session.id }).catch(() => {});
+          void opencode.session.interrupt({ sessionID: session.id }).catch(quiet("harness/ephemeral"));
           resolve();
         }, timeout);
       }),
@@ -274,8 +275,8 @@ export async function runEphemeral(harness: Harness, input: EphemeralInput): Pro
   } finally {
     if (timer) clearTimeout(timer);
     sessions.delete(session.id);
-    await (stream as unknown as { return?: () => Promise<unknown> }).return?.().catch(() => {});
-    void opencode.session.remove({ sessionID: session.id }).catch(() => {});
+    await (stream as unknown as { return?: () => Promise<unknown> }).return?.().catch(quiet("harness/ephemeral"));
+    void opencode.session.remove({ sessionID: session.id }).catch(quiet("harness/ephemeral"));
   }
 
   const content = (lastAssistant ? texts.get(lastAssistant) ?? [] : []).join("\n\n").trim();
@@ -292,7 +293,7 @@ export async function runEphemeral(harness: Harness, input: EphemeralInput): Pro
       provider: result.provider, model, task: "chat_simple", feature: input.usage.feature,
       usage: result.usage,
       metadata: { harness: "opencode", ephemeral: input.family, ...(cost > 0 ? { billed_usd: result.costUsd } : {}), ...(input.usage.metadata ?? {}) },
-    }).catch(() => {});
+    }).catch(quiet("harness/ephemeral"));
   }
   return result;
 }

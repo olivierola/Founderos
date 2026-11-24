@@ -29,10 +29,21 @@ process.env.FUNCTIONS_URL = `http://localhost:${PORT}`;
 process.env.STORAGE_DIR = `${process.env.TEMP ?? "/tmp"}/founderos-evals-${process.pid}`;
 process.env.MGMT_PORT = "0";
 process.env.AGENT_EVALS = "1";
+/** La fausse passerelle de modèles du mode simulé (compatible OpenAI). */
+const LLM_PORT = PORT + 1;
 if (!live) {
   // Mode simulé : aucun appel sortant vers un vrai modèle ni un vrai service.
+  // Le harnais OpenCode passe par la connexion de la plateforme : elle pointe
+  // sur la fausse passerelle (startFakeModel), jamais sur OpenRouter ou Azure,
+  // même si backend/.env en porte les clés.
   process.env.DEEPSEEK_API_KEY = "eval";
-  for (const k of ["LLM_UPSTREAM", "AUTH_SMTP_HOST", "RESEND_API_KEY", "JINA_API_KEY", "TYPESAFE_API_KEY", "GROQ_API_KEY"]) delete process.env[k];
+  for (const k of ["AUTH_SMTP_HOST", "RESEND_API_KEY", "JINA_API_KEY", "TYPESAFE_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "AZURE_OPENAI_API_KEY", "RUNWARE_API_KEY"]) {
+    delete process.env[k];
+  }
+  Object.assign(process.env, {
+    LLM_UPSTREAM: "litellm", LLM_BASE_URL: `http://127.0.0.1:${LLM_PORT}/v1`, LLM_API_KEY: "eval",
+    LLM_MODEL_DEFAULT: "eval-std", LLM_MODEL_HEAVY: "eval-heavy", LLM_MODEL_LIGHT: "eval-light",
+  });
 }
 
 import type { AssertionResult, EvalContext, EvalDefinition, ModelReply, ModelRequest, ToolCallRecord, Turn } from "./harness.ts";
@@ -82,19 +93,55 @@ function completion(reply: ModelReply): Record<string, unknown> {
   };
 }
 
+/** Le tour d'un modèle simulé : le scénario pour une requête d'agent, un objet vide sinon. */
+function scriptedReply(body: { tools?: unknown[] } & Record<string, unknown>): ModelReply {
+  // La boucle d'outils de l'agent : le scénario répond. Les appels annexes
+  // (plan, contrat, classement, titre) reçoivent un objet vide, que le moteur
+  // traite comme « rien à ajouter ».
+  return Array.isArray(body.tools) && body.tools.length && currentModel
+    ? currentModel(modelRequest(body as never))
+    : { text: "{}" };
+}
+
+/** La passerelle compatible OpenAI du mode simulé : réponse simple, ou en flux (SSE) quand on la demande. */
+async function startFakeModel(): Promise<{ close(): Promise<void> }> {
+  const { createServer } = await import("node:http");
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => { raw += c; });
+    req.on("end", () => {
+      const body = raw ? JSON.parse(raw) : {};
+      const done = completion(scriptedReply(body)) as { choices: Array<{ message: Record<string, any>; finish_reason: string }>; usage: unknown };
+      if (!body.stream) {
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(done));
+        return;
+      }
+      const base = { id: "chatcmpl-eval", object: "chat.completion.chunk", created: 0, model: body.model };
+      const msg = done.choices[0].message;
+      const chunks: unknown[] = [];
+      if (msg.content) chunks.push({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: msg.content }, finish_reason: null }] });
+      (msg.tool_calls ?? []).forEach((c: Record<string, any>, index: number) => chunks.push({
+        ...base, choices: [{ index: 0, delta: { tool_calls: [{ index, ...c }] }, finish_reason: null }],
+      }));
+      chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: done.choices[0].finish_reason }] });
+      chunks.push({ ...base, choices: [], usage: done.usage });
+      res.setHeader("Content-Type", "text/event-stream");
+      for (const c of chunks) res.write(`data: ${JSON.stringify(c)}\n\n`);
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((r) => server.listen(LLM_PORT, "127.0.0.1", () => r()));
+  return { close: () => new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
+}
+
 const realFetch = globalThis.fetch;
 if (!live) {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (LLM_HOSTS.some((h) => url.startsWith(h))) {
       const body = JSON.parse(String(init?.body ?? "{}"));
-      // La boucle d'outils de l'agent : le scénario répond. Les appels annexes
-      // (plan, contrat, classement) reçoivent un objet vide, que le moteur
-      // traite comme « rien à ajouter ».
-      const reply: ModelReply = Array.isArray(body.tools) && body.tools.length && currentModel
-        ? currentModel(modelRequest(body))
-        : { text: "{}" };
-      return new Response(JSON.stringify(completion(reply)), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(completion(scriptedReply(body))), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return realFetch(input, init);
   }) as typeof fetch;
@@ -118,6 +165,7 @@ const TERMINAL = new Set(["succeeded", "failed", "cancelled", "awaiting_input"])
 const TURN_TIMEOUT_MS = 5 * 60_000;
 
 async function main(): Promise<number> {
+  const fakeModel = live ? null : await startFakeModel();
   const { env } = await import("../env.ts");
   const { startPlatform } = await import("../platform/platform.ts");
   const { createServer } = await import("../server.ts");
@@ -289,6 +337,7 @@ async function main(): Promise<number> {
 
   console.log(`\n${ran} éval(s) en mode ${live ? "réel" : "simulé"} : ${gateFailures} échec(s) bloquant(s), ${softFailures} indicatif(s).`);
   await stopEngine();
+  await fakeModel?.close();
   await new Promise<void>((r) => server.close(() => r()));
   await platform.close();
   return gateFailures > 0 || (strict && softFailures > 0) ? 1 : 0;

@@ -95,7 +95,7 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
       "insert into public.internal_agent_conversations (agent_id, workspace_id, project_id, title) values ($1, $2, $3, 'Acme') returning id",
       [id.agent, id.ws, id.project]))!.id;
     await platform.db.command(
-      "insert into public.internal_agent_messages (conversation_id, agent_id, role, content) values ($1, $2, 'user', 'Qui gère le client Acme ?')",
+      "insert into public.internal_agent_messages (conversation_id, agent_id, role, content) values ($1, $2, 'user', 'Trouve qui gère le client Acme, puis dis-moi son nom.')",
       [id.conv, id.agent]);
   });
 
@@ -147,7 +147,8 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     assert.match(system, /Tu es Ops/);
     assert.match(system, /<run_context mode=\\"chat\\">/);
     assert.doesNotMatch(system, /coding agent harness/);
-    // Le plan préalable passe par le palier lourd ; les titres, par le léger.
+    // Une demande en plusieurs étapes (needsPlan) : le plan préalable passe par
+    // le palier lourd ; les titres, par le léger.
     const isPlan = (r: Record<string, unknown>) => JSON.stringify(r.messages ?? "").includes("execution plan");
     assert.ok(llm.annex.some((r) => isPlan(r) && r.model === "e2e-heavy"), "le plan préalable sur le palier lourd");
     assert.ok(llm.annex.filter((r) => !isPlan(r)).every((r) => r.model === "e2e-light"), "les titres sur le palier léger");

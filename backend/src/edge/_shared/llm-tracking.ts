@@ -11,6 +11,24 @@
 import { createServiceClient } from "./supabase-admin.ts";
 import { estimateCostCents } from "./llm-pricing.ts";
 import { meterLlm } from "./metering.ts";
+import { upstreamKind } from "./llm-upstream.ts";
+
+/**
+ * Les fournisseurs « logiques » de l'ancien routage (deepseek, groq…) et le
+ * fournisseur interne du harnais. Quand le backend est épinglé sur un
+ * fournisseur (LLM_UPSTREAM), c'est lui qui a servi l'appel : la consommation
+ * le nomme. Jusqu'au 24/11/2026 elle notait « deepseek/gpt-5.6-terra » pour un
+ * appel servi par Azure, et « deepseek/…:free » pour OpenRouter.
+ */
+const ROUTED = new Set(["deepseek", "groq", "openai", "founderos", "opencode"]);
+
+/** Le fournisseur qui a réellement servi un appel. */
+export function servedBy(provider: string): string {
+  if (!ROUTED.has(provider)) return provider;
+  let kind = "";
+  try { kind = upstreamKind(); } catch { /* pas de fournisseur épinglé */ }
+  return kind || provider;
+}
 
 export interface LogLlmUsageInput {
   workspace_id?: string | null;
@@ -46,7 +64,7 @@ export async function logLlmUsage(input: LogLlmUsageInput): Promise<void> {
     await admin.from("llm_usage").insert({
       workspace_id: input.workspace_id ?? null,
       project_id: input.project_id ?? null,
-      provider: input.provider,
+      provider: servedBy(input.provider),
       model: input.model,
       task: input.task ?? null,
       feature: input.feature ?? null,
@@ -71,7 +89,7 @@ export async function logLlmUsage(input: LogLlmUsageInput): Promise<void> {
     project_id: input.project_id ?? null,
     run_id: asUuid(meta.run_id),
     agent_id: asUuid(meta.agent_id),
-    provider: input.provider,
+    provider: servedBy(input.provider),
     model: input.model,
     usage: input.usage,
     custom: input.custom,

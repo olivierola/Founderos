@@ -15,6 +15,7 @@ import { isMessagingProvider, sendMessagingText } from "../edge/_shared/messagin
 import { describeOutcome, feedbackCue, learnFromFeedback } from "../edge/_shared/agent-learning.ts";
 import { nextRunAt } from "./context.ts";
 import type { AgentRow } from "./context.ts";
+import { quiet, dbQuiet } from "../harness/quiet.ts";
 
 /**
  * The latest user message, read as feedback on the assistant message just
@@ -46,7 +47,7 @@ export async function learnFromChatMessage(
   if (line && currentRunId) {
     await admin.from("internal_agent_run_events")
       .insert({ run_id: currentRunId, agent_id: agentId, kind: "status", payload: { message: line, learning_id: outcome?.id } })
-      .then(() => {}, () => {});
+      .then(dbQuiet("agents/finalize"), quiet("agents/finalize"));
   }
 }
 
@@ -166,7 +167,7 @@ export async function finalizeMissionSuccess(
         createdBy: agent.created_by ?? null,
         parentLogEvent: async (kind, payload) => {
           await admin.from("internal_agent_run_events")
-            .insert({ run_id: runId, agent_id: agent.id, kind, payload }).then(() => {}, () => {});
+            .insert({ run_id: runId, agent_id: agent.id, kind, payload }).then(dbQuiet("agents/finalize"), quiet("agents/finalize"));
         },
       }, {
         subject: mission.title ?? "Bilan de mission",
@@ -234,7 +235,7 @@ export async function finalizeMissionSuccess(
           fetch(`${FUNCTIONS_URL}/functions/v1/internal-agent-a2a`, {
             method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
             body: JSON.stringify({ message_id: (rb as { id: string }).id }),
-          }).catch(() => {});
+          }).catch(quiet("agents/finalize"));
         }
       }
     } catch { /* best-effort */ }
@@ -297,7 +298,7 @@ export async function postMissionReportToChannel(
         thread_ts: m.external_thread_ref || undefined,
         text: `✅ Mission *${m.title}* terminée.\n\n${body}\n\n_(Livrables complets dans l'onglet Deliverables.)_`,
       }),
-    }).catch(() => {});
+    }).catch(quiet("agents/finalize"));
   } catch { /* best-effort */ }
 }
 
@@ -323,7 +324,7 @@ export async function postReplyToBoundChannel(
         workspace_id: convo.workspace_id, project_id: convo.project_id,
         channel_id: convo.inbox_channel_id, author_kind: "agent", agent_id: agent.id,
         body: text.slice(0, 12000),
-      }).then(() => {}, () => {});
+      }).then(dbQuiet("agents/finalize"), quiet("agents/finalize"));
     }
 
     // External channel (Slack thread / Teams conversation).
@@ -347,7 +348,7 @@ export async function postReplyToBoundChannel(
               thread_ts: convo.external_thread_ref || undefined,
               text: text.slice(0, 3500),
             }),
-          }).catch(() => {});
+          }).catch(quiet("agents/finalize"));
         }
       }
     }
@@ -471,11 +472,11 @@ export async function salvageReportDraft(
       run_id: runId, mission_id: state.mission_id ?? null, conversation_id: state.conversation_id,
       agent_id: agent.id, kind: "report", name: draft.title || "Rapport",
       content, summary: (draft.summary || draft.title || "Rapport").slice(0, 200),
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("agents/finalize"), quiet("agents/finalize"));
     await admin.from("internal_agent_run_events").insert({
       run_id: runId, agent_id: agent.id, kind: "status",
       payload: { message: `Rapport « ${draft.title || "Rapport"} » sauvegardé depuis les ${draft.sections.length} sections construites (le run s'est arrêté avant de le finaliser).` },
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("agents/finalize"), quiet("agents/finalize"));
     return true;
   } catch {
     return false; // best-effort salvage

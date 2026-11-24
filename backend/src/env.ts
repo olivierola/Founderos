@@ -96,9 +96,11 @@ export const env = {
       storageDir: process.env.STORAGE_DIR || "./.data/storage",
     }
     : null,
-  /** Le harnais OpenCode embarqué (docs/harness-opencode) : seulement en
-   *  PLATFORM=self, et seulement si HARNESS_OPENCODE=1. */
-  harness: platformMode === "self" && process.env.HARNESS_OPENCODE === "1"
+  /** Le harnais OpenCode embarqué (docs/harness-opencode), seul moteur des
+   *  agents depuis le 23/11/2026 : démarré dans les deux modes, éteint par
+   *  HARNESS_OPENCODE=0 (les runs répondent alors 503). Il lui faut un disque
+   *  qui dure (HARNESS_DIR) et un seul processus : voir deploy/helm/founderos. */
+  harness: process.env.HARNESS_OPENCODE !== "0"
     ? {
       dataDir: process.env.HARNESS_DIR || "./.data/opencode",
       /** Modèle par défaut des sessions (« fournisseur/modèle »), le temps

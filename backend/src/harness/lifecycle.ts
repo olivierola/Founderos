@@ -49,6 +49,7 @@ import type { RunOutcome, RunQuestion, TrailEntry } from "./bridge.ts";
 import { legacyNameFor } from "./toolkit/catalogue.ts";
 import { dropResearch, persistFindings } from "./research.ts";
 import { classifyFailure, connectionKeyOf, isProviderFailure, noteFailure, noteSuccess } from "./failures.ts";
+import { quiet, quietAs, dbQuiet } from "./quiet.ts";
 
 type Admin = SupabaseClient;
 
@@ -98,7 +99,7 @@ async function saveMeta(admin: Admin, run: BoundRun, patch: Partial<Meta>) {
 }
 
 const event = (admin: Admin, run: BoundRun, kind: string, payload: Record<string, unknown>) =>
-  admin.from("internal_agent_run_events").insert({ run_id: run.runId, agent_id: run.agentId, kind, payload }).then(() => {}, () => {});
+  admin.from("internal_agent_run_events").insert({ run_id: run.runId, agent_id: run.agentId, kind, payload }).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
 
 /** Les appels du run, avec le nom de l'ancien outil, pour les contrôles écrits pour lui. */
 function legacyTrail(trail: TrailEntry[]): ToolTrailEntry[] {
@@ -113,10 +114,10 @@ function legacyTrail(trail: TrailEntry[]): ToolTrailEntry[] {
 /** La tâche de salle et le workflow que sert ce run, clos avec son issue. */
 async function reportBindings(admin: Admin, meta: Meta, ok: boolean, output: string) {
   if (meta.mission_task?.task_id && meta.mission_task.mission_id) {
-    await completeMissionTask(admin as never, { missionId: meta.mission_task.mission_id, taskId: meta.mission_task.task_id, ok, output }).catch(() => {});
+    await completeMissionTask(admin as never, { missionId: meta.mission_task.mission_id, taskId: meta.mission_task.task_id, ok, output }).catch(quiet("harness/lifecycle"));
   }
   if (meta.workflow_run?.id) {
-    await completeWorkflowRun(admin as never, { workflowRunId: meta.workflow_run.id, ok, error: ok ? undefined : output }).catch(() => {});
+    await completeWorkflowRun(admin as never, { workflowRunId: meta.workflow_run.id, ok, error: ok ? undefined : output }).catch(quiet("harness/lifecycle"));
   }
 }
 
@@ -145,13 +146,13 @@ export function createLifecycle(deps: LifecycleDeps) {
         const verdict = await evaluateContract({
           admin: admin as never, runId: run.runId, contract: meta.contract, finalOutput: outcome.text,
           workspaceId: agent.workspace_id, projectId: agent.project_id,
-        }).catch(() => null);
+        }).catch(quietAs("harness/lifecycle", null));
         if (verdict) {
           gaps = verdict.gaps; hints = verdict.soft;
           if (verdict.pass) passed = verdict.results.filter((r) => !r.skipped).length;
         }
       } else if (mission) {
-        const legacy = await verifyMissionOutcome(admin as never, run.runId, mission as never, outcome.text).catch(() => null);
+        const legacy = await verifyMissionOutcome(admin as never, run.runId, mission as never, outcome.text).catch(quietAs("harness/lifecycle", null));
         if (legacy && !legacy.pass) gaps = [legacy.feedback || "Les critères d'acceptation ne sont pas tous satisfaits."];
       }
       // Les actions que la réponse ANNONCE doivent être prouvées par un appel réussi.
@@ -205,7 +206,7 @@ export function createLifecycle(deps: LifecycleDeps) {
     await admin.from("internal_agent_deliverables").insert({
       run_id: run.runId, mission_id: null, conversation_id: run.conversationId, agent_id: agent.id,
       kind: "markdown", name: "Rapport", content: body, summary: body.replace(/[#*`>_\n]+/g, " ").trim().slice(0, 200) || null,
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
     await event(admin, run, "status", { message: "Livrable matérialisé automatiquement (l'agent avait fini sans l'enregistrer)." });
   }
 
@@ -226,7 +227,7 @@ export function createLifecycle(deps: LifecycleDeps) {
         goal: meta.contract?.goal || meta.task || "",
         output: final,
         actions: [...new Set(outcome.trail.map((t) => legacyNameFor(t.name, t.args)))],
-      }).catch(() => []);
+      }).catch(quietAs("harness/lifecycle", []));
       if (proposals.length) {
         final += proposalsFooter(proposals);
         await event(admin, run, "status", { message: `💡 ${proposals.length} initiative(s) déposée(s) dans le backlog : ${proposals.map((p) => p.title).join(" · ")}.` });
@@ -263,19 +264,19 @@ export function createLifecycle(deps: LifecycleDeps) {
           task: "chat_simple", feature: kind === "a2a" ? "internal-agent-a2a" : "internal-agent-workflow", billable: false,
           usage: { prompt_tokens: stats.tokIn, completion_tokens: stats.tokOut, total_tokens: stats.tokIn + stats.tokOut },
           metadata: { run_id: run.runId, agent_id: agent.id, mode: kind },
-        }).catch(() => {});
+        }).catch(quiet("harness/lifecycle"));
       }
       await reportBindings(admin, meta, true, final);
     }
     remember(run.runId, "succeeded", final);
     // Ce que le run a trouvé en cherchant devient une mémoire pour la prochaine fois.
-    await persistFindings(run.runId).catch(() => {});
+    await persistFindings(run.runId).catch(quiet("harness/lifecycle"));
     if (content) captureKnowledgeInBackground(admin as never, {
       workspaceId: agent.workspace_id, projectId: agent.project_id, agentId: agent.id, runId: run.runId,
       text: final, context: kind === "mission" ? `Mission : ${mission?.title ?? ""}` : String(meta.task ?? "").slice(0, 1500),
     });
     // Une personne a écrit pendant ce tour sans le piloter : son tour commence.
-    if (run.conversationId) await startDeferredTurn(admin as never, run.runId).catch(() => false);
+    if (run.conversationId) await startDeferredTurn(admin as never, run.runId).catch(quietAs("harness/lifecycle", false));
     return "done";
   }
 
@@ -293,27 +294,27 @@ export function createLifecycle(deps: LifecycleDeps) {
       tokens_in: outcome.tokensIn, tokens_out: outcome.tokensOut, cost_usd: outcome.costUsd, action_count: outcome.toolCalls,
     }).eq("id", run.runId);
     // À part : une base sans 0320 ne doit pas empêcher le run d'être clos.
-    await admin.from("internal_agent_runs").update({ failure_kind: failure.kind }).eq("id", run.runId).then(() => {}, () => {});
+    await admin.from("internal_agent_runs").update({ failure_kind: failure.kind }).eq("id", run.runId).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
     if (meta.room && agent) {
-      await closeRoomMessage(admin as never, agent, meta.room, run.runId, `⚠️ ${message}`, "failed").catch(() => {});
+      await closeRoomMessage(admin as never, agent, meta.room, run.runId, `⚠️ ${message}`, "failed").catch(quiet("harness/lifecycle"));
     } else if (run.conversationId) {
       const text = `⚠️ Le run a échoué : ${message}`;
       await admin.from("internal_agent_messages").insert({
         conversation_id: run.conversationId, agent_id: run.agentId, role: "assistant", content: text, run_id: run.runId,
         tokens_in: outcome.tokensIn, tokens_out: outcome.tokensOut, cost_usd: outcome.costUsd,
-      }).then(() => {}, () => {});
-      await admin.from("internal_agent_conversations").update({ updated_at: new Date().toISOString() }).eq("id", run.conversationId).then(() => {}, () => {});
-      if (agent) await postReplyToBoundChannel(admin as never, agent, run.conversationId, text).catch(() => {});
+      }).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
+      await admin.from("internal_agent_conversations").update({ updated_at: new Date().toISOString() }).eq("id", run.conversationId).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
+      if (agent) await postReplyToBoundChannel(admin as never, agent, run.conversationId, text).catch(quiet("harness/lifecycle"));
     }
     if (meta.mission_id) {
-      await admin.from("internal_agent_missions").update({ board_column: "todo" }).eq("id", meta.mission_id).eq("board_column", "in_progress").then(() => {}, () => {});
+      await admin.from("internal_agent_missions").update({ board_column: "todo" }).eq("id", meta.mission_id).eq("board_column", "in_progress").then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
     }
     await reportBindings(admin, meta, false, message);
     if (agent) {
       await recordRunIncident(admin as never, agent, run.runId, {
         title: isProviderFailure(failure.kind) ? "Fournisseur de modèles indisponible" : "Échec d'exécution du run",
         description: message.slice(0, 1500), category: "other", severity: "medium",
-      }).catch(() => {});
+      }).catch(quiet("harness/lifecycle"));
     }
     remember(run.runId, "failed", message);
     dropResearch(run.runId);
@@ -322,9 +323,9 @@ export function createLifecycle(deps: LifecycleDeps) {
   async function cancel(admin: Admin, run: BoundRun, agent: AgentRow | null) {
     const meta = metaOf(run);
     await admin.from("internal_agent_runs").update({ status: "cancelled", finished_at: new Date().toISOString(), live_output: null }).eq("id", run.runId);
-    if (meta.room && agent) await closeRoomMessage(admin as never, agent, meta.room, run.runId, "Run annulé.", "failed").catch(() => {});
+    if (meta.room && agent) await closeRoomMessage(admin as never, agent, meta.room, run.runId, "Run annulé.", "failed").catch(quiet("harness/lifecycle"));
     if (meta.mission_id) {
-      await admin.from("internal_agent_missions").update({ board_column: "todo" }).eq("id", meta.mission_id).eq("board_column", "in_progress").then(() => {}, () => {});
+      await admin.from("internal_agent_missions").update({ board_column: "todo" }).eq("id", meta.mission_id).eq("board_column", "in_progress").then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
     }
     await reportBindings(admin, meta, false, "Run annulé.");
     remember(run.runId, "cancelled", "Run annulé.");
@@ -334,7 +335,7 @@ export function createLifecycle(deps: LifecycleDeps) {
   return {
     async settle(run: BoundRun, outcome: RunOutcome, opts: { content?: boolean } = {}): Promise<"done" | "continue"> {
       const admin = createServiceClient() as unknown as Admin;
-      const agent = await loadAgentAndTools(run.agentId).then((r) => r.agent).catch(() => null);
+      const agent = await loadAgentAndTools(run.agentId).then((r) => r.agent).catch(quietAs("harness/lifecycle", null));
       if (outcome.status === "succeeded") {
         if (agent) noteSuccess(connectionKeyOf(agent));
         if (!agent) {
@@ -371,26 +372,26 @@ export function createLifecycle(deps: LifecycleDeps) {
       }).eq("id", run.runId);
       await event(admin, run, "question", { question, options });
       const meta = metaOf(run);
-      const agent = await loadAgentAndTools(run.agentId).then((r) => r.agent).catch(() => null);
+      const agent = await loadAgentAndTools(run.agentId).then((r) => r.agent).catch(quietAs("harness/lifecycle", null));
       if (run.conversationId) {
         await admin.from("internal_agent_messages").insert({
           conversation_id: run.conversationId, agent_id: run.agentId, role: "assistant", content: question, run_id: run.runId,
           ui_blocks: options.length ? [{ component: "options", props: { question, options } }] : null,
-        }).then(() => {}, () => {});
-        await admin.from("internal_agent_conversations").update({ updated_at: new Date().toISOString() }).eq("id", run.conversationId).then(() => {}, () => {});
-        if (agent) await postReplyToBoundChannel(admin as never, agent, run.conversationId, [question, ...options.map((o) => `• ${o}`)].join("\n")).catch(() => {});
+        }).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
+        await admin.from("internal_agent_conversations").update({ updated_at: new Date().toISOString() }).eq("id", run.conversationId).then(dbQuiet("harness/lifecycle"), quiet("harness/lifecycle"));
+        if (agent) await postReplyToBoundChannel(admin as never, agent, run.conversationId, [question, ...options.map((o) => `• ${o}`)].join("\n")).catch(quiet("harness/lifecycle"));
       } else if (meta.room && agent) {
-        await closeRoomMessage(admin as never, agent, meta.room, run.runId, question, "done").catch(() => {});
+        await closeRoomMessage(admin as never, agent, meta.room, run.runId, question, "done").catch(quiet("harness/lifecycle"));
       }
     },
 
     /** Le plafond de dépense du run et les crédits de l'espace, après chaque étape. */
     async overBudget(run: BoundRun): Promise<string | null> {
-      const budget = await checkRunBudget(run.runId).catch(() => null);
+      const budget = await checkRunBudget(run.runId).catch(quietAs("harness/lifecycle", null));
       if (budget?.exceeded) {
         return `Plafond de l'offre atteint pour cette exécution (${Math.round(budget.credits)} crédits, maximum ${budget.cap}). Relancez en découpant la mission, ou passez à une offre supérieure.`;
       }
-      const credits = await checkQuota(run.workspaceId, "credits").catch(() => null);
+      const credits = await checkQuota(run.workspaceId, "credits").catch(quietAs("harness/lifecycle", null));
       if (credits && !credits.allowed) return credits.reason ?? "Crédits IA épuisés pour cette période.";
       return null;
     },

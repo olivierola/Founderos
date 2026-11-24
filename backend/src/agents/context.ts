@@ -21,6 +21,7 @@ import { applyPoolToToolRows, loadPoolScope } from "../edge/_shared/resource-poo
 import { loadAgentMachine } from "../edge/_shared/team-machine.ts";
 import { loadRunMcpServers } from "../edge/_shared/mcp-servers.ts";
 import { insertArtifact, generateArtifactImage, isDocKind } from "../edge/_shared/artifact-content.ts";
+import { quiet, quietAs, dbQuiet } from "../harness/quiet.ts";
 
 
 export interface AgentRow {
@@ -244,16 +245,16 @@ export async function prepareAgentToolset(agentId: string, opts: {
   const admin = createServiceClient();
   const { agent, tools } = await loadAgentAndTools(agentId);
   const [agentEndpoint, skills, mcpServers, customConnectors, poolScope, dashboards, machine, composioApps] = await Promise.all([
-    resolveAgentEndpoint(admin, agent).catch(() => undefined),
+    resolveAgentEndpoint(admin, agent).catch(quietAs("agents/context", undefined)),
     loadActivatedSkills(admin, agent.id),
-    loadRunMcpServers(admin, agent.id, opts.runId).catch(() => []),
+    loadRunMcpServers(admin, agent.id, opts.runId).catch(quietAs("agents/context", [])),
     loadCustomConnectorSnapshots(admin, {
       agentId: agent.id, projectId: agent.project_id, serviceDashboardId: agent.service_dashboard_id ?? null,
-    }).catch(() => []),
+    }).catch(quietAs("agents/context", [])),
     loadPoolScope(admin, agent.id),
-    loadAgentDashboards(admin, agent.id).catch(() => []),
-    loadAgentMachine(admin, agent).catch(() => null),
-    loadComposioApps(admin, agent).catch(() => []),
+    loadAgentDashboards(admin, agent.id).catch(quietAs("agents/context", [])),
+    loadAgentMachine(admin, agent).catch(quietAs("agents/context", null)),
+    loadComposioApps(admin, agent).catch(quietAs("agents/context", [])),
   ]);
   const ctx = makeToolContext({
     admin, agent, runId: opts.runId, missionId: null, conversationId: opts.conversationId ?? null, delegationDepth: 0,
@@ -392,7 +393,7 @@ export function makeToolContext(opts: {
     if (!runId) return;
     await admin.from("internal_agent_run_events").insert({
       run_id: runId, agent_id: agent.id, kind, payload,
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("agents/context"), quiet("agents/context"));
   };
   return {
     admin,
@@ -462,12 +463,12 @@ export function makeToolContext(opts: {
       const id = (row as { id?: string } | null)?.id;
       if (error || !id) {
         const why = error?.message ?? "aucune ligne écrite";
-        await writeEvent("error", { error: `Enregistrement du livrable « ${d.name} » impossible : ${why}` }).catch(() => {});
+        await writeEvent("error", { error: `Enregistrement du livrable « ${d.name} » impossible : ${why}` }).catch(quiet("agents/context"));
         throw new Error(`enregistrement impossible : ${why}`);
       }
       await writeEvent("ui", {
         block: { component: "deliverable", props: { id, name: d.name, kind: d.kind, agentId: agent.id } },
-      }).catch(() => {});
+      }).catch(quiet("agents/context"));
     },
     // Outside a room there is no inline card, but the artifact itself must be
     // IDENTICAL to the one a room turn produces: same parsing, same storage,

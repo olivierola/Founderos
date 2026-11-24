@@ -22,6 +22,7 @@ import { advanceRoomMission } from "../edge/_shared/room-orchestrator.ts";
 import { backfillKnowledge, designAgent, handleMobile } from "../agents/extras.ts";
 import { RunRequestError, startAgentRun } from "./runs.ts";
 import type { HarnessRuntime } from "./runtime.ts";
+import { quietAs } from "./quiet.ts";
 
 /** Une réponse d'edge function (Response) recopiée dans Express. */
 async function sendResponse(res: Response, r: globalThis.Response) {
@@ -95,7 +96,7 @@ export function harnessRouter(runtime: () => HarnessRuntime | null): Router {
       if (!rt) return res.status(503).json({ error: "le moteur d'agents (harnais OpenCode) n'est pas démarré" });
       const agentId = typeof body.agent_id === "string" ? body.agent_id : "";
       if (!agentId) return res.status(400).json({ error: "Missing agent_id or mode" });
-      const agent = await rt.store.agent(agentId).catch(() => null);
+      const agent = await rt.store.agent(agentId).catch(quietAs("harness/route", null));
       if (!agent) return res.status(404).json({ error: "agent introuvable" });
 
       let userId: string | null = null;

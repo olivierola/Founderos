@@ -37,6 +37,7 @@ import { guardPrompt } from "./guard.ts";
 import { runResult } from "./lifecycle.ts";
 import type { HarnessRuntime } from "./runtime.ts";
 import { triggeredVia, type HarnessAgent, type RunKind } from "./store.ts";
+import { quiet, quietAs, dbQuiet } from "./quiet.ts";
 
 type Admin = SupabaseClient;
 
@@ -69,6 +70,27 @@ export interface AgentRunInput {
 const SMALL_TALK = /^\s*(hey|hello|hi|salut|coucou|bonjour|bonsoir|yo|ça va|ca va|merci|thanks|thank you|top|super|parfait|cool)\b/i;
 const CONTINUATION = /^\s*(continue|continu|poursuis|reprends?|resume|go on|keep going|next|suite|encore|vas[-\s]?y|ok\b)/i;
 
+/** Plusieurs actions enchaînées dans une même demande (« analyse… puis envoie… »). */
+const CHAINED = /\b(puis|ensuite|et enfin|then|and then|after that)\b|\bet (envoie|publie|cr[ée]e|pr[ée]pare|r[ée]dige|analyse|mets?|fais|lance|partage|compare)\b/i;
+
+/**
+ * Un tour de chat qui mérite un plan et un contrat : un vrai travail en
+ * plusieurs étapes, ou la reprise d'un travail en cours. Le plan part sur le
+ * palier lourd et le contrat sur le palier léger, chez le même fournisseur que
+ * l'agent : deux appels de plus, sur le même quota, à chaque tour. Une question
+ * ou une demande simple s'en passe ; l'agent tient alors sa liste lui-même
+ * (todowrite), et les affirmations sans preuve restent vérifiées à la fin
+ * (lifecycle.ts, findUnbackedClaims), contrat ou pas.
+ */
+export function needsPlan(text: string, continuation = false): boolean {
+  const t = text.trim();
+  if (!t || (t.length <= 40 && SMALL_TALK.test(t))) return false;
+  if (continuation) return true;
+  if (/\n\s*([-*•]|\d+[.)])\s/.test(t)) return true;
+  if (t.length >= 160) return true;
+  return CHAINED.test(t);
+}
+
 /** Le sujet d'un message : les pages jointes depuis le navigateur réduites à leur titre. */
 export function focusOf(text: string): string {
   return text.replace(
@@ -83,7 +105,7 @@ export function focusOf(text: string): string {
  * entrent dans le contexte du run ; sans machine, l'agent le sait et le dit.
  */
 async function machineNotes(admin: Admin, agent: AgentRow): Promise<string> {
-  const machine = await loadAgentMachine(admin as never, agent).catch(() => null);
+  const machine = await loadAgentMachine(admin as never, agent).catch(quietAs("harness/runs", null));
   if (!machine) {
     return "## Machine\nAucune machine d'équipe ne t'est attribuée : tu n'as ni commande, ni code, ni fichiers à exécuter. Si on te le demande, dis-le simplement : un humain peut t'en donner une (Machines, Attributions), pour toi seul ou pour ton équipe. N'utilise jamais le navigateur de la personne à la place.";
   }
@@ -94,13 +116,13 @@ async function machineNotes(admin: Admin, agent: AgentRow): Promise<string> {
 async function gather(admin: Admin, agent: AgentRow, runId: string | null, task: string) {
   const focus = focusOf(task);
   const [memory, teamMemory, skills, recentWork, machine] = await Promise.all([
-    loadMemorySection(admin as never, agent.id, focus || undefined).catch(() => ""),
-    loadTeamMemorySection(admin as never, agent.project_id, agent.service_dashboard_id ?? null).catch(() => ""),
-    loadActivatedSkills(admin as never, agent.id).catch(() => []),
-    loadRecentWorkSection(admin as never, agent.id).catch(() => ""),
-    machineNotes(admin, agent).catch(() => ""),
+    loadMemorySection(admin as never, agent.id, focus || undefined).catch(quietAs("harness/runs", "")),
+    loadTeamMemorySection(admin as never, agent.project_id, agent.service_dashboard_id ?? null).catch(quietAs("harness/runs", "")),
+    loadActivatedSkills(admin as never, agent.id).catch(quietAs("harness/runs", [])),
+    loadRecentWorkSection(admin as never, agent.id).catch(quietAs("harness/runs", "")),
+    machineNotes(admin, agent).catch(quietAs("harness/runs", "")),
   ]);
-  const skillBoost = await rankSkills({ admin: admin as never, workspaceId: agent.workspace_id, projectId: agent.project_id, runId }, skills as never, focus).catch(() => undefined);
+  const skillBoost = await rankSkills({ admin: admin as never, workspaceId: agent.workspace_id, projectId: agent.project_id, runId }, skills as never, focus).catch(quietAs("harness/runs", undefined));
   return { focus, memory, teamMemory, skills, recentWork, machine, skillBoost };
 }
 
@@ -144,7 +166,7 @@ function plannerTools(rt: HarnessRuntime, agentId: string): Array<{ name: string
 async function planFor(rt: HarnessRuntime, agent: AgentRow, task: string, context: string) {
   const planned = await produceExecutionPlan({
     agent, toolDefs: plannerTools(rt, agent.id), taskText: task, contextText: context,
-  }).catch(() => null);
+  }).catch(quietAs("harness/runs", null));
   if (!planned) return null;
   const block = [
     "## Ton plan (préparé avant de commencer)",
@@ -161,8 +183,8 @@ async function recordPlan(admin: Admin, runId: string, agentId: string, planned:
   await admin.from("internal_agent_run_events").insert([
     { run_id: runId, agent_id: agentId, kind: "plan", payload: { plan: planned.plan, markdown: planned.markdown } },
     { run_id: runId, agent_id: agentId, kind: "todos", payload: { todos } },
-  ]).then(() => {}, () => {});
-  await admin.from("internal_agent_runs").update({ todos }).eq("id", runId).then(() => {}, () => {});
+  ]).then(dbQuiet("harness/runs"), quiet("harness/runs"));
+  await admin.from("internal_agent_runs").update({ todos }).eq("id", runId).then(dbQuiet("harness/runs"), quiet("harness/runs"));
 }
 
 /** Un run qui ne part pas (garde-fou, connexion qui refroidit) : clos en échec, avec la raison là où on l'attend. */
@@ -182,13 +204,13 @@ async function refuse(rt: HarnessRuntime, admin: Admin, agent: HarnessAgent, inp
     status: "failed", finished_at: new Date().toISOString(), error_message: message.slice(0, 500),
   }).eq("id", runId);
   // À part : une base sans 0320 ne doit pas empêcher le run d'être clos.
-  await admin.from("internal_agent_runs").update({ failure_kind: failureKind }).eq("id", runId).then(() => {}, () => {});
+  await admin.from("internal_agent_runs").update({ failure_kind: failureKind }).eq("id", runId).then(dbQuiet("harness/runs"), quiet("harness/runs"));
   await admin.from("internal_agent_run_events").insert({ run_id: runId, agent_id: agent.id, kind: "error", payload: { error: message, failure_kind: failureKind } });
   if (input.conversationId) {
     await admin.from("internal_agent_messages").insert({
       conversation_id: input.conversationId, agent_id: agent.id, role: "assistant", content: `⚠️ ${message}`, run_id: runId,
     });
-    await rt.store.touchConversation(input.conversationId).catch(() => {});
+    await rt.store.touchConversation(input.conversationId).catch(quiet("harness/runs"));
   }
   return { ok: true, run_id: runId, queued: true };
 }
@@ -228,12 +250,12 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
     const history = await rt.store.recentMessages(conversationId, 13);
     const text = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
     // Ce tour appartient à l'auteur du message qui l'ouvre (turn-principal.ts).
-    await claimTurn(admin as never, conversationId).catch(() => null);
-    const blocked = await guardPrompt(admin, row, "", text).catch(() => null);
+    await claimTurn(admin as never, conversationId).catch(quietAs("harness/runs", null));
+    const blocked = await guardPrompt(admin, row, "", text).catch(quietAs("harness/runs", null));
     if (blocked) return refuse(rt, admin, agent, input, blocked);
 
     const extra: string[] = [];
-    if (await isCompanionConversation(admin as never, conversationId).catch(() => false)) extra.push(COMPANION_NOTE);
+    if (await isCompanionConversation(admin as never, conversationId).catch(quietAs("harness/runs", false))) extra.push(COMPANION_NOTE);
     const trimmed = text.trim();
     const continuation = CONTINUATION.test(trimmed);
     if (!continuation && trimmed.length <= 40 && SMALL_TALK.test(trimmed)) {
@@ -242,7 +264,7 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
     const g = await gather(admin, row, null, text);
     let contract: SuccessContract | null = null;
     let planned: Awaited<ReturnType<typeof planFor>> = null;
-    if ((trimmed.length >= 24 || continuation) && !SMALL_TALK.test(trimmed)) {
+    if (needsPlan(trimmed, continuation)) {
       // Sur « continue », le planificateur voit le tour précédent : il planifie la suite, pas le tout.
       const prevReply = continuation ? [...history].reverse().find((m) => m.role === "assistant")?.content ?? "" : "";
       const planContext = [g.memory, g.teamMemory, prevReply ? `# Travail déjà en cours dans cette conversation (REPRENDS, ne recommence pas)\nTon tour précédent :\n${prevReply.slice(0, 1800)}` : ""]
@@ -251,7 +273,8 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
         ? `${trimmed}\n\n(La personne te demande de CONTINUER le travail en cours dans cette conversation. Planifie seulement les étapes restantes : vérifie d'abord ce qui existe, puis reprends à la première étape non faite.)`
         : trimmed;
       planned = await planFor(rt, row, planTask, planContext);
-      contract = await deriveContract({ source: "chat", goal: trimmed.slice(0, 800), doneWhen: planned?.plan.done_when ?? null, hasTodos: true }).catch(() => null);
+      // Le contrat se tire du plan : sans plan, pas de critère à vérifier.
+      if (planned) contract = await deriveContract({ source: "chat", goal: trimmed.slice(0, 800), doneWhen: planned.plan.done_when ?? null, hasTodos: true }).catch(quietAs("harness/runs", null));
     }
     const context = contextOf("chat", g, [...extra, planned?.block ?? ""]);
     const out = await startChatTurn(deps, {
@@ -264,7 +287,7 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
       await admin.from("internal_agent_run_events").insert({
         run_id: out.run_id, agent_id: agent.id, kind: "loop",
         payload: { phase: "contract", goal: contract.goal, checks: contract.checks.map((c) => ({ label: c.label, kind: c.kind, required: c.required !== false })) },
-      }).then(() => {}, () => {});
+      }).then(dbQuiet("harness/runs"), quiet("harness/runs"));
     }
     learnInBackground(learnFromChatMessage(admin as never, agent.id, conversationId, out.run_id));
     return out;
@@ -283,7 +306,7 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
     const mission = m as MissionRow | null;
     if (!mission) throw new RunRequestError(404, "mission introuvable");
     const prompt = await buildMissionPrompt(admin, r.id, r, mission);
-    const blocked = await guardPrompt(admin, row, r.id, prompt).catch(() => null);
+    const blocked = await guardPrompt(admin, row, r.id, prompt).catch(quietAs("harness/runs", null));
     if (blocked) {
       await admin.from("internal_agent_missions").update({ board_column: "todo" }).eq("id", mission.id).eq("board_column", "in_progress");
       return refuse(rt, admin, agent, input, blocked);
@@ -301,7 +324,7 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
       acceptanceCriteria: mission.acceptance_criteria,
       expectedDeliverables: Array.isArray(mission.expected_deliverables) ? mission.expected_deliverables as never : [],
       hasTodos: true,
-    }).catch(() => null);
+    }).catch(quietAs("harness/runs", null));
     const context = contextOf("mission", g, [input.extraContext ?? "", planned?.block ?? ""]);
     const out = await startTaskRun(deps, {
       agent, kind: "mission", runId: r.id, text: prompt, unattended: true, runContext: context,
@@ -312,13 +335,13 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
     await admin.from("internal_agent_run_events").insert({
       run_id: out.run_id, agent_id: agent.id, kind: "log",
       payload: { message: `Mission lancée : budget ${row.max_steps} étapes, ${row.max_run_cost_usd} $.` },
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("harness/runs"), quiet("harness/runs"));
     if (planned) await recordPlan(admin, out.run_id, agent.id, planned);
     if (contract) {
       await admin.from("internal_agent_run_events").insert({
         run_id: out.run_id, agent_id: agent.id, kind: "loop",
         payload: { phase: "contract", goal: contract.goal, checks: contract.checks.map((c) => ({ label: c.label, kind: c.kind, required: c.required !== false })) },
-      }).then(() => {}, () => {});
+      }).then(dbQuiet("harness/runs"), quiet("harness/runs"));
     }
     return out;
   }
@@ -326,7 +349,7 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
   // Salle, workflow, collègue : la consigne vient de l'appelant.
   const text = String(input.text ?? "").trim();
   if (!text) throw new RunRequestError(400, "consigne vide");
-  const blocked = await guardPrompt(admin, row, input.runId ?? "", text).catch(() => null);
+  const blocked = await guardPrompt(admin, row, input.runId ?? "", text).catch(quietAs("harness/runs", null));
   if (blocked) return refuse(rt, admin, agent, input, blocked);
   const context = await runContext(admin, row, input.runId ?? null, input.kind, text, input.extraContext ? [input.extraContext] : []);
   return startTaskRun(deps, {
@@ -358,7 +381,7 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
     await admin.from("internal_agent_run_events").insert({
       run_id: runId, agent_id: agent.id, kind: "status",
       payload: { message: "Agent embarqué : aucune instance en ligne pour l'instant, le travail attend que son conteneur le prenne." },
-    }).then(() => {}, () => {});
+    }).then(dbQuiet("harness/runs"), quiet("harness/runs"));
   };
 
   if (input.kind === "chat") {
@@ -372,11 +395,11 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
     }
     const history = await rt.store.recentMessages(conversationId, 13);
     const text = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
-    const blocked = await guardPrompt(admin, row, "", text).catch(() => null);
+    const blocked = await guardPrompt(admin, row, "", text).catch(quietAs("harness/runs", null));
     if (blocked) return refuse(rt, admin, agent, input, blocked);
     const trimmed = text.trim();
-    const contract = trimmed.length >= 24
-      ? await deriveContract({ source: "chat", goal: trimmed.slice(0, 800), hasTodos: true }).catch(() => null)
+    const contract = needsPlan(trimmed)
+      ? await deriveContract({ source: "chat", goal: trimmed.slice(0, 800), hasTodos: true }).catch(quietAs("harness/runs", null))
       : null;
     const context = await runContext(admin, row, null, "chat", text, []);
     const meta = { kind: "chat", task: trimmed.slice(0, 2000), contract, embedded: true };
@@ -406,7 +429,7 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
     const mission = m as MissionRow | null;
     if (!mission) throw new RunRequestError(404, "mission introuvable");
     const prompt = await buildMissionPrompt(admin, r.id, r, mission);
-    const blocked = await guardPrompt(admin, row, r.id, prompt).catch(() => null);
+    const blocked = await guardPrompt(admin, row, r.id, prompt).catch(quietAs("harness/runs", null));
     if (blocked) return refuse(rt, admin, agent, input, blocked);
     await admin.from("internal_agent_missions").update({ board_column: "in_progress" }).eq("id", mission.id).in("board_column", ["backlog", "todo"]);
     const task = missionTaskText(mission);
@@ -415,7 +438,7 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
       acceptanceCriteria: mission.acceptance_criteria,
       expectedDeliverables: Array.isArray(mission.expected_deliverables) ? mission.expected_deliverables as never : [],
       hasTodos: true,
-    }).catch(() => null);
+    }).catch(quietAs("harness/runs", null));
     const context = await runContext(admin, row, r.id, "mission", task, []);
     const meta = { kind: "mission", task: task.slice(0, 2000), mission_id: mission.id, contract, embedded: true };
     await admin.from("internal_agent_runs").update({ run_meta: meta }).eq("id", r.id);
@@ -427,7 +450,7 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
   // Salle, workflow, collègue : la consigne vient de l'appelant, les liaisons du run restent en base.
   const text = String(input.text ?? "").trim();
   if (!text) throw new RunRequestError(400, "consigne vide");
-  const blocked = await guardPrompt(admin, row, input.runId ?? "", text).catch(() => null);
+  const blocked = await guardPrompt(admin, row, input.runId ?? "", text).catch(quietAs("harness/runs", null));
   if (blocked) return refuse(rt, admin, agent, input, blocked);
   const context = await runContext(admin, row, input.runId ?? null, input.kind, text, input.extraContext ? [input.extraContext] : []);
   const meta = { kind: input.kind, task: text.slice(0, 2000), ...(input.meta ?? {}), embedded: true };

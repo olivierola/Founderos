@@ -20,6 +20,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { embedTexts, embeddingsAvailable, toVectorLiteral } from "../edge/_shared/jina.ts";
 import { RELEVANCE_FLOOR } from "../edge/_shared/agent-memory.ts";
 import { touchAgentMemories, writeAgentMemory } from "../edge/_shared/internal-agent-tools.ts";
+import { quiet, dbQuiet } from "./quiet.ts";
 
 type Admin = SupabaseClient;
 
@@ -71,7 +72,7 @@ export function researchFor(run: { runId: string; agentId: string; projectId: st
 }
 
 const event = (s: ResearchState, kind: string, payload: Record<string, unknown>) =>
-  s.admin.from("internal_agent_run_events").insert({ run_id: s.runId, agent_id: s.agentId, kind, payload }).then(() => {}, () => {});
+  s.admin.from("internal_agent_run_events").insert({ run_id: s.runId, agent_id: s.agentId, kind, payload }).then(dbQuiet("harness/research"), quiet("harness/research"));
 
 /** Ce que la mémoire du projet sait d'un sujet : sémantique si possible, sinon par mots. */
 function recallKnown(s: ResearchState, query: string): Promise<KnownHit[]> {

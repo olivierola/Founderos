@@ -20,6 +20,7 @@ import { ephemeralPlugin } from "./ephemeral.ts";
 import type { AgentSupport } from "./chat.ts";
 import type { Harness, HarnessInstances } from "./host.ts";
 import { supabaseStore, type HarnessStore, type UsageRow } from "./store.ts";
+import { quiet, quietAs } from "./quiet.ts";
 
 export interface HarnessRuntime {
   harness: Harness;
@@ -126,10 +127,10 @@ export async function loadKit(agentId: string): Promise<Kit> {
         if (stubbed != null) return stubbed;
         // La mémoire des recherches du run : doublon refusé, sujet récent servi depuis la mémoire.
         const research = run ? researchFor(run, t.ctx.admin as never) : null;
-        const short = research ? await beforeTool(research, name, args).catch(() => null) : null;
+        const short = research ? await beforeTool(research, name, args).catch(quietAs("harness/runtime", null)) : null;
         if (short != null) return short;
         // Les garde-fous avant l'appel (il ne part pas) et sur son résultat.
-        const rows = await guardrails().catch(() => []);
+        const rows = await guardrails().catch(quietAs("harness/runtime", []));
         const runId = run?.runId ?? null;
         const refused = rows.length ? await guardToolCall(t.ctx.admin as never, t.agent, runId, rows, name, args) : null;
         if (refused) return refused;
@@ -164,7 +165,15 @@ export function usageToLlm(row: UsageRow): Promise<void> {
 
 /** Branche le magasin et le pont sur un hôte démarré. */
 export function startRuntime(harness: Harness, admin: SupabaseClient, serviceKey: string, agents?: AgentSupport): HarnessRuntime {
-  const store = supabaseStore(admin, usageToLlm);
+  // La consommation nomme la connexion qui a servi le tour : le connecteur de
+  // l'agent ou son serveur, sinon le fournisseur de la plateforme (servedBy).
+  const servedFor = (row: UsageRow): string => {
+    const conn = agents?.state.controls.get(row.agentId)?.profile().connection;
+    if (!conn || conn.source === "platform" || !conn.baseURL) return row.provider;
+    const host = (() => { try { return new URL(conn.baseURL).host; } catch { return conn.baseURL; } })();
+    return `${conn.source}:${host}`;
+  };
+  const store = supabaseStore(admin, (row) => usageToLlm({ ...row, provider: servedFor(row) }));
   // Le contrôleur de boucle après chaque étape (controller.ts).
   const controller = createController({
     steer: async (sessionID, text) => { await harness.opencode.sessions.prompt({ sessionID, text, delivery: "steer" }); },
@@ -207,5 +216,5 @@ export function startRuntime(harness: Harness, admin: SupabaseClient, serviceKey
 export async function stopRuntime(): Promise<void> {
   const rt = current;
   current = null;
-  await rt?.bridge.stop().catch(() => {});
+  await rt?.bridge.stop().catch(quiet("harness/runtime"));
 }

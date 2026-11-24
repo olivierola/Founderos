@@ -27,6 +27,7 @@ import { freeRoutes, openrouterFreeOnly } from "../edge/_shared/openrouter-catal
 import { loadSelfModel } from "../edge/_shared/self-model.ts";
 import { loadActivatedSkills, loadAgentAndTools, type AgentRow } from "../agents/context.ts";
 import { buildAgentSystem, isSecurityAgent, loadCompanySection } from "../agents/prompt.ts";
+import { quietAs } from "./quiet.ts";
 
 /** Le fournisseur et l'agent OpenCode d'une instance (une instance = un agent). */
 export const PROVIDER_ID = "founderos";
@@ -120,13 +121,13 @@ async function connectionOf(admin: SupabaseClient, agent: AgentRow): Promise<{ c
 export async function loadAgentProfile(admin: SupabaseClient, agentId: string, opts: { connection?: "required" | "optional" } = {}): Promise<AgentProfile> {
   const { agent } = await loadAgentAndTools(agentId);
   const [company, selfModel, link, skills] = await Promise.all([
-    loadCompanySection(admin as never, agent).catch(() => null),
-    loadSelfModel(admin as never, agent as never).catch(() => ""),
+    loadCompanySection(admin as never, agent).catch(quietAs("harness/agent-profile", null)),
+    loadSelfModel(admin as never, agent as never).catch(quietAs("harness/agent-profile", "")),
     connectionOf(admin, agent).catch((e) => {
       if (opts.connection !== "optional") throw e;
       return { connection: { baseURL: "", apiKey: "", headers: {}, openrouter: false, source: "platform" as const }, routes: {} as Record<string, string> };
     }),
-    loadActivatedSkills(admin as never, agent.id).catch(() => []),
+    loadActivatedSkills(admin as never, agent.id).catch(quietAs("harness/agent-profile", [])),
   ]);
   const prompt = buildAgentSystem(agent, BUILTIN_CAPABILITIES, {
     company, selfModel, securityDoctrine: isSecurityAgent(skills as never),
@@ -178,7 +179,7 @@ export async function chooseTurnModel(
   const judged = await judgeModelTier(
     { admin: admin as never, workspaceId: profile.agent.workspace_id, projectId: profile.agent.project_id, runId: opts.runId ?? null, agentId: profile.agent.id },
     text, cls.model, "chat",
-  ).catch(() => null);
+  ).catch(quietAs("harness/agent-profile", null));
   const tier = judged ?? cls.model;
   return { model: modelForRoute(profile, tier, need), tier, need };
 }

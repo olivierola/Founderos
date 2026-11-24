@@ -5,10 +5,10 @@
 // `@opencode/sdk` : aucune écoute réseau, aucun saut HTTP. FounderOS s'y branche
 // par des plugins (src/harness/plugins).
 //
-// Actif seulement en PLATFORM=self avec HARNESS_OPENCODE=1 : le backend est
-// alors un processus long-vivant avec un disque, ce qu'exige OpenCode (une
-// session s'exécute dans un seul processus). Hors de ce mode, rien n'est
-// chargé : les modules d'OpenCode ne sont importés que par createHarness.
+// Démarré par le backend sauf HARNESS_OPENCODE=0. OpenCode exige un processus
+// long-vivant avec un disque (une session s'exécute dans un seul processus) :
+// un seul réplica, HARNESS_DIR sur un volume qui dure. Les modules d'OpenCode
+// ne sont importés que par createHarness.
 //
 // Ce qu'il garde sur disque, sous `dataDir` :
 //   opencode.db         état d'exécution d'OpenCode (sessions, inbox, événements
@@ -19,6 +19,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { OpenCode } from "@opencode/sdk";
+import { quiet } from "./quiet.ts";
 
 export type OpenCodeHost = Awaited<ReturnType<typeof OpenCode.create>>;
 /** Un plugin tel que le SDK l’accepte (Plugin.define de @opencode/plugin). */
@@ -122,5 +123,5 @@ export function harness(): Promise<Harness> | null {
 export async function stopHarness(): Promise<void> {
   const h = current;
   current = null;
-  if (h) await (await h).close().catch(() => {});
+  if (h) await (await h).close().catch(quiet("harness/host"));
 }
