@@ -113,7 +113,10 @@ export function restRouter(p: Platform): Router {
       }
       const argSet = new Set(Object.keys(body));
       const call = callSql(fn, argSet, body);
-      const params = [JSON.stringify(body)];
+      // Le corps n'est lié ($1) que si l'appel le lit : une fonction sans
+      // paramètre, ou dont tous les arguments sont null, n'en a pas, et
+      // PostgreSQL refuse un paramètre lié en trop.
+      const params = call.includes("$1::json") ? [JSON.stringify(body)] : [];
       const query = parseQuery(pairs, { rpcArgs: new Set(fn.args.map((a) => a.name)) });
 
       if (fn.returns === "void") {

@@ -101,6 +101,17 @@ describe("annuaire des membres d'une organisation (0327)", { skip, timeout: 240_
     assert.equal(Number(n), 0);
   });
 
+  it("une fonction sans paramètre, ou appelée avec des arguments null, répond", async () => {
+    const staff = await as.camille.rpc("is_platform_staff");
+    assert.equal(staff.error, null, staff.error?.message);
+    assert.equal(typeof staff.data, "boolean");
+    const sso = await as.intrus.rpc("sso_login_options");
+    assert.equal(sso.error, null, sso.error?.message);
+    const nul = await as.camille.rpc("user_permissions", { p_user: null, p_project: null });
+    assert.equal(nul.error, null, nul.error?.message);
+    assert.deepEqual(nul.data, []);
+  });
+
   it("l'ancienne lecture par profiles est bien impossible (ce que 0327 remplace)", async () => {
     const { error } = await as.dominique.from("workspace_members")
       .select("user_id, profiles:profiles!workspace_members_user_id_fkey(email, full_name)").eq("workspace_id", id.ws);
