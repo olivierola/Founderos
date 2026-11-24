@@ -9,9 +9,13 @@
 | **Un modèle payant par défaut** (fournisseur, budget) | Sur 7 jours, les 11 échecs de runs viennent tous du fournisseur : quota gratuit, clé, crédit. Aucun ne vient des agents (page Organisation › Outils des agents › Fiabilité) | Régler `LLM_UPSTREAM` et les routes par palier ; une chaîne de repli entre deux fournisseurs si tu en prends deux |
 | **Fusionner `refonte`** dans `local-opencode-engine`, puis dans `main` | La branche n'est pas poussée, à ta demande | Pousser, ouvrir la PR, laisser la CI tourner |
 | **Purger les CV de l'historique git** (`Alternances_Marc/`) | Ils ne sont plus suivis, mais restent dans l'historique poussé sur GitHub | `git filter-repo` puis un force push : il réécrit l'historique de toutes les branches |
-| **Archiver 51 tables** (`inutiles/migrations-a-valider/0322`) | Elles passent dans un schéma `inutiles`, sans suppression. Vérifiée sur une base neuve, mais pas appliquée | La copier dans `supabase/migrations` |
+| **Archiver 51 tables** (`inutiles/migrations-a-valider/0323`) | Elles passent dans un schéma `inutiles`, sans suppression. Vérifiée sur une base neuve, mais pas appliquée | La copier dans `supabase/migrations` |
 
-## 2. Les équipes, une vraie table
+## 2. Les équipes, une vraie table (fait le 24/11/2026, migration 0322)
+
+Fait : `agent_teams` et `agent_team_members`, `agent_teams_save` comme écriture (front `updateTeams`, backend `deployTeam`), `settings.teams` en projection recalculée par la base, l'ancien code qui écrit `settings.teams` appliqué aux tables. Vérifié sur une copie de la base locale : 6 équipes et 14 appartenances reprises. Reste : faire lire les tables aux vingt lecteurs, puis retirer la projection. La clé étrangère depuis `team_machines` n'est pas posée : une machine donnée à un seul agent y porte `team_id = 'agent-<id>'`.
+
+Le plan d'origine :
 
 **Aujourd'hui.** Une équipe est un élément du tableau `service_dashboards.settings.teams` (JSON). Cela pose quatre problèmes :
 - **Écrasements.** Deux personnes qui modifient les réglages du même espace en même temps : la dernière écriture efface les équipes de l'autre.

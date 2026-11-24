@@ -1,4 +1,4 @@
--- 0322_archive_unused_tables.sql : NON APPLIQUÉE (numéro à prendre au moment de l'appliquer).
+-- 0323_archive_unused_tables.sql : NON APPLIQUÉE (numéro à prendre au moment de l'appliquer).
 --
 -- Les tables des modules retirés (RH, finance, supply chain, PM, DevOps,
 -- marketing, Vibe Code en page, ancien CRM source, cockpit SaaS) : plus aucun

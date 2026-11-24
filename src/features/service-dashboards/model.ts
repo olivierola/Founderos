@@ -234,12 +234,11 @@ export function newTeam(teams: AgentTeam[], name?: string): AgentTeam {
 }
 
 /**
- * Écrit les équipes par LECTURE-MODIFICATION-ÉCRITURE.
- *
- * Le blob `settings` est partagé avec le reste des réglages : écrire une copie
- * gardée en mémoire depuis l'ouverture de l'écran effacerait ce qu'un autre
- * onglet a changé entre-temps. On relit la ligne, on applique la modification
- * aux équipes du moment, on réécrit.
+ * Écrit les équipes d'un espace (0322) : la modification s'applique aux
+ * équipes du moment, relues juste avant, puis agent_teams_save les enregistre
+ * d'un bloc dans agent_teams. settings.teams en est la projection, recalculée
+ * par la base : aucun autre réglage n'est réécrit, et deux personnes qui
+ * modifient l'espace en même temps ne s'effacent plus leurs équipes.
  */
 export async function updateTeams(
   dashboardId: string, fn: (teams: AgentTeam[]) => AgentTeam[],
@@ -247,8 +246,11 @@ export async function updateTeams(
   const board = await fetchServiceDashboard(dashboardId);
   if (!board) throw new Error("Tableau introuvable");
   const teams = normalizeTeams(fn(board.settings.teams));
+  const { data, error } = await supabase.rpc("agent_teams_save", { p_dashboard: dashboardId, p_teams: teams });
+  if (!error) return normalizeTeams((data ?? teams) as AgentTeam[]);
+  // Une base sans 0322 : les réglages, comme avant.
   const res = await updateServiceDashboard(dashboardId, { settings: { ...board.settings, teams } });
-  if (!res.ok) throw new Error("Les équipes nécessitent la migration 0158 (colonne settings).");
+  if (!res.ok) throw new Error(`Équipes non enregistrées : ${error.message}`);
   return teams;
 }
 

@@ -321,17 +321,22 @@ export async function deployTeam(actor: OpsActor, bp: TeamBlueprint, opts: Deplo
     created_at: new Date().toISOString(),
   };
 
-  // L'équipe rejoint les réglages du service — relus juste avant d'écrire :
-  // une autre modification des réglages ne s'en trouve pas écrasée. Un agent
-  // n'est que dans une équipe : les nouveaux sortent de celles où ils seraient.
+  // L'équipe rejoint celles du service (0322 : agent_teams, écrites par
+  // agent_teams_save ; settings.teams en est la projection). Les équipes du
+  // moment sont relues juste avant ; un agent n'est que dans une équipe : les
+  // nouveaux sortent de celles où ils seraient.
   const { data: fresh } = await admin.from("service_dashboards").select("settings").eq("id", service.id).maybeSingle();
   const settings = ((fresh as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
   const teams = ((settings.teams ?? []) as DeployedTeam[]).map((t) => ({
     ...t, agent_ids: (t.agent_ids ?? []).filter((x) => !team.agent_ids.includes(x)),
   }));
-  const { error: teamErr } = await admin.from("service_dashboards")
-    .update({ settings: { ...settings, teams: [...teams, team] } }).eq("id", service.id);
-  if (teamErr) notes.push(`Équipe non enregistrée dans les réglages (${teamErr.message}).`);
+  const { error: saveErr } = await admin.rpc("agent_teams_save", { p_dashboard: service.id, p_teams: [...teams, team] });
+  if (saveErr) {
+    // Une base sans 0322 : les réglages, comme avant.
+    const { error: teamErr } = await admin.from("service_dashboards")
+      .update({ settings: { ...settings, teams: [...teams, team] } }).eq("id", service.id);
+    if (teamErr) notes.push(`Équipe non enregistrée (${saveErr.message} ; ${teamErr.message}).`);
+  }
 
   // Depuis 0310, un agent n'a de ressources que par ses lots : sans lot, les
   // agents d'une équipe déployée n'avaient que les outils de base. Chacun
