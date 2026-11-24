@@ -30,7 +30,6 @@ import { ADMIN_LANDING } from "@/lib/admin-navigation";
 import { cn } from "@/lib/utils";
 import { PAGE_PAD_X } from "@/components/PageHeader";
 import { useLockDocumentScroll } from "@/hooks/useLockDocumentScroll";
-import { useBrandTheme } from "@/hooks/useBrandTheme";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
 import { rememberServiceDashboard } from "@/app/PlaneLanding";
 import {
@@ -108,10 +107,6 @@ export function ServiceDashboardPage() {
   useEffect(() => {
     if (projectId && dashboardId) rememberServiceDashboard(projectId, dashboardId);
   }, [projectId, dashboardId]);
-
-  // Le violet de marque et les gris charbon, le temps qu'on est ici — comme
-  // dans l'AI Workforce (voir useBrandTheme).
-  useBrandTheme();
 
   const { data: dashboards } = useQuery({
     queryKey: ["service_dashboards", projectId],

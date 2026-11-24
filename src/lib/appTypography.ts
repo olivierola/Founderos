@@ -14,13 +14,23 @@ interface RouterLike {
  * le site public et les pages de connexion gardent la leur. D'où un attribut
  * sur <html>, posé selon l'adresse, plutôt qu'un changement de la police par
  * défaut : les règles vivent dans globals.css sous `[data-typo="app"]`.
+ *
+ * La DA de l'app suit le même chemin (24/11/2026) : la classe `.sd-brand`
+ * (violet de marque adouci, gris charbon en sombre, voir globals.css) vaut sur
+ * TOUTES les pages de l'application. Elle n'était posée que par les deux
+ * coques (tableau de service, organisation) : la sélection des organisations
+ * et des projets, la création d'un projet et l'accueil gardaient le noir et le
+ * bleu par défaut. Posée selon l'adresse, elle ne clignote plus non plus quand
+ * on passe d'une coque à l'autre.
  */
 const APP_PATHS = /^\/(orgs|app|companion|setup|sso-setup|welcome|staff|onboarding)(\/|$)/;
 
 function apply(pathname: string) {
   const root = document.documentElement;
-  if (APP_PATHS.test(pathname)) root.dataset.typo = "app";
+  const app = APP_PATHS.test(pathname);
+  if (app) root.dataset.typo = "app";
   else delete root.dataset.typo;
+  root.classList.toggle("sd-brand", app);
 }
 
 export function bindAppTypography(router: RouterLike): void {

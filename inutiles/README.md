@@ -34,3 +34,7 @@ git mv inutiles/backend-edge/ops-run-checks backend/src/edge/ops-run-checks
 Il faut ensuite rebrancher ce qui le reliait au produit :
 - pour une page : sa route dans `src/app/router.tsx` et son entrée dans `src/lib/navigation.ts` ;
 - pour une fonction : sa ligne dans `backend/src/edge/registry.ts`.
+
+## 24/11/2026 : la DA par adresse
+
+`front/hooks/useBrandTheme.ts` posait `.sd-brand` depuis les deux coques. La classe est maintenant posée selon l'adresse par `src/lib/appTypography.ts`, sur toutes les pages de l'application. Pour revenir en arrière : remettre le fichier dans `src/hooks/` et ses deux appels (`AppShell`, `ServiceDashboardShell`).

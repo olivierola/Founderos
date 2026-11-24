@@ -13,7 +13,6 @@ import { AssistantPanel } from "@/features/ai-agent/AssistantPanel";
 import { CoachHandoff } from "@/features/auth/CoachHandoff";
 import { cn } from "@/lib/utils";
 import { useLockDocumentScroll } from "@/hooks/useLockDocumentScroll";
-import { useBrandTheme } from "@/hooks/useBrandTheme";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
 
 interface ShellNavCtx {
@@ -36,8 +35,6 @@ export function AppShell() {
   useLockDocumentScroll();
   // Chaque bouton s'enfonce sous le doigt (voir usePressFeedback).
   usePressFeedback();
-  // La même DA que les tableaux de service : violet adouci, gris charbon.
-  useBrandTheme();
   const { loading, notFound } = useCurrentContext();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [primaryExpanded, setPrimaryExpanded] = useState(false);
