@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/lib/supabase";
 import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { cn } from "@/lib/utils";
+import { FAILURE_LABEL, classifyFailure, failureKindOf, type FailureKind } from "@/lib/failures";
 
 // La fiabilité du harnais des agents, mesurée : chaque tick écrit dans
 // llm_usage.metadata ce qu'il a dû rattraper (relances, délais, sorties
@@ -29,7 +30,7 @@ interface TickRow {
     harness?: Partial<Record<HarnessKey | "tools_changed" | "tool_calls" | "tool_errors" | "jev_tools", number | boolean>> & { tool_desc?: "compact" | "full" };
   } | null;
 }
-interface RunRow { id: string; status: string; error_message: string | null }
+interface RunRow { id: string; status: string; error_message: string | null; failure_kind: string | null }
 
 type HarnessKey =
   | "retries" | "request_timeouts" | "output_escalations" | "output_fits"
@@ -87,7 +88,7 @@ export function HarnessHealthPage() {
     enabled: !!workspaceId,
     queryFn: async () => {
       const { data } = await supabase.from("internal_agent_runs")
-        .select("id, status, error_message")
+        .select("id, status, error_message, failure_kind")
         .eq("workspace_id", workspaceId!)
         .gte("started_at", since)
         .limit(5000);
@@ -150,11 +151,24 @@ export function HarnessHealthPage() {
         successRate: ended.length ? ok / ended.length : null,
       };
     });
+    // Les échecs par cause (0320), avec ce qu'il faut faire. Les échecs propres
+    // à l'agent gardent leurs messages, regroupés.
+    const byKind = new Map<FailureKind, { n: number; sample: string }>();
     const reasons = new Map<string, number>();
     for (const r of failed) {
-      const key = (r.error_message ?? "sans message").replace(/\s+/g, " ").replace(/\{.*$/, "").slice(0, 90).trim();
-      reasons.set(key, (reasons.get(key) ?? 0) + 1);
+      const kind = failureKindOf(r);
+      const cur = byKind.get(kind) ?? { n: 0, sample: r.error_message ?? "" };
+      cur.n++;
+      byKind.set(kind, cur);
+      if (kind === "agent") {
+        const key = (r.error_message ?? "sans message").replace(/\s+/g, " ").replace(/\{.*$/, "").slice(0, 90).trim();
+        reasons.set(key, (reasons.get(key) ?? 0) + 1);
+      }
     }
+    const causes = [...byKind.entries()].sort((a, b) => b[1].n - a[1].n).map(([kind, v]) => ({
+      kind, n: v.n, label: FAILURE_LABEL[kind],
+      action: kind === "agent" ? "" : classifyFailure(v.sample).message.split(" Détail :")[0],
+    }));
     return {
       ticks: rows.length, runsWithTicks: denialsByRun.size,
       cacheRatio: prompt ? cached / prompt : null, billed, stopped, toolsChanged,
@@ -162,6 +176,7 @@ export function HarnessHealthPage() {
       models: [...models.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10),
       successRate: finished ? done / finished : null, finished, failed: failed.length,
       reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+      causes,
       ab,
     };
   }, [ticks, runs]);
@@ -190,10 +205,45 @@ export function HarnessHealthPage() {
         ))}
       </div>
 
+      {/* Pourquoi les runs échouent : la première question, en tête. */}
+      <Card className="p-5">
+        <div className="mb-1 flex items-baseline justify-between gap-3">
+          <span className="text-sm font-semibold">Pourquoi les runs échouent</span>
+          <span className="text-[12px] text-muted-foreground">
+            {stats.finished ? `${stats.failed} échec${stats.failed > 1 ? "s" : ""} sur ${stats.finished} runs terminés · ${pct(stats.successRate)} réussis` : "aucun run terminé sur la période"}
+          </span>
+        </div>
+        <p className="mb-3 text-[11.5px] text-muted-foreground">Une panne du fournisseur de modèles n'est pas un échec de l'agent : elle ne met plus ses missions en pause, et ses runs sans personne derrière attendent qu'elle passe.</p>
+        {stats.causes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Aucun échec sur la période.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {stats.causes.map((c) => (
+              <div key={c.kind} className="flex items-start gap-3 text-[12.5px]">
+                <span className={cn(
+                  "min-w-[36px] rounded-md px-1.5 py-0.5 text-center font-semibold tabular-nums",
+                  c.kind.startsWith("provider_") ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-destructive/10 text-destructive",
+                )}>{c.n}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{c.label}</div>
+                  {c.action && <div className="text-[11.5px] leading-snug text-muted-foreground">{c.action}</div>}
+                  {c.kind === "agent" && stats.reasons.length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-[11.5px] text-muted-foreground">
+                      {stats.reasons.map(([why, n]) => <li key={why}>{n} × {why}</li>)}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {isLoading ? (
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</div>
       ) : (
         <>
+          <p className="text-[11.5px] text-muted-foreground">Ci-dessous, les mesures de la boucle par ticks de l'ancien moteur, retiré le 23/11/2026 : elles ne couvrent que les runs d'avant.</p>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MetricCard label="Ticks" value={String(stats.ticks)} icon={Ticks} hint={`${stats.runsWithTicks} runs · ${stats.stopped} arrêtés à l'échéance`} />
             <MetricCard label="Entrée servie par le cache" value={pct(stats.cacheRatio)} icon={Cache} hint={`${stats.toolsChanged} ticks avec une liste d'outils changée`} />
@@ -263,7 +313,7 @@ export function HarnessHealthPage() {
             )}
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
             <Card className="p-5">
               <div className="mb-1 text-sm font-semibold">Modèles choisis</div>
               <p className="mb-3 text-[11.5px] text-muted-foreground">Le modèle qui a réellement répondu, par tick — le routage par palier et par critère en action.</p>
@@ -278,22 +328,6 @@ export function HarnessHealthPage() {
                         <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((n / stats.ticks) * 100)}%` }} />
                       </div>
                       <span className="w-10 text-right tabular-nums text-muted-foreground">{n}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-            <Card className="p-5">
-              <div className="mb-1 text-sm font-semibold">Causes d'échec</div>
-              <p className="mb-3 text-[11.5px] text-muted-foreground">Les messages d'erreur des runs échoués, regroupés.</p>
-              {stats.reasons.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Aucun échec sur la période.</p>
-              ) : (
-                <div className="space-y-2">
-                  {stats.reasons.map(([why, n]) => (
-                    <div key={why} className="flex items-start gap-2 text-[12.5px]">
-                      <span className="min-w-[28px] rounded-md bg-destructive/10 px-1.5 text-center font-semibold tabular-nums text-destructive">{n}</span>
-                      <span className="min-w-0 flex-1 text-muted-foreground">{why}</span>
                     </div>
                   ))}
                 </div>
