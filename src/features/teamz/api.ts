@@ -37,6 +37,8 @@ export interface DeployResponse {
   team: AgentTeam;
   service: { id: string; name: string };
   agents: DeployedAgent[];
+  /** Le lot de chaque agent (0310 : seul accès à ses outils). */
+  pools?: Array<{ agent_id: string; pool_id: string; name: string; assigned: boolean }>;
   missingPlugs: string[];
   routines: Array<{ label: string; owner: string; next_run_at: string }>;
   kickoffRunId: string | null;

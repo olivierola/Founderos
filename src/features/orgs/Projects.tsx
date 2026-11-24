@@ -30,7 +30,10 @@ export function ProjectsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [createOpen, setCreateOpen] = useState(false);
+  // « Nouveau projet » mène à la création d'une phrase ; ?empty=1 (lien
+  // « projet vide » de cette page) garde la création à la main.
+  const [createOpen, setCreateOpen] = useState(() => new URLSearchParams(window.location.search).get("empty") === "1");
+  const newProject = () => navigate(`/orgs/${workspaceSlug}/new`);
   const [renameTarget, setRenameTarget] = useState<ProjectRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectRow | null>(null);
 
@@ -93,7 +96,7 @@ export function ProjectsPage() {
               <p className="mt-1 text-[15px] text-muted-foreground">Choisissez un projet</p>
             </div>
           </div>
-          <Button className="h-9 rounded-full px-4" onClick={() => setCreateOpen(true)} disabled={!ws}>
+          <Button className="h-9 rounded-full px-4" onClick={newProject} disabled={!ws}>
             <PlusIcon className="h-4 w-4" /> Nouveau projet
           </Button>
         </div>
@@ -110,7 +113,7 @@ export function ProjectsPage() {
               </span>
               <h2 className="mt-5 text-[20px] font-medium tracking-tight">Aucun projet pour l'instant</h2>
               <p className="mt-1.5 max-w-md text-[14px] text-muted-foreground">Créez un projet pour y installer vos agents et vos services.</p>
-              <Button className="mt-6 rounded-full" onClick={() => setCreateOpen(true)} disabled={!ws}>
+              <Button className="mt-6 rounded-full" onClick={newProject} disabled={!ws}>
                 <PlusIcon className="h-4 w-4" /> Nouveau projet
               </Button>
             </div>
@@ -179,7 +182,7 @@ export function ProjectsPage() {
                 })}
 
                 <button
-                  onClick={() => setCreateOpen(true)}
+                  onClick={newProject}
                   disabled={!ws}
                   className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/30 hover:text-foreground"
                 >

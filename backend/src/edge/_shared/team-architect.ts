@@ -201,6 +201,8 @@ export interface DeployResult {
   team: DeployedTeam;
   service: { id: string; name: string };
   agents: Array<{ id: string; key: string; name: string; role: string; lead: boolean; prompt_chars: number; tools: number; accent: string; emoji: string | null }>;
+  /** Le lot de ressources de chaque agent (0310 : seul accès à ses outils). */
+  pools: Array<{ agent_id: string; pool_id: string; name: string; assigned: boolean }>;
   missingPlugs: string[];
   routines: Array<{ label: string; owner: string; next_run_at: string }>;
   kickoffRunId: string | null;
@@ -331,6 +333,22 @@ export async function deployTeam(actor: OpsActor, bp: TeamBlueprint, opts: Deplo
     .update({ settings: { ...settings, teams: [...teams, team] } }).eq("id", service.id);
   if (teamErr) notes.push(`Équipe non enregistrée dans les réglages (${teamErr.message}).`);
 
+  // Depuis 0310, un agent n'a de ressources que par ses lots : sans lot, les
+  // agents d'une équipe déployée n'avaient que les outils de base. Chacun
+  // reçoit le sien, fait de ses outils, de ses apps et de ses coéquipiers
+  // (tous créés à ce stade : le lot de chacun les connaît).
+  const pools: DeployResult["pools"] = [];
+  for (const c of created) {
+    const { data, error } = await admin.rpc("resource_pool_from_agent", { p_agent: c.id, p_name: `Accès de ${c.name}`, p_assign: true });
+    if (error) {
+      notes.push(`Lot de ${c.name} non créé (${error.message}).`);
+      continue;
+    }
+    const r = (data ?? {}) as { pool_id?: string; name?: string; assigned?: boolean; errors?: string[] };
+    if (r.pool_id) pools.push({ agent_id: c.id, pool_id: r.pool_id, name: r.name ?? `Accès de ${c.name}`, assigned: r.assigned === true });
+    if (r.pool_id && !r.assigned) notes.push(`Lot de ${c.name} créé, à compléter avant de le lui donner : ${(r.errors ?? []).join(", ") || "incohérent"}.`);
+  }
+
   // Les routines : des missions planifiées, comme celles de l'onglet Schedules.
   const routines: DeployResult["routines"] = [];
   if (opts.routines !== false) {
@@ -371,7 +389,7 @@ export async function deployTeam(actor: OpsActor, bp: TeamBlueprint, opts: Deplo
 
   const base = await appBase(actor, service.id);
   return {
-    team, service: { id: service.id, name: service.name }, agents: created,
+    team, service: { id: service.id, name: service.name }, agents: created, pools,
     missingPlugs: [...missing], routines, kickoffRunId, notes, url: base ? `${base}/teamz` : null,
   };
 }

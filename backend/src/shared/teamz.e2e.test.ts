@@ -160,6 +160,9 @@ describe("Teamz : installer, concevoir, déployer (0298)", { skip, timeout: 300_
     const res = await arch.deployTeam(actor, teamz.blueprintFromTemplate(t), { service: id.dash, tzOffsetMinutes: -60 });
     assert.equal(res.agents.length, 4);
     assert.deepEqual(res.notes, []);
+    // 0310 : chaque agent reçoit son lot, attribué, sinon il n'aurait que les outils de base.
+    assert.equal(res.pools.length, 4);
+    assert.ok(res.pools.every((p) => p.assigned), JSON.stringify(res.pools));
 
     const names = res.agents.map((a) => a.name);
     assert.ok(names.includes("Nora · Support Desk 24/7"), `homonyme suffixé : ${names.join(", ")}`);

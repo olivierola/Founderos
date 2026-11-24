@@ -62,6 +62,7 @@ export const edgeFunctions: Record<string, () => Promise<EdgeModule>> = {
   "project-revoke-invitation": () => import("./project-revoke-invitation/index.ts"),
   "project-update-member-role": () => import("./project-update-member-role/index.ts"),
   "propagate-credential": () => import("./propagate-credential/index.ts"),
+  "project-genesis": () => import("./project-genesis/index.ts"),
   "public-feature-flags": () => import("./public-feature-flags/index.ts"),
   "rag-activation-feedback": () => import("./rag-activation-feedback/index.ts"),
   "rag-activation-tick": () => import("./rag-activation-tick/index.ts"),

@@ -17,6 +17,7 @@ const StaffUsersPage = lazyPage(() => import("@/features/journey/StaffUsers"), "
 const AcceptInvitePage = lazyPage(() => import("@/features/auth/AcceptInvite"), "AcceptInvitePage");
 const OrganisationsPage = lazyPage(() => import("@/features/orgs/Organisations"), "OrganisationsPage");
 const ProjectsPage = lazyPage(() => import("@/features/orgs/Projects"), "ProjectsPage");
+const ProjectGenesisPage = lazyPage(() => import("@/features/genesis/ProjectGenesis"), "ProjectGenesisPage");
 
 // Overview (merged into Admin panel — kept tabs only)
 
@@ -311,6 +312,15 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <OrganisationsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Créer un projet d'une phrase : équipe, lots, machine, première mission.
+    path: "/orgs/:workspaceSlug/new",
+    element: (
+      <ProtectedRoute>
+        <ProjectGenesisPage />
       </ProtectedRoute>
     ),
   },
