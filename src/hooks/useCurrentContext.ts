@@ -36,20 +36,24 @@ export function useCurrentContext(): CurrentContext {
         .maybeSingle();
       if (!ws) return { workspace: null, project: null, role: null };
 
-      const { data: membership } = await supabase
-        .from("workspace_members")
-        .select("role")
-        .eq("workspace_id", ws.id)
-        .eq("user_id", user!.id)
-        .maybeSingle();
+      // L'appartenance et le projet ne dépendent que de l'organisation : lus
+      // ensemble. Chaque page de l'application attend ce contexte, et une
+      // requête de moins dans la chaîne se voit à chaque ouverture.
+      const [{ data: membership }, { data: project }] = await Promise.all([
+        supabase
+          .from("workspace_members")
+          .select("role")
+          .eq("workspace_id", ws.id)
+          .eq("user_id", user!.id)
+          .maybeSingle(),
+        supabase
+          .from("projects")
+          .select("id, name, slug")
+          .eq("workspace_id", ws.id)
+          .eq("slug", projectSlug!)
+          .maybeSingle(),
+      ]);
       if (!membership) return { workspace: null, project: null, role: null };
-
-      const { data: project } = await supabase
-        .from("projects")
-        .select("id, name, slug")
-        .eq("workspace_id", ws.id)
-        .eq("slug", projectSlug!)
-        .maybeSingle();
 
       return { workspace: ws, project: project ?? null, role: membership.role };
     },

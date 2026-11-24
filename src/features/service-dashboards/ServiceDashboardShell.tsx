@@ -34,7 +34,7 @@ import { useBrandTheme } from "@/hooks/useBrandTheme";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
 import { rememberServiceDashboard } from "@/app/PlaneLanding";
 import {
-  fetchServiceDashboards, createServiceDashboard, deleteServiceDashboard, fetchRooms, renameRoom, deleteRoom,
+  fetchServiceDashboards, fetchServiceDashboard, createServiceDashboard, deleteServiceDashboard, fetchRooms, renameRoom, deleteRoom,
   createRoom, deleteEmptyRooms, DEFAULT_DASHBOARD_SETTINGS,
   type ServiceDashboard, type Room,
 } from "./model";
@@ -118,7 +118,14 @@ export function ServiceDashboardPage() {
     enabled: !!projectId,
     queryFn: () => fetchServiceDashboards(projectId!),
   });
-  const current = (dashboards ?? []).find((d) => d.id === dashboardId) ?? null;
+  // L'espace affiché, lu par son identifiant (dans l'adresse) sans attendre le
+  // projet : la liste, elle, ne sert qu'au sélecteur.
+  const { data: currentById, isFetched: currentFetched } = useQuery({
+    queryKey: ["service_dashboard", dashboardId],
+    enabled: !!dashboardId,
+    queryFn: () => fetchServiceDashboard(dashboardId!),
+  });
+  const current = (dashboards ?? []).find((d) => d.id === dashboardId) ?? currentById ?? null;
   const settings = current?.settings ?? DEFAULT_DASHBOARD_SETTINGS;
 
   const isRoom = tab === "room" && !!sub;
@@ -284,7 +291,7 @@ export function ServiceDashboardPage() {
         "relative min-w-0 flex-1 bg-background",
         mainScrolls ? "overflow-y-auto" : "overflow-hidden",
       )}>
-        {!current && dashboards !== undefined ? (
+        {!current && (dashboards !== undefined || currentFetched) ? (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Cet espace est introuvable.</div>
         ) : !current || !workspaceId || !projectId ? (
           // La liste des espaces se charge encore : ce n'est pas « introuvable ».
