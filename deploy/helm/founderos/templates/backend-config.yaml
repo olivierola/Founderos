@@ -21,6 +21,11 @@ data:
   SSO_MODE: {{ .Values.backend.ssoMode | quote }}
   INSTALLATION_ADMINS: {{ .Values.backend.installationAdmins | quote }}
   PORT: "8787"
+  # Le moteur d'agents et son disque (volume du pod, voir backend.yaml).
+  HARNESS_OPENCODE: {{ ternary "1" "0" .Values.backend.harness.enabled | quote }}
+  HARNESS_DIR: /var/lib/founderos/opencode
+  HARNESS_FETCH_MODELS: {{ ternary "1" "0" .Values.backend.harness.fetchModels | quote }}
+  HOME: /var/lib/founderos
   {{- with .Values.mcp.internalHosts }}
   MCP_INTERNAL_HOSTS: {{ join "," . | quote }}
   {{- end }}

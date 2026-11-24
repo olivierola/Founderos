@@ -52,7 +52,9 @@ if (env.harness) {
   const harnessReady = await startHarness({
     instances: agents.instances,
     dataDir: env.harness.dataDir,
-    fetchModels: true,
+    // Le catalogue models.dev est en ligne ; un cluster sans sortie Internet le coupe
+    // (HARNESS_FETCH_MODELS=0) : les modèles des agents sont déclarés par FounderOS.
+    fetchModels: process.env.HARNESS_FETCH_MODELS !== "0",
     config: env.harness.model ? { model: env.harness.model } : undefined,
     log: (level, message) => console.warn(`[harness] ${level} ${message}`),
   });

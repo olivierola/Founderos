@@ -25,7 +25,10 @@ supabase:
   existingSecret: founderos-supabase
 
 backend:
-  replicas: 2
+  # Un seul réplica : le moteur d'agents (harnais OpenCode) tient ses sessions
+  # dans un seul processus, sur le volume harness.persistence. Deux réplicas se
+  # partageraient les runs sans partager leurs sessions : le chart le refuse.
+  replicas: 1
   # Adresse publique du backend : appels du navigateur, webhooks, JWKS des approbations.
   publicUrl: ""
   # Secret existant des secrets du backend (CREDENTIAL_ENCRYPTION_KEY, APPROVAL_SIGNING_KEY,
@@ -41,9 +44,23 @@ backend:
   # Variables non secrètes en plus. Elles l'emportent sur les réglages faits à l'écran
   # (Administration → Installation), qui les montre verrouillées.
   env: {}
+  # Le moteur d'agents embarqué (docs/harness-opencode), seul moteur depuis le
+  # 23/11/2026. Éteint (enabled: false), les runs d'agents répondent 503.
+  harness:
+    enabled: true
+    # Le catalogue models.dev, téléchargé au démarrage. Faux dans un cluster sans
+    # sortie Internet : les modèles des agents sont déclarés par FounderOS.
+    fetchModels: false
+    # Ses sessions et les dossiers de travail des agents. Un run interrompu par
+    # un redémarrage reprend depuis ce disque : il doit survivre au pod.
+    persistence:
+      size: 10Gi
+      storageClass: ""
+      # Un PVC existant ; vide, le chart en crée un (gardé à la désinstallation).
+      existingClaim: ""
   resources:
-    requests: { cpu: 200m, memory: 384Mi }
-    limits: { memory: 1Gi }
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 2Gi }
   metrics:
     port: 9090
     serviceMonitor: false

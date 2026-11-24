@@ -1,3 +1,9 @@
+{{- if and .Values.backend.harness.enabled (gt (int .Values.backend.replicas) 1) }}
+{{- fail "backend.replicas doit valoir 1 : le moteur d'agents (backend.harness) tient ses sessions dans un seul processus." }}
+{{- end }}
+{{- $mcpCert := .Values.mcp.clientCert.secretName }}
+{{- $mcpCa := .Values.mcp.clientCert.caConfigMap }}
+{{- $harness := .Values.backend.harness.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,6 +13,11 @@ metadata:
     app.kubernetes.io/component: backend
 spec:
   replicas: {{ .Values.backend.replicas }}
+  {{- if $harness }}
+  # Le volume du moteur est ReadWriteOnce : l'ancien pod s'arrête avant que le
+  # nouveau ne le monte.
+  strategy: { type: Recreate }
+  {{- end }}
   selector:
     matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: backend }
   template:
@@ -51,17 +62,25 @@ spec:
             {{- toYaml .Values.backend.resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
-          {{- if or .Values.mcp.clientCert.secretName .Values.mcp.clientCert.caConfigMap }}
+          {{- if or $mcpCert $mcpCa $harness }}
           volumeMounts:
-            {{- if .Values.mcp.clientCert.secretName }}
+            {{- if $harness }}
+            - { name: harness, mountPath: /var/lib/founderos }
+            {{- end }}
+            {{- if $mcpCert }}
             - { name: mcp-client, mountPath: /etc/founderos/mcp-client, readOnly: true }
             {{- end }}
-            {{- if .Values.mcp.clientCert.caConfigMap }}
+            {{- if $mcpCa }}
             - { name: mcp-ca, mountPath: /etc/founderos/mcp-ca, readOnly: true }
             {{- end }}
           {{- end }}
-      {{- if or .Values.mcp.clientCert.secretName .Values.mcp.clientCert.caConfigMap }}
+      {{- if or $mcpCert $mcpCa $harness }}
       volumes:
+        {{- if $harness }}
+        - name: harness
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-backend-harness" .Release.Name) .Values.backend.harness.persistence.existingClaim }}
+        {{- end }}
         {{- with .Values.mcp.clientCert.secretName }}
         # Certificat client vers les serveurs MCP : cert-manager le renouvelle dans le
         # Secret, le volume suit (pas de subPath) et backend/src/compat/mtls.ts le relit.

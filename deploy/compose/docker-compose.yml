@@ -35,8 +35,11 @@ services:
       APP_URL: ${FOUNDEROS_WEB_URL}
       APPROVAL_ISSUER: ${FOUNDEROS_API_URL}
       TRUST_PROXY: "1"
+    # Le disque du moteur d'agents (harnais OpenCode) : ses sessions survivent à un redémarrage.
+    volumes: [harness:/var/lib/founderos]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]
+      # L'image est Debian slim (sans wget) : Node fait la requête.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -102,5 +105,6 @@ networks:
 
 volumes:
   caddy-data: {}
+  harness: {}
   team-machine-teams: {}
   team-machine-state: {}

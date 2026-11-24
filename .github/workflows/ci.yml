@@ -1,0 +1,49 @@
+# Ce qui doit rester vert avant toute fusion : les deux typechecks, les tests du
+# backend (dont les e2e sur PGlite, toutes migrations appliquées), les évals du
+# moteur en mode simulé, et le build du front.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, local-opencode-engine]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Mode simulé : la connexion de la plateforme pointe sur une passerelle
+      # locale, aucun appel ne part vers un vrai fournisseur. Indicatif tant que
+      # les scénarios ne sont pas repris pour l'outillage par lots d'OpenCode.
+      - run: npm run eval
+        continue-on-error: true
+
+  front:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vite build

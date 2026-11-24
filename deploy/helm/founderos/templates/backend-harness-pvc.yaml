@@ -1,0 +1,21 @@
+{{- if and .Values.backend.harness.enabled (not .Values.backend.harness.persistence.existingClaim) }}
+# Le disque du moteur d'agents (harnais OpenCode) : ses sessions et les dossiers
+# de travail des agents. Gardé à la désinstallation : un run en cours y reprend.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-backend-harness
+  labels:
+    {{- include "founderos.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.backend.harness.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.backend.harness.persistence.size }}
+{{- end }}
