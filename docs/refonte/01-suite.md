@@ -53,21 +53,25 @@ Effort estimé : 2 à 3 jours, avec un test e2e qui recopie le JSON et relit les
 
 ## 3. Une seule unité de travail
 
-**Aujourd'hui.** Quatre tables décrivent « du travail » :
-- `pj_issues` : le suivi façon Plane, 20 fichiers ;
-- `internal_agent_missions` : la consigne qu'exécute un agent, 20 fichiers, déjà reliée à un item par `pj_issue_id` ;
-- `service_room_missions` : les missions d'une salle, 5 fichiers ;
-- `agent_tasks` : 5 fichiers.
+Analyse refaite le 24/11/2026 sur la base locale. Elle corrige le plan d'origine.
 
-L'interface dit « Missions » pour les items du suivi, et « mission » pour la consigne d'un agent.
+**Les quatre tables.**
+- `pj_projects` (6) : ce que l'interface appelle **Missions** (Travail › Missions). Le cadrage par l'équipe (0295, `mission-planning.ts`) y écrit son plan.
+- `pj_issues` (60) : les **work items** d'une mission, avec dépendances (`pj_issue_relations`), équipe et estimation.
+- `internal_agent_missions` (61, dont 47 reliées à un item par `pj_issue_id`) : la consigne qu'exécute un agent, une fois ou de façon récurrente. Ce n'est pas un doublon, c'est l'exécution d'un item par un agent.
+- `agent_tasks` (8) : les suites notées par les agents (outil `create_task`), qu'**aucun écran ne lisait**. **Corrigé** : `create_task` crée un item dans la mission « Suites à donner » de l'espace, sans doublon (`agent-todo.ts`). La table n'est plus écrite ; elle peut rejoindre `archive_unused_tables.sql`.
 
-**La cible.**
-- **Mission** (dans l'interface) = un item du suivi (`pj_issues`) : ce qu'une personne ou un agent doit faire.
-- **Exécution** = la consigne d'un agent pour cette mission (`internal_agent_missions`, une par tentative planifiée) et ses runs.
-- `service_room_missions` rejoint `internal_agent_missions`, avec une colonne `room_id`.
-- `agent_tasks` est absorbée par les sous-items du suivi, ou archivée si elle n'est plus écrite.
+**Le vrai doublon : les missions de room.** `service_room_missions` (1) + `service_room_tasks` (5) + jalons, pilotés par `room-orchestrator.ts` (1 200 lignes). Quand l'assistant d'une room juge qu'une demande est un travail à plusieurs, il la découpe en jalons et tâches avec dépendances, les confie aux agents, puis avance la frontière. C'est ce que fait déjà le cadrage d'une mission (`mission-planning.ts`), sur `pj_projects` et `pj_issues`. Deux moteurs de plan, deux kanbans, deux endroits où chercher le travail.
 
-Effort estimé : 3 à 4 jours. À faire après les équipes, qui en sont un prérequis : une mission est confiée à un agent ou à une équipe.
+**La cible proposée.**
+1. Quand l'assistant d'une room décide « mission », il crée une mission du suivi (`pj_projects`, avec `room_id`) et lance le cadrage existant, qui publie ses étapes dans la room.
+2. Les tâches de room deviennent des items (`pj_issues`), leurs dépendances des relations `blocked_by`. La room affiche le kanban de la mission (composants du suivi) au lieu de `RoomMissions.tsx` et `MissionFlow.tsx`.
+3. `room-orchestrator.ts` ne garde que la décision (répondre, router, recruter, mission) ; le pilotage passe par `mission-planning.ts`.
+4. Les missions de room existantes sont recopiées (1 en local), puis les trois tables rejoignent l'archive.
+
+Effort estimé : 2 à 3 jours. **À valider** : le comportement d'une room change (le plan devient une mission visible dans Travail › Missions).
+
+**Vocabulaire, à trancher.** Le suivi affiche « Work items » en anglais (161 occurrences, dont la documentation intégrée). Proposition : **Mission › Tâches** partout dans l'interface. Le remplacement n'est pas mécanique (genre : « ce work item » donne « cette tâche »), donc relu à la main. Les noms d'outils des modèles (`create_work_item`) ne changent pas.
 
 ## 4. Séparer l'API des workers d'agents
 
