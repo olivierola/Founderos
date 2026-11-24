@@ -276,16 +276,60 @@ describe("cadrage d'une mission par l'équipe d'agents (0295)", { skip, timeout:
     }
   });
 
-  it("lancement : seules les tâches prêtes partent dans la file autonome", async () => {
-    const armed = await mp.launchMission(admin, id.mission);
-    // Data : deux moitiés de A1, A2, et l'item rangé chez elle faute d'équipe connue ; Contenu : deux moitiés de B1, B2.
-    assert.equal(armed, 7, "les sept feuilles confiées à un agent, avec leur brief");
-    assert.equal((await mission()).planning_status, "executing");
-    const { data: queue, error } = await admin.rpc("pj_agent_autorun_queue", { p_cooldown: "0 minutes", p_limit: 50 });
-    assert.equal(error, null, error?.message);
-    const names = new Set(((queue ?? []) as Array<{ issue_name: string }>).map((q) => q.issue_name));
-    assert.ok(names.has("Première moitié") && names.has("Visuels"), "ce qui n'attend rien part");
-    assert.ok(!names.has("Analyse des données"), "A2 attend la recherche");
+  it("lancement : la mission reçoit sa room, et le pilote lance ce qui est prêt", async () => {
+    const orch = await import("../edge/_shared/room-orchestrator.ts");
+    const sent: Array<{ agentId: string; taskId?: string | null; context?: string; brief: string }> = [];
+    orch.setRoomDispatchForTests(async (_a, opts) => {
+      sent.push({ agentId: opts.agentId, taskId: opts.taskId, context: opts.context, brief: opts.brief });
+      const { data: run } = await admin.from("internal_agent_runs").insert({ agent_id: opts.agentId, workspace_id: id.ws, project_id: id.project, status: "running" }).select("id").single();
+      const { data: msg } = await admin.from("service_room_messages").insert({
+        room_id: opts.room.id, workspace_id: id.ws, project_id: id.project, author_kind: "agent", agent_id: opts.agentId,
+        content: "", status: "thinking", run_id: run.id, mission_id: opts.missionId ?? null, task_id: opts.taskId ?? null,
+      }).select("id").single();
+      return { runId: run.id as string, messageId: msg.id as string };
+    });
+    try {
+      const n = await mp.launchMission(admin, id.mission);
+      // Data : deux moitiés de A1, A2, et l'item rangé chez elle faute d'équipe connue ; Contenu : deux moitiés de B1, B2.
+      assert.equal(n, 7, "les sept feuilles confiées à un agent, avec leur brief");
+      const m = await mission();
+      assert.equal(m.planning_status, "executing");
+      assert.ok(m.room_id, "la mission a sa room");
+      assert.equal(m.execution_status, "running");
+      const { data: room } = await admin.from("service_rooms").select("title, dashboard_id").eq("id", m.room_id).single();
+      assert.equal(room.title, "Étude de marché");
+      assert.equal(room.dashboard_id, id.dash);
+      const { data: members } = await admin.from("service_room_agents").select("agent_id").eq("room_id", m.room_id);
+      const inRoom = new Set((members as Array<{ agent_id: string }>).map((x) => x.agent_id));
+      for (const a of [id.nova, id.atlas, id.iris, id.lumen]) assert.ok(inRoom.has(a), "l'équipe est dans la room");
+
+      const { data: issues } = await admin.from("pj_issues").select("id, name, parent_id, run_status, agent_autorun").eq("pj_project_id", id.mission);
+      type I = { id: string; name: string; parent_id: string | null; run_status: string | null; agent_autorun: boolean };
+      const list = issues as I[];
+      const byName = new Map(list.map((i) => [i.name, i]));
+      assert.ok(list.every((i) => !i.agent_autorun), "plus rien dans la file autonome");
+      assert.equal(byName.get("Recherche des sources")!.run_status, null, "un parent découpé n'est pas une tâche");
+      const started = new Set(sent.map((x) => x.taskId));
+      assert.ok(started.has(byName.get("Première moitié")!.id) && started.has(byName.get("Visuels")!.id), "ce qui n'attend rien part");
+      assert.ok(!started.has(byName.get("Analyse des données")!.id), "A2 attend la recherche");
+      const { data: queue } = await admin.rpc("pj_agent_autorun_queue", { p_cooldown: "0 minutes", p_limit: 50 });
+      assert.ok(!((queue ?? []) as Array<{ pj_project_id: string }>).some((q) => q.pj_project_id === id.mission), "la file autonome ne la voit pas");
+
+      // Les deux moitiés de A1 finies : A1 se ferme, A2 part avec leurs résultats.
+      const a1 = byName.get("Recherche des sources")!;
+      const halves = list.filter((i) => i.parent_id === a1.id);
+      for (const [k, h] of halves.entries()) {
+        await orch.completeMissionTask(admin, { missionId: id.mission, taskId: h.id, ok: true, output: `Sources réunies, lot ${k + 1}.` });
+      }
+      const { data: parent } = await admin.from("pj_issues").select("completed_at").eq("id", a1.id).single();
+      assert.ok(parent.completed_at, "l'item découpé se ferme avec ses sous-tâches");
+      const a2 = sent.find((x) => x.taskId === byName.get("Analyse des données")!.id);
+      assert.ok(a2, "A2 est lancée");
+      assert.match(a2!.context ?? "", /lot 1/);
+      assert.match(a2!.context ?? "", /lot 2/);
+    } finally {
+      orch.setRoomDispatchForTests(null);
+    }
   });
 
   it("vie d'équipe : un agent prend la parole de lui-même, puis chacun tire sa leçon", async () => {

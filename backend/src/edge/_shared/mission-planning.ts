@@ -28,6 +28,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callAi } from "./ai.ts";
 import { loadTeams } from "./agent-teams.ts";
+import { advanceRoomMission, postSystemMessage } from "./room-orchestrator.ts";
 import { logLlmUsage } from "./llm-tracking.ts";
 
 type Admin = SupabaseClient;
@@ -602,16 +603,73 @@ export async function resumeMission(admin: Admin, missionId: string, userId: str
   }).eq("id", m.id);
 }
 
-/** Le feu vert : chaque work item confié à un agent, avec son brief, part dans
- *  la file autonome (0242), qui respecte dépendances et dates de début. */
+/**
+ * Le feu vert. La mission reçoit sa room, où l'équipe travaille sous les yeux
+ * de l'humain, et le pilote des rooms (room-orchestrator.ts, 0326) prend ses
+ * tâches : chacune part dès que ses dépendances sont finies, avec leurs
+ * résultats ; une tâche dont le run meurt est rattrapée, un échec replanifié,
+ * et le pilote de la mission conclut par un compte rendu dans la room.
+ *
+ * Les tâches sont les FEUILLES confiées à un agent, avec un brief : un item
+ * découpé en sous-tâches se ferme quand elles le sont (0329). Avant, la file
+ * autonome (0242) lançait chaque item, sans transmettre les résultats, et rien
+ * ne le fermait. Elle reste le chemin d'une mission sans espace.
+ *
+ * Rend le nombre de tâches confiées.
+ */
 export async function launchMission(admin: Admin, missionId: string): Promise<number> {
-  const { data: rows } = await admin.from("pj_issues").select("id, agent_brief, pj_issue_agents(agent_id)")
+  const m = await loadMission(admin, missionId);
+  if (!m) throw new Error("Mission introuvable.");
+  const { data: rows } = await admin.from("pj_issues").select("id, parent_id, agent_brief, run_status, pj_issue_agents(agent_id)")
     .eq("pj_project_id", missionId).is("completed_at", null).is("archived_at", null);
-  const ids = (rows ?? []).filter((r: { agent_brief: string | null; pj_issue_agents: unknown[] }) =>
-    (r.agent_brief ?? "").trim() && Array.isArray(r.pj_issue_agents) && r.pj_issue_agents.length).map((r: { id: string }) => r.id);
-  if (ids.length) await admin.from("pj_issues").update({ agent_autorun: true }).in("id", ids);
-  await admin.from("pj_projects").update({ planning_status: "executing", planning_updated_at: new Date().toISOString() }).eq("id", missionId);
-  return ids.length;
+  type Row = { id: string; parent_id: string | null; agent_brief: string | null; run_status: string | null; pj_issue_agents: Array<{ agent_id: string }> | null };
+  const all = (rows ?? []) as Row[];
+  const parents = new Set(all.map((r) => r.parent_id).filter((x): x is string => !!x));
+  const leaves = all.filter((r) => !parents.has(r.id) && (r.agent_brief ?? "").trim() && (r.pj_issue_agents ?? []).length);
+  const now = new Date().toISOString();
+
+  if (!m.dashboard_id) {
+    if (leaves.length) await admin.from("pj_issues").update({ agent_autorun: true }).in("id", leaves.map((r) => r.id));
+    await admin.from("pj_projects").update({ planning_status: "executing", planning_updated_at: now }).eq("id", missionId);
+    return leaves.length;
+  }
+
+  // La room de la mission : son équipe, et l'assistant du service, qui y
+  // répond quand un humain écrit sans nommer personne.
+  const { data: proj } = await admin.from("pj_projects").select("room_id").eq("id", missionId).single();
+  let roomId = (proj as { room_id: string | null } | null)?.room_id ?? null;
+  if (!roomId) {
+    const { data: room, error } = await admin.from("service_rooms").insert({
+      dashboard_id: m.dashboard_id, workspace_id: m.workspace_id, project_id: m.project_id,
+      title: m.name.slice(0, 80) || "Mission",
+    }).select("id").single();
+    if (error || !room) throw new Error(`Room de la mission : ${error?.message ?? "non créée"}`);
+    roomId = (room as { id: string }).id;
+    const { data: orch } = await admin.from("internal_agents").select("id")
+      .eq("service_dashboard_id", m.dashboard_id).eq("is_orchestrator", true).eq("is_archived", false).limit(1).maybeSingle();
+    const crew = new Set<string>([
+      ...((orch as { id: string } | null) ? [(orch as { id: string }).id] : []),
+      ...(m.planning_lead_agent_id ? [m.planning_lead_agent_id] : []),
+      ...leaves.flatMap((r) => (r.pj_issue_agents ?? []).map((a) => a.agent_id)),
+    ]);
+    if (crew.size) {
+      await admin.from("service_room_agents").insert([...crew].map((agent_id) => ({ room_id: roomId, agent_id })));
+    }
+  }
+
+  const fresh = leaves.filter((r) => !r.run_status).map((r) => r.id);
+  if (fresh.length) await admin.from("pj_issues").update({ run_status: "todo", agent_autorun: false }).in("id", fresh);
+  await admin.from("pj_projects").update({
+    room_id: roomId, execution_status: "planning", started_at: now,
+    planning_status: "executing", planning_updated_at: now,
+  }).eq("id", missionId);
+
+  const agents = new Set(leaves.flatMap((r) => (r.pj_issue_agents ?? []).map((a) => a.agent_id)));
+  await postSystemMessage(admin, {
+    id: roomId, dashboard_id: m.dashboard_id, workspace_id: m.workspace_id, project_id: m.project_id, title: m.name,
+  }, missionId, `**${m.name}** est lancée : ${leaves.length} tâche(s) confiée(s) à ${agents.size} agent(s). Chacune démarre dès que ses dépendances sont terminées ; le compte rendu arrivera ici.`);
+  await advanceRoomMission(admin, missionId);
+  return leaves.length;
 }
 
 /** Relancer un cadrage en échec, à l'étape où il s'est arrêté. */
