@@ -39,6 +39,17 @@ describe("équipes en table (0322)", { skip, timeout: 240_000 }, () => {
   });
   after(async () => { await db?.close(); });
 
+  it("seule agent_teams_save est ouverte aux utilisateurs connectés (0324)", async () => {
+    const can = async (role: string, fn: string) => (await one<{ ok: boolean }>(
+      "select has_function_privilege($1, $2, 'execute') as ok", [role, fn]))!.ok;
+    for (const role of ["anon", "authenticated"]) {
+      assert.equal(await can(role, "public.agent_teams_apply(uuid, uuid, jsonb)"), false, `${role} n'écrit pas sans contrôle`);
+      assert.equal(await can(role, "public.agent_teams_json(uuid)"), false, `${role} ne lit pas les équipes d'un autre espace`);
+    }
+    assert.equal(await can("authenticated", "public.agent_teams_save(uuid, jsonb)"), true);
+    assert.equal(await can("anon", "public.agent_teams_save(uuid, jsonb)"), false);
+  });
+
   it("enregistre les équipes et les projette dans settings.teams, sans toucher aux autres réglages", async () => {
     await save([
       { id: "t1", name: "Support", agent_ids: [id.b, id.a], lead_id: id.a, emoji: "🎧", focus: "Les tickets" },
