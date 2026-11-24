@@ -85,7 +85,7 @@ export function CreateAgentPage({ dashboardId, workspaceId, projectId }: {
       {/* Breadcrumb + the Build/Templates/Public switch, as in the mockup. */}
       <div className="relative flex items-center">
         <nav className="flex items-center gap-2 text-sm">
-          <button onClick={() => navigate(`${base}/agents`)} className="text-muted-foreground transition-colors hover:text-foreground">Collaborators</button>
+          <button onClick={() => navigate(`${base}/agents`)} className="text-muted-foreground transition-colors hover:text-foreground">Collaborateurs</button>
           <span className="text-muted-foreground">›</span>
           <span className="font-medium">Create Collaborateur</span>
         </nav>

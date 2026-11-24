@@ -1,44 +1,47 @@
+import { Suspense, lazy } from "react";
 import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { AiHqDashboard } from "@/features/dashboard/AiHqDashboard";
-import { CompanyContextPage } from "@/features/company/CompanyContextPage";
-import { CompanyObjectivesPage } from "@/features/company/CompanyObjectivesPage";
-import { CompanyGraphPage } from "@/features/company/CompanyGraphPage";
-import { CompanyRoiPage } from "@/features/company/CompanyRoiPage";
+const AiHqDashboard = lazyPage(() => import("@/features/dashboard/AiHqDashboard"), "AiHqDashboard");
+const CompanyContextPage = lazyPage(() => import("@/features/company/CompanyContextPage"), "CompanyContextPage");
+const CompanyObjectivesPage = lazyPage(() => import("@/features/company/CompanyObjectivesPage"), "CompanyObjectivesPage");
+const CompanyGraphPage = lazyPage(() => import("@/features/company/CompanyGraphPage"), "CompanyGraphPage");
+const CompanyRoiPage = lazyPage(() => import("@/features/company/CompanyRoiPage"), "CompanyRoiPage");
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PlaneLanding } from "./PlaneLanding";
-import { LoginPage } from "@/features/auth/Login";
-import { SignupPage } from "@/features/auth/Signup";
-import { OnboardingPage as AuthOnboardingPage } from "@/features/auth/Onboarding";
-import { WelcomeJourneyPage } from "@/features/journey/WelcomeJourney";
-import { StaffUsersPage } from "@/features/journey/StaffUsers";
-import { AcceptInvitePage } from "@/features/auth/AcceptInvite";
-import { OrganisationsPage } from "@/features/orgs/Organisations";
-import { ProjectsPage } from "@/features/orgs/Projects";
+const LoginPage = lazyPage(() => import("@/features/auth/Login"), "LoginPage");
+const SignupPage = lazyPage(() => import("@/features/auth/Signup"), "SignupPage");
+const AuthOnboardingPage = lazyPage(() => import("@/features/auth/Onboarding"), "OnboardingPage");
+const WelcomeJourneyPage = lazyPage(() => import("@/features/journey/WelcomeJourney"), "WelcomeJourneyPage");
+const StaffUsersPage = lazyPage(() => import("@/features/journey/StaffUsers"), "StaffUsersPage");
+const AcceptInvitePage = lazyPage(() => import("@/features/auth/AcceptInvite"), "AcceptInvitePage");
+const OrganisationsPage = lazyPage(() => import("@/features/orgs/Organisations"), "OrganisationsPage");
+const ProjectsPage = lazyPage(() => import("@/features/orgs/Projects"), "ProjectsPage");
 
 // Overview (merged into Admin panel — kept tabs only)
 
-import { PublicAgentRedirect } from "@/features/agent-rag/PublicAgentRedirect";
+const PublicAgentRedirect = lazyPage(() => import("@/features/agent-rag/PublicAgentRedirect"), "PublicAgentRedirect");
 // The "Agentic Onboarding" module was removed — onboarding is now a public
 // agent with a conditional Onboarding tab in the RAG builder. Old /onboarding/*
 // deep links redirect to the public agents list (see the app children below).
-import { SkillsLibraryPage } from "@/features/internal-agents/InternalAgentDetail";
-import { InternalAgentRedirect } from "@/features/internal-agents/AgentRouteRedirects";
-import { SkillEditorPage } from "@/features/internal-agents/SkillEditor";
-import { SkillRecorderPage } from "@/features/internal-agents/SkillRecorder";
-import { TrainingPage } from "@/features/training/TrainingPage";
-import { McpServersPage, McpOAuthCallbackPage } from "@/features/internal-agents/McpServers";
-import { ConnectorOAuthCallbackPage } from "@/features/custom-connectors/OAuthCallback";
-import { CompanionEntry, CompanionPage } from "@/features/companion/CompanionPage";
-import { RepositoriesPage } from "@/features/ops/Repositories";
-import { RepoDetailPage } from "@/features/ops/RepoDetail";
+const SkillsLibraryPage = lazyPage(() => import("@/features/internal-agents/InternalAgentDetail"), "SkillsLibraryPage");
+const InternalAgentRedirect = lazyPage(() => import("@/features/internal-agents/AgentRouteRedirects"), "InternalAgentRedirect");
+const SkillEditorPage = lazyPage(() => import("@/features/internal-agents/SkillEditor"), "SkillEditorPage");
+const SkillRecorderPage = lazyPage(() => import("@/features/internal-agents/SkillRecorder"), "SkillRecorderPage");
+const TrainingPage = lazyPage(() => import("@/features/training/TrainingPage"), "TrainingPage");
+const McpServersPage = lazyPage(() => import("@/features/internal-agents/McpServers"), "McpServersPage");
+const McpOAuthCallbackPage = lazyPage(() => import("@/features/internal-agents/McpServers"), "McpOAuthCallbackPage");
+const ConnectorOAuthCallbackPage = lazyPage(() => import("@/features/custom-connectors/OAuthCallback"), "ConnectorOAuthCallbackPage");
+const CompanionEntry = lazyPage(() => import("@/features/companion/CompanionPage"), "CompanionEntry");
+const CompanionPage = lazyPage(() => import("@/features/companion/CompanionPage"), "CompanionPage");
+const RepositoriesPage = lazyPage(() => import("@/features/ops/Repositories"), "RepositoriesPage");
+const RepoDetailPage = lazyPage(() => import("@/features/ops/RepoDetail"), "RepoDetailPage");
 
 // CRM
 // Support module deleted (2026-07-17) — only the public help-center portal
 // survives; tickets live on as CRM records.
-import { HelpCenterPage } from "@/features/support/HelpCenter";
-import { PublicAgentStatsPage } from "@/features/agent-rag/PublicAgentStats";
+const HelpCenterPage = lazyPage(() => import("@/features/support/HelpCenter"), "HelpCenterPage");
+const PublicAgentStatsPage = lazyPage(() => import("@/features/agent-rag/PublicAgentStats"), "PublicAgentStatsPage");
 
 // Agent artifacts — the Office (Bureautique) module was deleted (2026-08-10):
 // agents produce documents/spreadsheets/presentations themselves via
@@ -46,8 +49,18 @@ import { PublicAgentStatsPage } from "@/features/agent-rag/PublicAgentStats";
 // an artifact in (from a room's Artifacts tab or a CRM record). They are
 // lazy-loaded — the Plate document editor pulls a large dependency graph
 // (media, tables, AI…), so we keep it out of the initial bundle.
-import { Suspense, lazy } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+
+/**
+ * Les pages se chargent à la demande (refonte du 24/11/2026) : le site public,
+ * la connexion et chaque page de l'application ont leur propre morceau, au lieu
+ * d'un paquet unique de 14 Mo chargé par tout visiteur. Le Suspense est posé
+ * dans AppShell (autour de la page, la coquille reste) et dans main.tsx.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyPage<M extends Record<string, any>>(load: () => Promise<M>, name: keyof M & string) {
+  return lazy(() => load().then((m) => ({ default: m[name] as React.ComponentType })));
+}
 const DocumentEditorPage = lazy(() =>
   import("@/features/artifacts/DocumentEditor").then((m) => ({ default: m.DocumentEditorPage })));
 const SpreadsheetEditorPage = lazy(() =>
@@ -79,65 +92,65 @@ function ArtifactEditorFallback() {
 // providers.ts path stays in the repo, untouched, simply unlinked from here.
 
 // Settings pages — reused as tabs of the Admin dashboard.
-import { SettingsWorkspacePage } from "@/features/settings/Workspace";
-import { SettingsProjectsPage } from "@/features/settings/Extra";
-import { MembersPage } from "@/features/settings/MembersPage";
-import { SettingsRolesPage } from "@/features/settings/Roles";
-import { SettingsBillingPage } from "@/features/settings/Billing";
-import { SubscribeRedirectPage } from "@/features/settings/SubscribeRedirect";
-import { SettingsSecurityPage } from "@/features/settings/Security2FA";
-import { SsoSettingsPage } from "@/features/sso/SsoSettingsPage";
-import { SsoSetupPage } from "@/features/sso/SsoSetup";
-import { InstallationPage } from "@/features/installation/InstallationPage";
-import { SetupPage } from "@/features/installation/SetupPage";
-import { PrdApprovalsPage } from "@/features/prd-approvals/PrdApprovalsPage";
+const SettingsWorkspacePage = lazyPage(() => import("@/features/settings/Workspace"), "SettingsWorkspacePage");
+const SettingsProjectsPage = lazyPage(() => import("@/features/settings/Extra"), "SettingsProjectsPage");
+const MembersPage = lazyPage(() => import("@/features/settings/MembersPage"), "MembersPage");
+const SettingsRolesPage = lazyPage(() => import("@/features/settings/Roles"), "SettingsRolesPage");
+const SettingsBillingPage = lazyPage(() => import("@/features/settings/Billing"), "SettingsBillingPage");
+const SubscribeRedirectPage = lazyPage(() => import("@/features/settings/SubscribeRedirect"), "SubscribeRedirectPage");
+const SettingsSecurityPage = lazyPage(() => import("@/features/settings/Security2FA"), "SettingsSecurityPage");
+const SsoSettingsPage = lazyPage(() => import("@/features/sso/SsoSettingsPage"), "SsoSettingsPage");
+const SsoSetupPage = lazyPage(() => import("@/features/sso/SsoSetup"), "SsoSetupPage");
+const InstallationPage = lazyPage(() => import("@/features/installation/InstallationPage"), "InstallationPage");
+const SetupPage = lazyPage(() => import("@/features/installation/SetupPage"), "SetupPage");
+const PrdApprovalsPage = lazyPage(() => import("@/features/prd-approvals/PrdApprovalsPage"), "PrdApprovalsPage");
 
 // Admin dashboard (single-sidebar) — new page(s) + the mapping of its tabs to
 // the existing settings/integrations/governance page components.
-import { AdminSubscriptionPage } from "@/features/admin/AdminExtras";
-import { AdminUsagePage } from "@/features/admin/AdminUsage";
-import { BillingSuccessPage } from "@/features/settings/BillingSuccess";
+const AdminSubscriptionPage = lazyPage(() => import("@/features/admin/AdminExtras"), "AdminSubscriptionPage");
+const AdminUsagePage = lazyPage(() => import("@/features/admin/AdminUsage"), "AdminUsagePage");
+const BillingSuccessPage = lazyPage(() => import("@/features/settings/BillingSuccess"), "BillingSuccessPage");
 import { LEGACY_GOVERNANCE_REDIRECTS } from "@/lib/admin-navigation";
 
 import { AIOPS_TO_AGENT, MODULES } from "@/lib/navigation";
 
 // Governance
-import { PentestScopePage } from "@/features/governance/PentestScope";
-import { ServiceDashboardPage } from "@/features/service-dashboards/ServiceDashboardShell";
+const PentestScopePage = lazyPage(() => import("@/features/governance/PentestScope"), "PentestScopePage");
+const ServiceDashboardPage = lazyPage(() => import("@/features/service-dashboards/ServiceDashboardShell"), "ServiceDashboardPage");
 // Gouvernance IA (onglets gov-* de l'Administration)
-import { GovGuardrailsPage } from "@/features/governance/aiops/Guardrails";
-import { GovTypeSafePage } from "@/features/governance/aiops/TypeSafe";
-import { GovContextIQPage } from "@/features/governance/aiops/ContextIQ";
-import { GovAgentPilotPage } from "@/features/governance/aiops/AgentPilot";
-import { GovPolicyGuardPage } from "@/features/governance/aiops/PolicyGuard";
-import { GovSentinelFlowPage } from "@/features/governance/aiops/SentinelFlow";
-import { GovAccessLogsPage } from "@/features/governance/aiops/AccessLogs";
-import { GovPromptMonitoringPage } from "@/features/governance/aiops/PromptMonitoring";
-import { GovCostsPage } from "@/features/governance/aiops/Costs";
-import { GovOpsIncidentsPage } from "@/features/governance/aiops/OpsIncidents";
+const GovGuardrailsPage = lazyPage(() => import("@/features/governance/aiops/Guardrails"), "GovGuardrailsPage");
+const GovTypeSafePage = lazyPage(() => import("@/features/governance/aiops/TypeSafe"), "GovTypeSafePage");
+const GovContextIQPage = lazyPage(() => import("@/features/governance/aiops/ContextIQ"), "GovContextIQPage");
+const GovAgentPilotPage = lazyPage(() => import("@/features/governance/aiops/AgentPilot"), "GovAgentPilotPage");
+const GovPolicyGuardPage = lazyPage(() => import("@/features/governance/aiops/PolicyGuard"), "GovPolicyGuardPage");
+const GovSentinelFlowPage = lazyPage(() => import("@/features/governance/aiops/SentinelFlow"), "GovSentinelFlowPage");
+const GovAccessLogsPage = lazyPage(() => import("@/features/governance/aiops/AccessLogs"), "GovAccessLogsPage");
+const GovPromptMonitoringPage = lazyPage(() => import("@/features/governance/aiops/PromptMonitoring"), "GovPromptMonitoringPage");
+const GovCostsPage = lazyPage(() => import("@/features/governance/aiops/Costs"), "GovCostsPage");
+const GovOpsIncidentsPage = lazyPage(() => import("@/features/governance/aiops/OpsIncidents"), "GovOpsIncidentsPage");
 // Outils des agents : modèles et fiabilité
-import { GovOpsModelsPage } from "@/features/governance/aiops/OpsModels";
-import { HarnessHealthPage } from "@/features/governance/aiops/HarnessHealth";
+const GovOpsModelsPage = lazyPage(() => import("@/features/governance/aiops/OpsModels"), "GovOpsModelsPage");
+const HarnessHealthPage = lazyPage(() => import("@/features/governance/aiops/HarnessHealth"), "HarnessHealthPage");
 
 // Marketing site
-import { HomePage } from "@/features/marketing-site/HomePage";
-import { IntegrationsPage } from "@/features/marketing-site/IntegrationsPage";
-import { ChangelogPage } from "@/features/marketing-site/ChangelogPage";
-import { DocsPage } from "@/features/marketing-site/DocsPage";
-import { ContactPage } from "@/features/marketing-site/ContactPage";
+const HomePage = lazyPage(() => import("@/features/marketing-site/HomePage"), "HomePage");
+const IntegrationsPage = lazyPage(() => import("@/features/marketing-site/IntegrationsPage"), "IntegrationsPage");
+const ChangelogPage = lazyPage(() => import("@/features/marketing-site/ChangelogPage"), "ChangelogPage");
+const DocsPage = lazyPage(() => import("@/features/marketing-site/DocsPage"), "DocsPage");
+const ContactPage = lazyPage(() => import("@/features/marketing-site/ContactPage"), "ContactPage");
 // Toutes les pages marketing partagent le même chrome : LandingNav, PaperHero,
 // LandingKit/PaperKit et LandingFooter. L'ancienne coque (MarketingShell) est partie
 // avec les trois dernières pages qui la portaient.
 
-import { PricingPage } from "@/features/marketing-site/PricingPage";
-import { SolutionsPage } from "@/features/marketing-site/SolutionsPage";
-import { SolutionPage } from "@/features/marketing-site/SolutionPage";
-import { BlogPage } from "@/features/marketing-site/BlogPage";
-import { BlogPostPage } from "@/features/marketing-site/BlogPostPage";
-import { FaqPage } from "@/features/marketing-site/FaqPage";
-import { ProductPage } from "@/features/marketing-site/ProductPage";
-import { UseCasesPage } from "@/features/marketing-site/UseCasesPage";
-import { AboutPage } from "@/features/marketing-site/AboutPage";
+const PricingPage = lazyPage(() => import("@/features/marketing-site/PricingPage"), "PricingPage");
+const SolutionsPage = lazyPage(() => import("@/features/marketing-site/SolutionsPage"), "SolutionsPage");
+const SolutionPage = lazyPage(() => import("@/features/marketing-site/SolutionPage"), "SolutionPage");
+const BlogPage = lazyPage(() => import("@/features/marketing-site/BlogPage"), "BlogPage");
+const BlogPostPage = lazyPage(() => import("@/features/marketing-site/BlogPostPage"), "BlogPostPage");
+const FaqPage = lazyPage(() => import("@/features/marketing-site/FaqPage"), "FaqPage");
+const ProductPage = lazyPage(() => import("@/features/marketing-site/ProductPage"), "ProductPage");
+const UseCasesPage = lazyPage(() => import("@/features/marketing-site/UseCasesPage"), "UseCasesPage");
+const AboutPage = lazyPage(() => import("@/features/marketing-site/AboutPage"), "AboutPage");
 
 type PageEl = import("react").ReactElement;
 

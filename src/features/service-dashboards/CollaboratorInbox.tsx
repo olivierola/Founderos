@@ -22,6 +22,7 @@ import { TRACKER_ACTION_LABEL } from "@/features/tracker/IssueMissions";
 import { type ArtifactOpenTarget } from "@/features/internal-agents/UiBlocks";
 import { ArtifactViewer } from "./RoomArtifacts";
 import { postRoomMessage } from "./model";
+import { failureText } from "@/lib/failures";
 
 /**
  * « À valider » : tout ce que les collaborateurs du service attendent d'un humain.
@@ -64,7 +65,8 @@ export function useCollaboratorInbox(dashboardId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase.rpc("sd_collaborator_inbox", { p_dashboard: dashboardId });
       if (error) throw new Error(error.message);
-      return (data ?? []) as InboxItem[];
+      // Un échec dit sa cause, pas le JSON du fournisseur.
+      return ((data ?? []) as InboxItem[]).map((i) => (i.kind === "failed" ? { ...i, body: failureText(i.body) || i.body } : i));
     },
     // A request is born during a run; every 30 s is enough while the page is
     // open, and the badge keeps counting from the sidebar.

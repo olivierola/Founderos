@@ -65,9 +65,6 @@ export function TeamzTab({ dashboardId, dashboardName }: { dashboardId: string; 
           <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
             <SectionTitle title="Vos équipes" />
             <div className="flex items-center gap-6 text-[12.5px] text-muted-foreground">
-              <Figure label="gagnées · 30 j" hint="Exécutions réussies × minutes par exécution de chaque équipe + 15 min par livrable. Une estimation, affichée comme telle.">
-                ≈ <CountUp value={Math.round(totals.minutes / 60)} /> h
-              </Figure>
               <Figure label="exécutions · 30 j"><CountUp value={totals.runs} /></Figure>
               <Figure label="échanges · 7 j"><CountUp value={totals.exchanges} /></Figure>
             </div>
@@ -244,9 +241,6 @@ function InstalledTeam({ team, stats, agents, dashboardId, dashboardName }: {
             {members.length} membre{members.length > 1 ? "s" : ""}{live > 0 ? ` · ${live} au travail` : ""}
           </div>
         </div>
-        <span className="shrink-0 text-[12px] text-muted-foreground" title={stats ? `${stats.saved.formula} (30 jours)` : undefined}>
-          <b className="font-semibold tabular-nums text-foreground">≈ {formatDuration(stats?.saved.minutes ?? 0)}</b>
-        </span>
       </div>
       <p className="mt-3 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-muted-foreground">
         {team.focus || "Aucun objectif écrit pour cette équipe."}

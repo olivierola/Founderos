@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { loadWorkspaceMembers } from "@/features/internal-agents/shared";
 import { callEdge } from "@/lib/edge";
+import { failureText } from "@/lib/failures";
 
 /**
  * Couche d'accès au suivi de travail (schéma `pj_*`, migration 0221), calquée
@@ -2425,7 +2426,8 @@ export interface AttentionItem {
 export async function fetchAttentionQueue(dashboardId: string): Promise<AttentionItem[]> {
   const { data, error } = await supabase.rpc("pj_attention_queue", { p_dashboard: dashboardId });
   if (error) throw new Error(error.message);
-  return (data ?? []) as AttentionItem[];
+  // Un item en pause dit la cause de son dernier échec, pas le JSON du fournisseur.
+  return ((data ?? []) as AttentionItem[]).map((i) => (i.kind === "approval" ? i : { ...i, detail: failureText(i.detail) || i.detail }));
 }
 
 export async function decideApproval(

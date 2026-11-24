@@ -15,6 +15,8 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { renameWorkspace, renameProject } from "@/hooks/useWorkspace";
 import { PlatformConnection } from "@/features/governance/aiops/PlatformConnection";
 
+const ROLE_LABEL: Record<string, string> = { owner: "Propriétaire", admin: "Administrateur", member: "Membre", viewer: "Lecture seule" };
+
 export function SettingsWorkspacePage() {
   const { workspace, workspaceId, role, projectId, project } = useCurrentContext();
   const queryClient = useQueryClient();
@@ -36,20 +38,16 @@ export function SettingsWorkspacePage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("workspace_members")
-        .select("role, user_id, created_at")
+        .select("role, user_id, created_at, profiles:profiles!workspace_members_user_id_fkey(email, full_name)")
         .eq("workspace_id", workspaceId!);
-      return data ?? [];
+      // Un nom, pas un identifiant : la personne d'abord, son e-mail sinon.
+      return (data ?? []).map((m: any) => ({
+        role: m.role as string, user_id: m.user_id as string,
+        email: (m.profiles?.email ?? null) as string | null, full_name: (m.profiles?.full_name ?? null) as string | null,
+      }));
     },
   });
 
-  const { data: projectFull } = useQuery({
-    queryKey: ["project_settings", projectId],
-    enabled: !!projectId,
-    queryFn: async () => {
-      const { data } = await supabase.from("projects").select("*").eq("id", projectId!).maybeSingle();
-      return data;
-    },
-  });
 
   async function saveWs() {
     if (!workspaceId || !wsName.trim()) return;
@@ -81,7 +79,7 @@ export function SettingsWorkspacePage() {
 
   return (
     <div>
-      <PageHeader title="Workspace" description="Workspace and project settings." />
+      <PageHeader title="Organisation" description="Le nom de l'organisation et du projet, et la connexion aux modèles." />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
@@ -91,22 +89,22 @@ export function SettingsWorkspacePage() {
               <span className="text-sm font-medium">Organisation</span>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-muted-foreground">Name</label>
+              <label className="text-xs text-muted-foreground">Nom</label>
               <Input value={wsName} onChange={(e) => setWsName(e.target.value)} disabled={!canEdit} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-muted-foreground">Slug (read-only)</label>
+              <label className="text-xs text-muted-foreground">Identifiant (dans les adresses)</label>
               <Input value={workspace?.slug ?? ""} disabled />
             </div>
             <div className="flex items-center gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Your role</label>
+                <label className="text-xs text-muted-foreground">Votre rôle</label>
                 <div>
-                  <Badge variant={role === "owner" ? "default" : "outline"}>{role ?? "—"}</Badge>
+                  <Badge variant={role === "owner" ? "default" : "outline"}>{ROLE_LABEL[role ?? ""] ?? role ?? "—"}</Badge>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Plan</label>
+                <label className="text-xs text-muted-foreground">Offre</label>
                 <div>
                   <Badge variant="secondary">{(workspace as any)?.plan ?? "free"}</Badge>
                 </div>
@@ -119,9 +117,9 @@ export function SettingsWorkspacePage() {
                   onClick={saveWs}
                   disabled={savingWs || !wsName.trim() || wsName.trim() === workspace?.name}
                 >
-                  {savingWs && <Loader2 className="h-4 w-4 animate-spin" />} Save
+                  {savingWs && <Loader2 className="h-4 w-4 animate-spin" />} Enregistrer
                 </Button>
-                {savedWs && <span className="text-xs text-emerald-400">Saved.</span>}
+                {savedWs && <span className="text-xs text-emerald-400">Enregistré.</span>}
               </div>
             )}
           </CardContent>
@@ -131,21 +129,17 @@ export function SettingsWorkspacePage() {
           <CardContent className="space-y-3 p-5">
             <div className="flex items-center gap-2">
               <FolderGit2 className="h-4 w-4 text-primary" />
-              <span className="text-sm font-medium">Current project</span>
+              <span className="text-sm font-medium">Projet</span>
             </div>
             {project ? (
               <>
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Name</label>
+                  <label className="text-xs text-muted-foreground">Nom</label>
                   <Input value={projName} onChange={(e) => setProjName(e.target.value)} disabled={!canEdit} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Slug (read-only)</label>
+                  <label className="text-xs text-muted-foreground">Identifiant (dans les adresses)</label>
                   <Input value={project.slug ?? ""} disabled />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Health score</label>
-                  <div className="font-stat-number text-2xl font-semibold">{projectFull?.health_score ?? 0}/100</div>
                 </div>
                 {canEdit && (
                   <div className="flex items-center gap-3 pt-1">
@@ -154,14 +148,14 @@ export function SettingsWorkspacePage() {
                       onClick={saveProj}
                       disabled={savingProj || !projName.trim() || projName.trim() === project.name}
                     >
-                      {savingProj && <Loader2 className="h-4 w-4 animate-spin" />} Save
+                      {savingProj && <Loader2 className="h-4 w-4 animate-spin" />} Enregistrer
                     </Button>
-                    {savedProj && <span className="text-xs text-emerald-400">Saved.</span>}
+                    {savedProj && <span className="text-xs text-emerald-400">Enregistré.</span>}
                   </div>
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">No project loaded.</p>
+              <p className="text-sm text-muted-foreground">Aucun projet ouvert.</p>
             )}
           </CardContent>
         </Card>
@@ -172,8 +166,8 @@ export function SettingsWorkspacePage() {
       <Card className="mt-6">
         <CardContent className="p-5">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm font-medium">Team members</span>
-            {members && <span className="text-xs text-muted-foreground">{members.length} total</span>}
+            <span className="text-sm font-medium">Membres</span>
+            {members && <a href="members" className="text-xs text-muted-foreground hover:text-foreground">{members.length} membre{members.length > 1 ? "s" : ""} · gérer</a>}
           </div>
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -181,8 +175,8 @@ export function SettingsWorkspacePage() {
             <ul className="divide-y divide-border text-sm">
               {(members ?? []).map((m: any) => (
                 <li key={m.user_id} className="flex items-center justify-between py-2">
-                  <span className="font-mono text-xs text-muted-foreground">{m.user_id}</span>
-                  <Badge variant={m.role === "owner" ? "default" : "outline"}>{m.role}</Badge>
+                  <span className="text-[13px]">{m.full_name ?? m.email ?? "Membre"}</span>
+                  <Badge variant={m.role === "owner" ? "default" : "outline"}>{ROLE_LABEL[m.role] ?? m.role}</Badge>
                 </li>
               ))}
             </ul>

@@ -235,7 +235,7 @@ export function ServiceDashboardPage() {
     // The SaaS assistant lives here too: internal agents are configured through
     // it (see ToolSetupReminder), and this is now the only place an agent opens.
     <AssistantProvider>
-    <WorkbenchProvider dashboardId={dashboardId!} activeAgentId={isAgent || isAgentConfig ? sub! : null} activeMissionId={activeMissionId}>
+    <WorkbenchProvider dashboardId={dashboardId!} activeAgentId={isAgent || isAgentConfig ? sub! : null} agentConfigOpen={isAgentConfig} activeMissionId={activeMissionId}>
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[hsl(var(--sd-ground))] text-foreground">
       {/* ── Navbar : sélecteur, agents ouverts, en-tête du panneau ── */}
       <DashboardNavbar
@@ -284,9 +284,10 @@ export function ServiceDashboardPage() {
         "relative min-w-0 flex-1 bg-background",
         mainScrolls ? "overflow-y-auto" : "overflow-hidden",
       )}>
-        {!current ? (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Dashboard introuvable.</div>
-        ) : !workspaceId || !projectId ? (
+        {!current && dashboards !== undefined ? (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Cet espace est introuvable.</div>
+        ) : !current || !workspaceId || !projectId ? (
+          // La liste des espaces se charge encore : ce n'est pas « introuvable ».
           <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : isRoom ? (
           <RoomView dashboardId={dashboardId!} roomId={sub!} workspaceId={workspaceId} />
@@ -524,7 +525,7 @@ function RoomsAndMessages({
       {(roomsOpen || visibleRooms.length > 0) && (
         <div className="space-y-0.5 px-2.5">
           {visibleRooms.length === 0
-            ? <p className="px-2.5 py-1 text-[13px] text-muted-foreground">Nothing here.</p>
+            ? <p className="px-2.5 py-1 text-[13px] text-muted-foreground">Rien pour l'instant.</p>
             : visibleRooms.map((r) => (
               <RoomRow key={r.id} r={r} active={activeTab === "room" && sub === r.id} base={base} dashboardId={dashboardId} />
             ))}
@@ -543,7 +544,7 @@ function RoomsAndMessages({
       {showMessages && (dmsOpen || visibleDms.length > 0) && (
         <div className="space-y-0.5 px-2.5">
           {visibleDms.length === 0
-            ? <p className="px-2.5 py-1 text-[13px] text-muted-foreground">Nothing here.</p>
+            ? <p className="px-2.5 py-1 text-[13px] text-muted-foreground">Rien pour l'instant.</p>
             : visibleDms.map((a) => (
               <PanelItem
                 key={a.id} active={activeTab === "agent" && sub === a.id}

@@ -110,15 +110,19 @@ function readItems(dashboardId: string): string[] {
   return readJson<string[]>(`sd-open-agents:${dashboardId}`, []).map((id) => itemKey("agent", id));
 }
 
-export function WorkbenchProvider({ dashboardId, activeAgentId, activeMissionId, children }: {
-  dashboardId: string; activeAgentId: string | null; activeMissionId: string | null; children: ReactNode;
+export function WorkbenchProvider({ dashboardId, activeAgentId, agentConfigOpen = false, activeMissionId, children }: {
+  dashboardId: string; activeAgentId: string | null;
+  /** Les réglages de l'agent sont déjà la page affichée : le panneau ne les redouble pas. */
+  agentConfigOpen?: boolean;
+  activeMissionId: string | null; children: ReactNode;
 }) {
   const kAgents = `sd-open-tabs:${dashboardId}`;
   const kPanel = `sd-panel:${dashboardId}`;
 
   const [openItems, setOpenItems] = useState<string[]>(() => readItems(dashboardId));
   const [panel, setPanel] = useState<{ open: boolean; tabs: PanelTab[]; active: string | null; wide: boolean }>(
-    () => readJson(kPanel, { open: true, tabs: DEFAULT_TABS, active: "agent-settings", wide: false }),
+    // Fermé par défaut : il s'ouvre quand on y ouvre quelque chose.
+    () => readJson(kPanel, { open: false, tabs: DEFAULT_TABS, active: "agent-settings", wide: false }),
   );
   const [conversationId, setConversationId] = useState<string | null>(null);
   const { width, startResize } = useResizableWidth("sd-panel-width", 420, PANEL_MIN, PANEL_MAX);
@@ -126,7 +130,7 @@ export function WorkbenchProvider({ dashboardId, activeAgentId, activeMissionId,
   // Changer de tableau recharge SES onglets : chaque service a son établi.
   useEffect(() => {
     setOpenItems(readItems(dashboardId));
-    setPanel(readJson(kPanel, { open: true, tabs: DEFAULT_TABS, active: "agent-settings", wide: false }));
+    setPanel(readJson(kPanel, { open: false, tabs: DEFAULT_TABS, active: "agent-settings", wide: false }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kAgents, kPanel]);
 
@@ -192,12 +196,36 @@ export function WorkbenchProvider({ dashboardId, activeAgentId, activeMissionId,
     return { ...p, tabs, active, open: tabs.length > 0 && p.open };
   }), []);
 
-  const togglePanel = useCallback(() => setPanel((p) => {
-    if (p.open) return { ...p, open: false };
-    // Rouvrir un panneau sans onglet n'aurait rien à montrer.
-    const tabs = p.tabs.length ? p.tabs : DEFAULT_TABS;
-    return { ...p, open: true, tabs, active: p.active && tabs.some((t) => t.id === p.active) ? p.active : tabs[0].id };
-  }), []);
+  // Un panneau qui n'a rien à montrer ne prend pas de place : ses onglets
+  // d'agent (réglages, tâches, évaluation) sans agent affiché, ou les réglages
+  // quand ils sont déjà la page au centre. Un livrable ou la boîte de
+  // réception, eux, restent ouverts partout.
+  const showsNothing = useCallback((tab: PanelTab | null) => {
+    if (!tab || !["agent-settings", "tasks", "evaluation"].includes(tab.kind)) return false;
+    return !activeAgentId || (agentConfigOpen && tab.kind === "agent-settings");
+  }, [activeAgentId, agentConfigOpen]);
+  const activeTab = panel.tabs.find((t) => t.id === panel.active) ?? panel.tabs[0] ?? null;
+  const nothingToShow = showsNothing(activeTab);
+  const visible = panel.open && panel.tabs.length > 0 && !nothingToShow;
+
+  const togglePanel = useCallback(() => {
+    if (visible) { setPanel((p) => ({ ...p, open: false })); return; }
+    setPanel((p) => {
+      let tabs = p.tabs.length ? p.tabs : DEFAULT_TABS;
+      let active = p.active && tabs.some((t) => t.id === p.active) ? p.active : tabs[0].id;
+      // L'onglet retenu n'aurait rien à montrer ici : le premier qui a quelque
+      // chose, sinon la boîte de réception (ce qui attend, dans tout l'espace).
+      if (showsNothing(tabs.find((t) => t.id === active) ?? null)) {
+        const useful = tabs.find((t) => !showsNothing(t));
+        if (useful) active = useful.id;
+        else {
+          tabs = [...tabs, { id: "inbox", kind: "inbox" }];
+          active = "inbox";
+        }
+      }
+      return { ...p, open: true, tabs, active };
+    });
+  }, [visible, showsNothing]);
   const setPanelOpen = useCallback((open: boolean) => setPanel((p) => ({ ...p, open })), []);
   const toggleWide = useCallback(() => setPanel((p) => ({ ...p, wide: !p.wide })), []);
 
@@ -216,15 +244,15 @@ export function WorkbenchProvider({ dashboardId, activeAgentId, activeMissionId,
   const value = useMemo<Workbench>(() => ({
     dashboardId, activeAgentId, activeMissionId,
     openItems, openAgents, closeItem, closeAllItems, closeOtherItems, closeItemsRight, moveItem,
-    panelOpen: panel.open && panel.tabs.length > 0,
+    panelOpen: visible,
     togglePanel, setPanelOpen,
     tabs: panel.tabs,
-    activeTab: panel.tabs.find((t) => t.id === panel.active) ?? panel.tabs[0] ?? null,
+    activeTab,
     openTab, openArtifact, activateTab, closeTab,
     wide: panel.wide, toggleWide, panelWidth, startResize,
     conversationId, setConversationId,
   }), [dashboardId, activeAgentId, activeMissionId, openItems, openAgents, closeItem, closeAllItems,
-    closeOtherItems, closeItemsRight, moveItem, panel, togglePanel,
+    closeOtherItems, closeItemsRight, moveItem, panel, activeTab, visible, togglePanel,
     setPanelOpen, openTab, openArtifact, activateTab, closeTab, toggleWide, panelWidth, startResize, conversationId]);
 
   return <WorkbenchCtx.Provider value={value}>{children}</WorkbenchCtx.Provider>;

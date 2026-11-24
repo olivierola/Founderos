@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeftIcon, ArrowRightIcon, PlusIcon, CaretDownIcon, XIcon, SidebarSimpleIcon,
-  ArrowsOutSimpleIcon, ArrowsInSimpleIcon, RocketLaunchIcon, CubeIcon, GearSixIcon, ArrowSquareOutIcon,
+  ArrowsOutSimpleIcon, ArrowsInSimpleIcon, RocketLaunchIcon, GearSixIcon, ArrowSquareOutIcon,
   KanbanIcon, RobotIcon, ChatCircleDotsIcon,
 } from "@phosphor-icons/react";
 import {
@@ -218,7 +218,7 @@ export function DashboardNavbar({ selector, leftWidth, collapsed, base, dashboar
         )}
       </div>
 
-      {/* ── Centre : l'historique, le Live, puis les onglets ouverts ── */}
+      {/* ── Centre : l'historique, puis les onglets ouverts ── */}
       <div className="flex h-full min-w-0 flex-1 items-center gap-1">
         {/* L'historique hors de la barre latérale : il agit sur le CONTENU,
             c'est au-dessus du contenu qu'on le cherche. */}
@@ -229,21 +229,8 @@ export function DashboardNavbar({ selector, leftWidth, collapsed, base, dashboar
         </div>
         <span className="mx-0.5 h-4 w-px shrink-0 bg-border/80" />
 
-        <button
-          type="button" onClick={() => navigate(`${base}/live`)}
-          title="Live Space — vos agents au travail, en direct"
-          className={cn(
-            "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors",
-            liveActive ? "bg-muted/80 font-medium text-foreground" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-          )}
-        >
-          <span className="relative flex">
-            <CubeIcon className="h-4 w-4" weight={liveActive ? "fill" : "regular"} />
-            <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-500 ring-2 ring-[hsl(var(--sd-ground))]" />
-          </span>
-          Live
-        </button>
-
+        {/* Le Live Space n'est plus épinglé ici (refonte du 24/11/2026) : on y
+            entre depuis une équipe (Agents › Équipes, bouton Live). */}
         <FadingScroller>
           {tabs.map((t, i) => (
             <ItemTab

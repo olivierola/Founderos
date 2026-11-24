@@ -351,7 +351,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
     <div className={cn(PAGE_PAD, "min-h-full")}>
       <div>
         <div className="mb-6 flex flex-wrap items-center gap-3">
-          <h1 className={PAGE_TITLE}>Collaborators</h1>
+          <h1 className={PAGE_TITLE}>Collaborateurs</h1>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" onClick={() => setCreatingFolder(true)} className="rounded-full">
               <FolderPlusIcon className="mr-1.5 h-3.5 w-3.5" /> Dossier
@@ -362,7 +362,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
               <DropdownMenuTrigger asChild>
                 <ChromeButton>
                   <RocketLaunchIcon weight="fill" className="h-4 w-4" />
-                  Deploy collaborator
+                  Déployer un collaborateur
                 </ChromeButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 rounded-xl">

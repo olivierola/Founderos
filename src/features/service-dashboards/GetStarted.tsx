@@ -169,7 +169,7 @@ export function SidebarGetStarted({ dashboardId }: { dashboardId: string }) {
   return (
     <div className="mx-2.5 mb-2 rounded-2xl border border-border/60 bg-card/40 p-3">
       <button onClick={toggle} className="flex w-full items-center gap-2 text-left">
-        <span className="text-sm font-semibold">Get started</span>
+        <span className="text-sm font-semibold">Pour bien démarrer</span>
         <span className="ml-auto text-[11px] text-muted-foreground">{done}/{total}</span>
         <span className="h-1 w-12 overflow-hidden rounded-full bg-muted">
           <span className="block h-full rounded-full bg-primary transition-[width]" style={{ width: `${(done / total) * 100}%` }} />

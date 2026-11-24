@@ -34,7 +34,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <ToastProvider>
           <ConfirmProvider>
             <AuthProvider>
-              <RouterProvider router={router} />
+              {/* Une page de premier niveau (site, connexion, espace) se charge à la demande. */}
+              <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                <RouterProvider router={router} />
+              </React.Suspense>
             </AuthProvider>
           </ConfirmProvider>
         </ToastProvider>

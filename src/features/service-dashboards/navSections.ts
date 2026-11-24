@@ -8,16 +8,18 @@ import {
 } from "@phosphor-icons/react";
 
 /**
- * La navigation du tableau de service, en cinq questions (rapport du
- * 18/11/2026) : un RAIL étroit porte les sections, un PANNEAU à côté porte ce
- * qu'il y a dans la section ouverte.
+ * La navigation du tableau de service, en questions (rapport du 18/11/2026,
+ * refonte du 24/11/2026) : un RAIL étroit porte les sections, un PANNEAU à côté
+ * porte ce qu'il y a dans la section ouverte.
  *
  *   Accueil     qu'est-ce qui m'attend ?
- *   Équipe      qui travaille ?
+ *   Agents      qui travaille ?
  *   Travail     sur quoi ?
- *   Pilotage    est-ce que ça marche ?
  *   Ressources  avec quoi ?
  *   Machines    où ?
+ *   Suivi       est-ce que ça marche ?
+ *
+ * L'Espace 3D n'est plus une entrée du rail : on l'ouvre depuis une équipe.
  *
  * Plus les Paramètres, posés en bas du rail : les réglages du service.
  *
@@ -48,12 +50,11 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    key: "equipe", label: "Équipe", question: "Qui travaille", icon: UsersThreeIcon,
+    key: "equipe", label: "Agents", question: "Qui travaille", icon: UsersThreeIcon,
     items: [
       { label: "Collaborateurs", icon: RobotIcon, path: "agents", alsoTabs: ["agent", "agent-config", "public"] },
       { label: "Agents embarqués", icon: PackageIcon, path: "embedded" },
-      { label: "Équipes", icon: UsersThreeIcon, path: "teamz" },
-      { label: "Espace 3D", icon: CubeIcon, path: "live" },
+      { label: "Équipes", icon: UsersThreeIcon, path: "teamz", alsoTabs: ["live"] },
     ],
   },
   {
@@ -61,14 +62,6 @@ export const SECTIONS: Section[] = [
     items: [
       { label: "Missions", icon: KanbanIcon, path: "projects/all-projects" },
       { label: "Workflows", icon: FlowArrowIcon, path: "workflows" },
-    ],
-  },
-  {
-    key: "pilotage", label: "Pilotage", question: "Est-ce que ça marche", icon: GaugeIcon,
-    items: [
-      { label: "Dashboards", icon: SquaresFourIcon, path: "dashboards" },
-      { label: "Analytics", icon: ChartBarIcon, path: "projects/analytics" },
-      { label: "Workgraph", icon: GraphIcon, path: "projects/workgraph" },
     ],
   },
   {
@@ -89,6 +82,14 @@ export const SECTIONS: Section[] = [
       { label: "Attributions", icon: ShareNetworkIcon, path: "machines/attributions" },
       { label: "Configuration", icon: SlidersHorizontalIcon, path: "machines/configuration" },
       { label: "Catalogue", icon: SquaresFourIcon, path: "machines/catalogue" },
+    ],
+  },
+  {
+    key: "pilotage", label: "Suivi", question: "Est-ce que ça marche", icon: GaugeIcon,
+    items: [
+      { label: "Dashboards", icon: SquaresFourIcon, path: "dashboards" },
+      { label: "Analytics", icon: ChartBarIcon, path: "projects/analytics" },
+      { label: "Workgraph", icon: GraphIcon, path: "projects/workgraph" },
     ],
   },
   {

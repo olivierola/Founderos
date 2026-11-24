@@ -686,7 +686,7 @@ type MissionSection = "missions" | "deliverables" | "artifacts";
 
 const MISSION_SECTIONS: { key: MissionSection; label: string; icon: any }[] = [
   { key: "missions", label: "Missions", icon: Target },
-  { key: "deliverables", label: "Délivrables", icon: Package },
+  { key: "deliverables", label: "Livrables", icon: Package },
   { key: "artifacts", label: "Artifacts", icon: FileCode },
 ];
 

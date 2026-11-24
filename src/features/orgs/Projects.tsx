@@ -120,7 +120,6 @@ export function ProjectsPage() {
               <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
                 {list.map((p) => {
                   const c = counts?.[p.id];
-                  const health = p.health_score ?? 0;
                   const open = () => navigate(`/app/${ws!.slug}/${p.slug}`);
                   return (
                     <div
@@ -169,19 +168,6 @@ export function ProjectsPage() {
                         <div className="rounded-xl bg-muted/50 px-3 py-2.5">
                           <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><GitBranchIcon className="h-3.5 w-3.5" /> Dépôts</div>
                           <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.repos ?? "–"}</div>
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between text-[12px]">
-                          <span className="text-muted-foreground">Santé</span>
-                          <MonoChip tone={health >= 70 ? "ok" : health >= 40 ? "warn" : "idle"}>{health}/100</MonoChip>
-                        </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={cn("h-full rounded-full", health >= 70 ? "bg-emerald-500" : health >= 40 ? "bg-amber-500" : "bg-muted-foreground/40")}
-                            style={{ width: `${Math.max(health > 0 ? 3 : 0, health)}%` }}
-                          />
                         </div>
                       </div>
 

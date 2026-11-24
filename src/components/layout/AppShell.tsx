@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, Suspense, useContext, useState, useEffect } from "react";
 import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { PrimarySidebar } from "./PrimarySidebar";
 import { SecondarySidebar } from "./SecondarySidebar";
@@ -112,7 +112,7 @@ export function AppShell() {
                     relax the wrapper here. */}
                 {isFullbleedRoute(pathname) ? (
                   <main className="flex flex-1 flex-col overflow-hidden bg-background">
-                    <Outlet />
+                    <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
                   </main>
                 ) : (
                   <main className="flex-1 overflow-y-auto bg-background px-3 py-4 sm:px-4 sm:py-6 lg:px-6">
@@ -120,7 +120,8 @@ export function AppShell() {
                       {/* SaaS Analytics renders its in-group pages as compact tabs,
                           aligned with the page content; null for other modules. */}
                       <SubTabBar />
-                      <Outlet />
+                      {/* La page se charge à la demande ; la coquille reste en place. */}
+                      <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
                     </div>
                   </main>
                 )}
@@ -207,4 +208,9 @@ function isFullbleedRoute(pathname: string): boolean {
   // Module project detail view — sidebar + tabs.
   if (/\/app\/[^/]+\/[^/]+\/[^/]+\/project\/[^/]+/.test(pathname)) return true;
   return false;
+}
+
+/** Une page en cours de chargement : discret, à la place du contenu. */
+function PageLoading() {
+  return <div className="flex h-40 items-center justify-center text-[13px] text-muted-foreground">Chargement…</div>;
 }
