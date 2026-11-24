@@ -247,7 +247,7 @@ export function DashboardNavbar({ selector, leftWidth, collapsed, base, dashboar
                 { label: "Réglages de l'agent", icon: GearSixIcon, run: () => { navigate(t.href); wb.openTab("agent-settings"); } },
                 { label: "Page de configuration", icon: ArrowSquareOutIcon, run: () => navigate(`${base}/agent-config/${t.id}`) },
               ] : [
-                { label: "Work items", icon: KanbanIcon, run: () => navigate(`${base}/projects/${t.id}/issues`) },
+                { label: "Tâches", icon: KanbanIcon, run: () => navigate(`${base}/projects/${t.id}/issues`) },
                 { label: "Équipage", icon: RobotIcon, run: () => navigate(`${base}/projects/${t.id}/crew`) },
               ]}
               onDragStart={() => setDragKey(t.key)}

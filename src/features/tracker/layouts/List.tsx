@@ -63,7 +63,7 @@ export function ListLayout(props: LayoutProps) {
                 type="button"
                 onClick={() => onCreate(group.key)}
                 className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
-                title="Nouveau work item"
+                title="Nouvelle tâche"
               >
                 <PlusIcon className="h-4 w-4" />
               </button>
@@ -129,7 +129,7 @@ function QuickCreateRow({
         onClick={() => setEditing(true)}
         className="flex w-full items-center gap-2 border-b border-border/40 px-4 py-2 text-left text-13 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
       >
-        <PlusIcon className="h-4 w-4" /> New work item
+        <PlusIcon className="h-4 w-4" /> Nouvelle tâche
       </button>
     );
   }
@@ -149,7 +149,7 @@ function QuickCreateRow({
           if (e.key === "Escape") { if (title) setTitle(""); else setEditing(false); }
         }}
         onBlur={() => { if (!title.trim()) setEditing(false); }}
-        placeholder={`Titre du work item (${groupKey === "__none__" ? "sans état" : "Entrée pour créer"})`}
+        placeholder={`Titre de la tâche (${groupKey === "__none__" ? "sans état" : "Entrée pour créer"})`}
         className="flex-1 bg-transparent py-1 text-13 outline-none placeholder:text-muted-foreground"
       />
     </div>

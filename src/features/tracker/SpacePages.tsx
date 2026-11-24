@@ -76,7 +76,7 @@ export function SpaceDraftsPage({ dashboardId }: { dashboardId: string }) {
       hint="Visibles de vous seul, comptés nulle part."
       empty={!rows.length}
       emptyLabel="Aucun brouillon"
-      emptyHint="Un work item commencé puis laissé de côté atterrit ici. Il n'apparaît sur aucun board et ne compte nulle part tant qu'il n'est pas publié."
+      emptyHint="Une tâche commencée puis laissée de côté atterrit ici. Elle n'apparaît sur aucun board et ne compte nulle part tant qu'elle n'est pas publiée."
       illustration={<DraftIllustration className="w-full" />}
     >
       <ul className="rounded-lg border border-border/70">
@@ -141,7 +141,7 @@ export function SpaceArchivesPage({ dashboardId }: { dashboardId: string }) {
       hint="Retirés des boards et des compteurs, conservés avec leur historique."
       empty={!rows.length}
       emptyLabel="Rien n'est archivé"
-      emptyHint="Archiver retire un work item des boards et des compteurs sans le supprimer : son journal reste, et il revient d'ici en un clic."
+      emptyHint="Archiver retire une tâche des boards et des compteurs sans la supprimer : son journal reste, et elle revient d'ici en un clic."
       illustration={<ArchiveIllustration className="w-full" />}
     >
       <ul className="rounded-lg border border-border/70">

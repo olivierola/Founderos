@@ -172,8 +172,8 @@ export function CommentComposer({
         <p className="flex items-center gap-1.5 text-11 text-primary">
           <RobotIcon className="h-3.5 w-3.5" />
           {targets.length === 1
-            ? "Le collaborateur mentionné se mettra au travail sur cet item et répondra ici."
-            : `${targets.length} agents mentionnés se mettront au travail sur cet item et répondront ici.`}
+            ? "Le collaborateur mentionné se mettra au travail sur cette tâche et répondra ici."
+            : `${targets.length} agents mentionnés se mettront au travail sur cette tâche et répondront ici.`}
         </p>
       )}
     </div>

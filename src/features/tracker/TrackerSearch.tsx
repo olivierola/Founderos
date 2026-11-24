@@ -23,7 +23,7 @@ const ICONS = {
 } as const;
 
 const KIND_LABEL = {
-  issue: "Work item", cycle: "Cycle", module: "Module", page: "Page",
+  issue: "Tâche", cycle: "Cycle", module: "Module", page: "Page",
 } as const;
 
 export function TrackerSearch({

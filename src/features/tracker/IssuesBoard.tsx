@@ -293,7 +293,7 @@ export function IssuesBoard({
       <FilterBar
         filters={filters} display={display} properties={properties}
         ctx={{ states, labels, members, agents: agentsQ.data ?? [] }}
-        title={boardTitle ?? "Work items"}
+        title={boardTitle ?? "Tâches"}
         breadcrumb={breadcrumb}
         // Le compteur porte sur ce qui est AFFICHÉ, filtres appliqués : montrer
         // le total du projet à côté d'une liste filtrée ferait douter du filtre.
@@ -320,7 +320,7 @@ export function IssuesBoard({
               <DownloadSimpleIcon className="h-4 w-4" />
             </button>
             <Button size="sm" className="h-8" onClick={() => setCreatingIn(states[0]?.id ?? "")}>
-              <Plus className="mr-1 h-4 w-4" /> Ajouter un work item
+              <Plus className="mr-1 h-4 w-4" /> Ajouter une tâche
             </Button>
           </>
         }
@@ -350,7 +350,7 @@ export function IssuesBoard({
               title="Tout est masqué par les réglages"
               hint={
                 issues.length
-                  ? `${issues.length} work item${issues.length > 1 ? "s" : ""} dans ce périmètre, mais les réglages d'affichage les écartent tous.`
+                  ? `${issues.length} tâche${issues.length > 1 ? "s" : ""} dans ce périmètre, mais les réglages d'affichage les écartent tous.`
                   : "Les critères en cours excluent tout ce que porte ce périmètre."
               }
               action={
@@ -368,8 +368,8 @@ export function IssuesBoard({
           ) : (
             <EmptyState
               illustration={<BoardIllustration className="w-full" />}
-              title="Aucun work item"
-              hint={emptyHint ?? "Un work item est l'unité de travail : une tâche, un bug, une demande."}
+              title="Aucune tâche"
+              hint={emptyHint ?? "Une tâche est l'unité de travail : une action, un bug, une demande."}
               action={
                 <Button size="sm" onClick={() => setCreatingIn(states[0]?.id ?? "")}>
                   <Plus className="mr-1 h-4 w-4" /> Créer le premier

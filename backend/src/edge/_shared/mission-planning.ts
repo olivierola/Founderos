@@ -324,7 +324,7 @@ async function stepPlan(admin: Admin, ctx: Ctx): Promise<StepOut> {
   const answers = (qa ?? []).map((q: { question: string; answer: string | null; status: string; suggestion: string | null }) =>
     `- Q : ${q.question}\n  R : ${q.status === "answered" ? q.answer : `(sans réponse — hypothèse retenue : ${q.suggestion ?? "au jugement de l'équipe"})`}`).join("\n");
   const r = await speak<{ items?: Item[]; rationale?: string }>(admin, ctx, ctx.lead,
-    "Découpe la mission en WORK ITEMS. Repères de durée — vous êtes des agents IA, très rapides : une recherche documentée 1 à 3 h, " +
+    "Découpe la mission en TÂCHES. Repères de durée — vous êtes des agents IA, très rapides : une recherche documentée 1 à 3 h, " +
     "une rédaction 1 à 2 h, une analyse de données 1 à 4 h, un développement 2 à 8 h. Compte en HEURES d'agent, jamais en semaines. " +
     "Chaque item : un résultat vérifiable, confié à UNE équipe (team_id parmi celles listées, la mieux outillée), au service d'un livrable attendu. " +
     "Pose les dépendances (depends_on : clés des items qui doivent être finis avant) ; parallélise tout ce qui peut l'être. " +
@@ -345,7 +345,7 @@ async function stepPlan(admin: Admin, ctx: Ctx): Promise<StepOut> {
     hours: Math.min(40, Math.max(0.5, Number(it.hours) || 2)),
     depends_on: asList(it.depends_on),
   }));
-  if (!items.length) throw new Error("Le plan proposé ne contient aucun work item.");
+  if (!items.length) throw new Error("Le plan proposé ne contient aucune tâche.");
 
   // Le calendrier : chaque item démarre quand ses dépendances sont finies.
   const byKey = new Map(items.map((it) => [it.key, it]));
@@ -378,7 +378,7 @@ async function stepPlan(admin: Admin, ctx: Ctx): Promise<StepOut> {
       start_date: at(startOf.get(it.key) ?? 0), target_date: at(endOf.get(it.key) ?? it.hours),
       agent_brief: it.brief, team_id: it.team_id, estimate_hours: it.hours, planned_by_agent: ctx.lead.id,
     }).select("id").single();
-    if (error || !row) throw new Error(`work item « ${it.title} » : ${error?.message ?? "non créé"}`);
+    if (error || !row) throw new Error(`tâche « ${it.title} » : ${error?.message ?? "non créé"}`);
     idOf.set(it.key, (row as { id: string }).id);
   }
   const relations = items.flatMap((it) => it.depends_on.filter((d) => idOf.has(d) && d !== it.key).map((d) => ({
@@ -426,12 +426,12 @@ async function stepTeam(admin: Admin, ctx: Ctx, i: number): Promise<StepOut> {
   type Sub = { title?: string; brief?: string; agent_id?: string; hours?: number };
   type R = { items?: Array<{ issue_id?: string; agent_id?: string; brief?: string; subtasks?: Sub[] }>; note?: string };
   const r = await speak<R>(admin, ctx, leader,
-    `Tu animes l'équipe « ${team.name} ». Le pilote de la mission vous a confié les work items ci-dessous. AFFINE-les et RÉPARTIS-les entre les agents de ton équipe, ` +
+    `Tu animes l'équipe « ${team.name} ». Le pilote de la mission vous a confié les tâches ci-dessous. AFFINE-les et RÉPARTIS-les entre les agents de ton équipe, ` +
     "selon leurs outils et leurs capacités — le bon agent pour chaque tâche, et une charge équilibrée. Pour chaque item : soit tu le confies tel quel à UN agent " +
     "(agent_id) avec un brief précisé si besoin, soit — s'il mélange des métiers ou dépasse 4 h — tu le découpes en 2 à 5 sous-tâches, chacune confiée à un agent, " +
     "avec un brief (quoi produire, critère de fini) et une durée en heures. Produis : items ([{issue_id, agent_id?, brief?, subtasks?: [{title, brief, agent_id, hours}]}]), " +
     "note (2 phrases : ta logique de répartition).",
-    `${missionBlock(ctx)}\n\n## Tes agents\n${roster}\n\n## Les work items de ton équipe\n${list}`, 3000);
+    `${missionBlock(ctx)}\n\n## Tes agents\n${roster}\n\n## Les tâches de ton équipe\n${list}`, 3000);
 
   const valid = new Set(pool.filter((a) => a.mission_enabled !== false).map((a) => a.id));
   const fallback = [...valid];
@@ -510,7 +510,7 @@ async function stepDone(admin: Admin, ctx: Ctx): Promise<StepOut> {
   const { count } = await admin.from("pj_issues").select("id", { count: "exact", head: true }).eq("pj_project_id", ctx.mission.id);
   const { data: who } = await admin.from("pj_project_agents").select("agent_id").eq("pj_project_id", ctx.mission.id);
   await say(admin, ctx.mission, ctx.lead.id, "decision",
-    `Le plan est prêt : ${count ?? 0} work item(s), ${(who ?? []).length} agent(s) mobilisé(s).` +
+    `Le plan est prêt : ${count ?? 0} tâche(s), ${(who ?? []).length} agent(s) mobilisé(s).` +
     (ctx.mission.planning_autostart ? " On démarre." : " Il attend votre feu vert pour démarrer."));
   if (ctx.mission.planning_autostart) {
     await launchMission(admin, ctx.mission.id);

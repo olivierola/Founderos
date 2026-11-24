@@ -150,7 +150,7 @@ export function ViewsPage({ project }: { project: PjProject }) {
               />
             }
             initialFilters={{ ...EMPTY_FILTERS, ...(current.filters as Partial<Filters>) }}
-            emptyHint="Aucun work item ne correspond aux critères de cette vue. Modifiez-les, ou créez le premier item qui y répond."
+            emptyHint="Aucune tâche ne correspond aux critères de cette vue. Modifiez-les, ou créez le premier item qui y répond."
             headerSlot={
               <>
                 <Button size="sm" className="h-8 gap-1.5" onClick={() => setCreating(true)}>

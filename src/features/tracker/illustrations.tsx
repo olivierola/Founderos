@@ -203,7 +203,7 @@ export function ModuleIllustration({ className }: Props) {
       <Coin x={62} y={46} size={10} />
       <Chip x={176} y={30} />
       {/* Trois plaques serrées, vues comme un bloc : un module est un paquet
-          de work items, pas un objet unique. */}
+          de tâches, pas un objet unique. */}
       <Plate x={-16} y={4} w={54} h={40} r={7} opacity={0.5} />
       <Plate x={0} y={-2} w={54} h={40} r={7} opacity={0.75} />
       <Plate x={16} y={-8} w={54} h={40} r={7} />

@@ -195,7 +195,7 @@ export function AssetsPage({ project }: { project: PjProject }) {
             hint={
               assets?.length
                 ? "Changez de genre ou effacez la recherche."
-                : "Décrivez ici ce sur quoi le projet travaille, le dépôt, la maquette, le jeu de données. Chaque work item pourra ensuite pointer dessus, et les collaborateurs sauront quoi ouvrir."
+                : "Décrivez ici ce sur quoi le projet travaille, le dépôt, la maquette, le jeu de données. Chaque tâche pourra ensuite pointer dessus, et les collaborateurs sauront quoi ouvrir."
             }
             action={
               <Button size="sm" className="h-8" onClick={() => setCreating("repo")}>
@@ -479,7 +479,7 @@ function AssetDetailDialog({
           {confirmDelete ? (
             <>
               <span className="mr-auto text-11 text-muted-foreground">
-                Supprimer définitivement ? Les work items la perdront.
+                Supprimer définitivement ? Les tâches la perdront.
               </span>
               <Button size="sm" variant="ghost" className="h-8" onClick={() => setConfirmDelete(false)}>
                 Annuler

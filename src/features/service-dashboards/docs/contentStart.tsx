@@ -28,7 +28,7 @@ export const START_SECTION: DocSection = {
           <P>
             La différence avec le reste de Agent company tient en une phrase : ici,
             <strong> une machine et une personne apparaissent sur la même ligne</strong>.
-            Un work item peut être porté par quelqu'un, par un collaborateur, ou par les
+            Une tâche peut être portée par quelqu'un, par un collaborateur, ou par les
             deux ; une mission confiée à un collaborateur produit un livrable rattaché à la
             demande qui l'a motivée ; et le graphe de travail montre les deux
             familles avec leurs liens.
@@ -55,7 +55,7 @@ export const START_SECTION: DocSection = {
           <Callout kind="tip" title="Le raccourci qui remplace la navigation">
             <Key>Ctrl</Key> <Key>K</Key> ouvre la palette de commandes depuis
             n'importe quel écran du module de suivi : elle cherche dans les projets,
-            les work items, les cycles et les pages, et crée un work item sans
+            les tâches, les cycles et les pages, et crée une tâche sans
             quitter l'écran courant.
           </Callout>
 
@@ -78,7 +78,7 @@ export const START_SECTION: DocSection = {
         <>
           <Lede>
             La documentation est plus utile avec quelque chose à regarder. Ce bouton
-            fabrique un projet complet, vingt et un work items, deux cycles, trois
+            fabrique un projet complet, vingt et une tâches, deux cycles, trois
             modules, des demandes non triées, des pages et des notes, pour que
             chaque écran de ce manuel ait de la matière à afficher.
           </Lede>
@@ -89,7 +89,7 @@ export const START_SECTION: DocSection = {
           <Defs
             rows={[
               [<>Le projet</>, <>« Refonte du portail client », ouvert à l'espace, avec ses cinq états par défaut et cinq labels.</>],
-              [<>21 work items</>, <>Répartis sur tous les états, avec priorités, échéances, labels, sous-items et un epic. Un item est en retard, un autre annulé, les écrans qui servent à repérer ces cas ont ainsi quelque chose à montrer.</>],
+              [<>21 tâches</>, <>Réparties sur tous les états, avec priorités, échéances, labels, sous-tâches et un epic. Une tâche est en retard, une autre annulée, les écrans qui servent à repérer ces cas ont ainsi quelque chose à montrer.</>],
               [<>2 cycles</>, <>Un en cours, un à venir. Le burndown a donc une pente et la page Cycles a deux sections à séparer.</>],
               [<>3 modules</>, <>Authentification, Tableau de bord client, Facturation, dont un seulement planifié.</>],
               [<>3 demandes</>, <>Dans l'Intake, non triées : c'est l'état dans lequel cette page a un sens.</>],

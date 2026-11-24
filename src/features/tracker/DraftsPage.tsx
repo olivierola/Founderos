@@ -46,7 +46,7 @@ export function DraftsPage({ project }: { project: PjProject }) {
         <EmptyState
           illustration={<DraftIllustration className="w-full" />}
           title="Aucun brouillon"
-          hint="Un work item commencé puis laissé de côté atterrit ici. Il n'apparaît sur aucun board et ne compte nulle part tant qu'il n'est pas publié."
+          hint="Une tâche commencée puis laissée de côté atterrit ici. Elle n'apparaît sur aucun board et ne compte nulle part tant qu'elle n'est pas publiée."
         />
       ) : (
         <ul className="px-4 pb-4">

@@ -72,14 +72,14 @@ export function TrackerCommandPalette({
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
         value={raw} onValueChange={setRaw}
-        placeholder="Chercher un work item, un projet, ou lancer une action…"
+        placeholder="Chercher une tâche, un projet, ou lancer une action…"
       />
       <CommandList>
         <CommandEmpty>Aucun résultat.</CommandEmpty>
 
         <CommandGroup heading="Actions">
-          <CommandItem value="nouveau work item créer" onSelect={() => run(onNewIssue)}>
-            <PlusIcon className="h-4 w-4" /> Nouveau work item
+          <CommandItem value="nouvelle tâche créer" onSelect={() => run(onNewIssue)}>
+            <PlusIcon className="h-4 w-4" /> Nouvelle tâche
           </CommandItem>
           <CommandItem value="mon travail assigné" onSelect={() => run(() => onNavigate("my-work"))}>
             <SquaresFourIcon className="h-4 w-4" /> Votre travail

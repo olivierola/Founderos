@@ -155,7 +155,7 @@ export function IssueMissions({
         </ul>
       ) : (
         <p className="rounded-md border border-dashed border-border px-3 py-2.5 text-11 leading-snug text-tertiary">
-          Aucune mission. Confier ce work item à un collaborateur lui donne un brief
+          Aucune mission. Confier cette tâche à un collaborateur lui donne un brief
           exécutable&nbsp;; ce qu&apos;il produira reviendra s&apos;accrocher ici.
         </p>
       )}
@@ -271,13 +271,13 @@ function AgentBrief({
             {!ready && !armed
               ? "Écrivez d'abord le travail à faire : sans lui, le collaborateur n'aurait que le titre."
               : armed
-                ? "Le collaborateur assigné s'en saisira au prochain passage de l'ordonnanceur, et passera l'item en cours."
+                ? "Le collaborateur assigné s'en saisira au prochain passage de l'ordonnanceur, et passera la tâche en cours."
                 // Une date de début suffit à planifier le départ (0250) : le dire
                 // ici, sans quoi on armerait par précaution un item qui l'était
                 // déjà par sa date.
                 : issue.start_date
-                  ? `L'agent assigné démarrera seul le ${new Date(issue.start_date).toLocaleDateString("fr-FR")}, date de début de l'item.`
-                  : "Le collaborateur démarrera à la date de début de l'item, s'il en a une, ou quand on le lance depuis « Confier à un collaborateur »."}
+                  ? `L'agent assigné démarrera seul le ${new Date(issue.start_date).toLocaleDateString("fr-FR")}, date de début de la tâche.`
+                  : "Le collaborateur démarrera à la date de début de la tâche, si elle en a une, ou quand on le lance depuis « Confier à un collaborateur »."}
           </span>
         </span>
       </div>
@@ -301,8 +301,8 @@ function AgentBrief({
         <p className="flex items-start gap-1.5 text-11 leading-snug text-tertiary">
           <WarningCircleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
           Il faut aussi qu&apos;un collaborateur soit <strong className="font-medium text-foreground">assigné</strong> à
-          cet item et <strong className="font-medium text-foreground">autorisé en écriture</strong> sur le projet
-          (onglet Équipage). Sans les deux, rien ne démarre. Un item dont la date de début
+          cette tâche et <strong className="font-medium text-foreground">autorisé en écriture</strong> sur le projet
+          (onglet Équipage). Sans les deux, rien ne démarre. Une tâche dont la date de début
           n&apos;est pas encore arrivée attend cette date.
         </p>
       )}
@@ -320,16 +320,16 @@ function AgentBrief({
  * validation humaine est censée empêcher.
  */
 export const TRACKER_ACTION_LABEL: Record<string, string> = {
-  create_work_item: "créer un work item",
-  update_work_item: "modifier un work item",
+  create_work_item: "créer une tâche",
+  update_work_item: "modifier une tâche",
   comment: "commenter",
-  assign_self: "s'assigner un work item",
-  unassign_self: "se retirer d'un work item",
-  break_down: "découper un work item en sous-tâches",
-  plan_work_item: "planifier un work item (cycle, modules, dates)",
+  assign_self: "s'assigner une tâche",
+  unassign_self: "se retirer d'une tâche",
+  break_down: "découper une tâche en sous-tâches",
+  plan_work_item: "planifier une tâche (cycle, modules, dates)",
   create_cycle: "créer un cycle",
   create_module: "créer un module",
-  attach_asset: "rattacher une ressource à un work item",
+  attach_asset: "rattacher une ressource à une tâche",
   create_asset: "ajouter une ressource au projet",
 };
 
@@ -506,7 +506,7 @@ function MissionDialog({
       open
       onClose={onClose}
       title="Confier à un collaborateur"
-      description="Le collaborateur démarre aussitôt et rend son travail sur ce work item."
+      description="Le collaborateur démarre aussitôt et rend son travail sur cette tâche."
       busy={launch.isPending}
       footer={
         <>

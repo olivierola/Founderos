@@ -131,7 +131,7 @@ export function AgentChannelsTab({ agent }: { agent: InternalAgent }) {
         <h3 className="text-lg font-semibold">Channels</h3>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
           Connectez <span className="font-medium text-foreground">{agent.name}</span> à Slack, Microsoft Teams, Telegram, Discord ou WhatsApp, votre équipe lui écrit là où elle travaille et reçoit la réponse sur place, avec le contexte des échanges. Il peut y
-          faire avancer le travail : quand il veut modifier un work item, il demande l'autorisation dans la conversation, et
+          faire avancer le travail : quand il veut modifier une tâche, il demande l'autorisation dans la conversation, et
           seule la personne qui lui a écrit peut la donner.
         </p>
       </div>

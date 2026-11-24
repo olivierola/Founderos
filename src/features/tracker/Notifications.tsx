@@ -96,7 +96,7 @@ export function NotificationsBell({ onOpenIssue }: { onOpenIssue?: (issueId: str
               title={unreadOnly ? "Rien de nouveau" : "Aucune notification"}
               hint={unreadOnly
                 ? "Tout est lu. Les nouvelles arrivées apparaîtront ici."
-                : "Vous êtes prévenu quand un work item que vous suivez change d'état, reçoit un commentaire ou vous est assigné."}
+                : "Vous êtes prévenu quand une tâche que vous suivez change d'état, reçoit un commentaire ou vous est assigné."}
             />
           ) : (
             items.map((n) => (

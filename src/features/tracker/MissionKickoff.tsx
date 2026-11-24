@@ -163,7 +163,7 @@ export function MissionKickoff({ project: initial, dashboardId, onChanged }: {
     if (s === "lead") return `${who} lit le brief et prépare son analyse…`;
     if (s.startsWith("review")) return "Les responsables d'équipe challengent l'analyse…";
     if (s === "consolidate") return `${who} consolide le cadrage et tranche…`;
-    if (s === "plan") return `${who} découpe la mission en work items et fixe le calendrier…`;
+    if (s === "plan") return `${who} découpe la mission en tâches et fixe le calendrier…`;
     if (s.startsWith("team")) {
       const order = [...new Set((items ?? []).filter((i) => !i.parent_id && i.team_id).map((i) => i.team_id!))];
       const t = teams.find((x) => x.id === order[Number(s.split(":")[1]) || 0]);

@@ -76,7 +76,7 @@ export function KanbanLayout(props: LayoutProps) {
               <button
                 type="button"
                 onClick={() => onCreate(group.key)}
-                title="Nouveau work item"
+                title="Nouvelle tâche"
                 className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <PlusIcon className="h-4 w-4" />
@@ -117,7 +117,7 @@ export function KanbanLayout(props: LayoutProps) {
 
               {!group.issues.length && (
                 <p className="px-1 py-6 text-center text-11 text-muted-foreground">
-                  Aucun work item.
+                  Aucune tâche.
                 </p>
               )}
 
@@ -274,7 +274,7 @@ function QuickCreate({
         onClick={() => setEditing(true)}
         className="sticky bottom-0 flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-2 text-12 font-medium text-primary backdrop-blur hover:underline"
       >
-        <PlusIcon className="h-3.5 w-3.5" /> Nouveau work item
+        <PlusIcon className="h-3.5 w-3.5" /> Nouvelle tâche
       </button>
     );
   }
@@ -291,7 +291,7 @@ function QuickCreate({
           if (e.key === "Escape") { if (title) setTitle(""); else setEditing(false); }
         }}
         onBlur={() => { if (!title.trim()) setEditing(false); }}
-        placeholder="Titre du work item"
+        placeholder="Titre de la tâche"
         className="w-full bg-transparent text-13 outline-none placeholder:text-muted-foreground"
       />
     </div>

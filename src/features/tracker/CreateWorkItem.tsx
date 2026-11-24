@@ -96,7 +96,7 @@ export function CreateWorkItemModal({
         className="max-w-2xl gap-0 overflow-hidden p-0"
       >
         <div className="px-5 pt-5">
-          <h2 className="text-lg font-medium">Créer un work item</h2>
+          <h2 className="text-lg font-medium">Créer une tâche</h2>
           <div className="flex items-center gap-1.5 pt-3">
             <ProjectPicker
               projects={projects}
@@ -201,7 +201,7 @@ function TypePicker({ projectId }: { projectId: string }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          title="Type de work item"
+          title="Type de tâche"
           className="flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-12 hover:bg-muted"
         >
           <span
@@ -444,9 +444,9 @@ function ParentPicker({
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="start">
         <Command>
-          <CommandInput placeholder="Chercher un work item…" />
+          <CommandInput placeholder="Chercher une tâche…" />
           <CommandList>
-            <CommandEmpty>Aucun work item.</CommandEmpty>
+            <CommandEmpty>Aucune tâche.</CommandEmpty>
             <CommandGroup>
               {(issues ?? []).slice(0, 100).map((i) => (
                 <CommandItem

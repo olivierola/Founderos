@@ -61,7 +61,7 @@ const reply = (system: string, user: string): unknown => {
       questions: [{ question: "Quel budget pour les sources payantes ?", why: "Change la profondeur", suggestion: "Aucun" }],
     };
   }
-  if (system.includes("Découpe la mission en WORK ITEMS")) {
+  if (system.includes("Découpe la mission en TÂCHES")) {
     calls.push("plan");
     return {
       rationale: "La recherche d'abord, la rédaction ensuite.",

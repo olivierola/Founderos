@@ -77,7 +77,7 @@ export function RoomMissionPanel({ projectId, roomId, dashboardId }: {
             <span className="text-12 tabular-nums text-muted-foreground">{progress} %</span>
           </div>
           <p className="mt-2 text-12 text-muted-foreground">
-            Déplacer une carte dans Work items est une consigne : « À faire » la relance, « Terminé » la clôt.
+            Déplacer une carte dans Tâches est une consigne : « À faire » la relance, « Terminé » la clôt.
           </p>
         </section>
 

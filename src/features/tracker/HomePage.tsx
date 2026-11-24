@@ -637,7 +637,7 @@ const RECENT_ICONS = {
 
 const RECENT_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "Tout" },
-  { key: "issue", label: "Work items" },
+  { key: "issue", label: "Tâches" },
   { key: "project", label: "Projets" },
   { key: "page", label: "Pages" },
 ];
@@ -807,7 +807,7 @@ function MyWork({
         <EmptyState
           icon={<CheckIcon className="h-5 w-5" />}
           title="Rien ne vous est assigné"
-          hint="Les work items dont vous êtes responsable apparaîtront ici, les retards en premier."
+          hint="Les tâches dont vous êtes responsable apparaîtront ici, les retards en premier."
           compact
           className="border-dashed"
         />

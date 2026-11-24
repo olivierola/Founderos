@@ -59,11 +59,11 @@ export function ProjectSettings({ project, onChanged }: { project: PjProject; on
 function MaintenanceSection({ project, onChanged }: { project: PjProject; onChanged: () => void }) {
   const rules: { key: "archive_in" | "close_in"; label: string; hint: string }[] = [
     {
-      key: "archive_in", label: "Archiver les work items terminés",
+      key: "archive_in", label: "Archiver les tâches terminées",
       hint: "Retire de la vue ce qui est terminé depuis longtemps, sans le supprimer.",
     },
     {
-      key: "close_in", label: "Clore les work items dormants",
+      key: "close_in", label: "Clore les tâches dormantes",
       hint: "Bascule en « annulé » ce qui traîne dans le backlog sans avancer.",
     },
   ];

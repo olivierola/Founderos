@@ -39,7 +39,7 @@ const TABS: { key: Tab; label: string }[] = [
   // seconde ailleurs. C'est l'ancien onglet Dashboard de l'Assistant, rebâti
   // sur les primitives d'Analytics.
   { key: "agents", label: "Collaborateurs" },
-  { key: "issues", label: "Work items" },
+  { key: "issues", label: "Tâches" },
 ];
 
 /** `switcher` : les onglets Analyses / Tableaux du suivi, posés dans l'en-tête. Analytics est calculé par la plateforme ; les Dashboards, eux, sont remplis par les collaborateurs. */
@@ -204,7 +204,7 @@ function OverviewTab({
   const memberCount = members?.length ?? 0;
 
   const rows: { label: string; value: number }[] = [
-    { label: "Work items", value: t.issues },
+    { label: "Tâches", value: t.issues },
     { label: "Membres", value: memberCount },
     { label: "Pages", value: t.pages },
     { label: "Vues", value: t.views },
@@ -222,7 +222,7 @@ function OverviewTab({
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Membres" value={memberCount} />
           <Stat label="Projets" value={allProjects.length} />
-          <Stat label="Work items" value={t.issues} />
+          <Stat label="Tâches" value={t.issues} />
           <Stat label="Pages" value={t.pages} />
           <Stat label="Vues" value={t.views} />
         </div>

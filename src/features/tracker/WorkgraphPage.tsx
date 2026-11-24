@@ -64,7 +64,7 @@ const KIND = {
   module: { one: "Module", label: "Modules", icon: StackIcon, color: "#f59e0b", meter: true },
   epic: { one: "Epic", label: "Epics", icon: SquaresFourIcon, color: "#8b5cf6", meter: true },
   page: { one: "Page", label: "Pages", icon: FileTextIcon, color: "#64748b", meter: false },
-  issue: { one: "Work item", label: "Work items", icon: KanbanIcon, color: "#22c55e", meter: false },
+  issue: { one: "Tâche", label: "Tâches", icon: KanbanIcon, color: "#22c55e", meter: false },
   sticky: { one: "Note", label: "Notes", icon: NotePencilIcon, color: "#e879a6", meter: false },
   // Les deux familles qui TRAVAILLENT, à la fin : elles ne contiennent rien,
   // elles sont reliées à ce qu'elles portent. C'est aussi pour ça qu'elles

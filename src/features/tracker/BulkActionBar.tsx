@@ -151,7 +151,7 @@ export function BulkActionBar({
             // Confirmation explicite : contrairement à l'archivage, la
             // suppression emporte le journal et les commentaires.
             if (!(await confirm({
-              title: `Supprimer définitivement ${selected.length} work item(s) ?`,
+              title: `Supprimer définitivement ${selected.length} tâche(s) ?`,
               description: "Le journal et les commentaires seront perdus.",
               confirmText: "Supprimer",
             }))) return;

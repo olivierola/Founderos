@@ -71,9 +71,9 @@ export function MyWorkPage({
               illustration={<DoneIllustration className="w-full" />}
               title={tab === "overdue"
                 ? "Rien n'est en retard"
-                : "Aucun work item ne vous est assigné"}
+                : "Aucune tâche ne vous est assignée"}
               hint={tab === "overdue"
-                ? "Les work items dont l'échéance est passée apparaîtront ici, les plus anciens en premier."
+                ? "Les tâches dont l'échéance est passée apparaîtront ici, les plus anciens en premier."
                 : "Ce dont vous êtes responsable se retrouve ici, tous projets confondus, sans avoir à ouvrir chaque board."}
             />
           ) : (

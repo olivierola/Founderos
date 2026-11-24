@@ -31,7 +31,7 @@ import { formatRelative } from "@/features/tracker/pickers";
 /** Events the app emits itself (0268 database triggers) — no subscription. */
 export const INTERNAL_EVENTS: { slug: string; label: string; hint: string }[] = [
   { slug: "CRM_RECORD_CREATED", label: "Nouvel enregistrement CRM", hint: "un contact, une entreprise, un deal… créé dans le CRM" },
-  { slug: "WORK_ITEM_CREATED", label: "Nouveau work item", hint: "une tâche créée dans le module Travail" },
+  { slug: "WORK_ITEM_CREATED", label: "Nouvelle tâche", hint: "une tâche créée dans le module Travail" },
   { slug: "SUPPORT_TICKET_CREATED", label: "Nouvelle demande client", hint: "une conversation du widget public devenue demande" },
 ];
 

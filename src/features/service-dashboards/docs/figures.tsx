@@ -371,7 +371,7 @@ export function GraphFigure() {
 /** La chaîne mission → run → livrable → preuve. */
 export function ProofFigure() {
   const steps = [
-    { label: "Work item", hint: "la demande", tone: "#0ea5e9" },
+    { label: "Tâche", hint: "la demande", tone: "#0ea5e9" },
     { label: "Mission", hint: "brief + critères", tone: "#8b5cf6" },
     { label: "Run", hint: "durée, coût, issue", tone: "#eda100" },
     { label: "Livrable", hint: "le résultat", tone: "#22c55e" },
@@ -495,7 +495,7 @@ export function TrackerPanelFigure() {
   const groups = [
     { label: "Reprise", items: ["Home", "Mon travail", "Brouillons"] },
     { label: "Espace", items: ["Projets", "Initiatives", "Cycles actifs", "Vues", "Analytics", "Workgraph", "Wiki", "Notes"] },
-    { label: "Un projet", items: ["Overview", "Work items", "Cycles", "Modules", "Vues", "Pages", "Équipage", "Livrables"] },
+    { label: "Un projet", items: ["Overview", "Tâches", "Cycles", "Modules", "Vues", "Pages", "Équipage", "Livrables"] },
   ];
   return (
     <div className="grid gap-2.5 sm:grid-cols-3">

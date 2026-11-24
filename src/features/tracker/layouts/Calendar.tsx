@@ -147,7 +147,7 @@ function DayCell({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          aria-label="Nouveau work item ce jour"
+          aria-label="Nouvelle tâche ce jour"
           className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted group-hover/day:opacity-100"
         >
           <PlusIcon className="h-3.5 w-3.5" />

@@ -58,7 +58,7 @@ export const WORK_SECTION: DocSection = {
             rows={[
               [<>Salutation et date</>, <>Le repère temporel, qui évite de confondre « hier » et « la semaine dernière » en lisant les échéances.</>],
               [<>Widgets</>, <>Vos items assignés, ceux qui arrivent à échéance, les projets récents. Chacun est une liste courte qui renvoie vers l'écran complet.</>],
-              [<>Récents</>, <>Ce que vous avez ouvert en dernier, tous types confondus, un projet, un work item, une page.</>],
+              [<>Récents</>, <>Ce que vous avez ouvert en dernier, tous types confondus, un projet, une tâche, une page.</>],
               [<>Vos notes</>, <>Le mur de pense-bêtes, visible de vous seul.</>],
             ]}
           />
@@ -106,8 +106,8 @@ export const WORK_SECTION: DocSection = {
 
           <H>Ce qui n'y figure pas</H>
           <UL>
-            <LI>Les items <strong>terminés</strong>, sauf en changeant le filtre : une liste de tâches qui garde ses tâches faites cesse d'être une liste de tâches.</LI>
-            <LI>Les items <strong>archivés</strong>, jamais, ils ont leur propre écran.</LI>
+            <LI>Les tâches <strong>terminées</strong>, sauf en changeant le filtre : une liste de tâches qui garde ses tâches faites cesse d'être une liste de tâches.</LI>
+            <LI>Les tâches <strong>archivées</strong>, jamais, elles ont leur propre écran.</LI>
             <LI>Les <strong>brouillons</strong>, qui ne sont assignés à personne tant qu'ils ne sont pas publiés.</LI>
           </UL>
         </>
@@ -136,7 +136,7 @@ export const WORK_SECTION: DocSection = {
           </Steps>
 
           <Callout kind="warn" title="L'identifiant ne se change pas à la légère">
-            Il préfixe la référence de chaque work item, <Ui>DEMO-14</Ui>, et ces
+            Il préfixe la référence de chaque tâche, <Ui>DEMO-14</Ui>, et ces
             références circulent dans les commentaires, les messages et les liens. Le
             modifier réécrit toutes les références existantes.
           </Callout>
@@ -168,7 +168,7 @@ export const WORK_SECTION: DocSection = {
 
           <UL>
             <LI><strong>La description</strong> s'édite en place, avec titres, listes et liens. Elle est faite pour contenir le cadrage du projet, pas une phrase.</LI>
-            <LI><strong>L'avancement</strong> résume la répartition des work items par état et le nombre d'items en retard.</LI>
+            <LI><strong>L'avancement</strong> résume la répartition des tâches par état et le nombre de tâches en retard.</LI>
             <LI><strong>Les raccourcis</strong> mènent au cycle en cours, aux modules et aux membres.</LI>
           </UL>
 
@@ -182,9 +182,9 @@ export const WORK_SECTION: DocSection = {
 
     {
       slug: "issues",
-      title: "Work items",
+      title: "Tâches",
       summary: "L'écran principal : la liste du travail, ses six dispositions, ses filtres.",
-      keywords: ["work items", "tâches", "issues", "board", "kanban", "liste"],
+      keywords: ["tâches", "work items", "issues", "board", "kanban", "liste"],
       body: () => (
         <>
           <Lede>
@@ -210,7 +210,7 @@ export const WORK_SECTION: DocSection = {
           />
 
           <H>L'anatomie d'une ligne</H>
-          <Figure caption="Tout se modifie depuis la ligne, sans ouvrir l'item : l'état, la priorité, l'échéance, les assignés.">
+          <Figure caption="Tout se modifie depuis la ligne, sans ouvrir la tâche : l'état, la priorité, l'échéance, les assignés.">
             <IssueRowFigure />
           </Figure>
 
@@ -221,7 +221,7 @@ export const WORK_SECTION: DocSection = {
           </P>
           <UL>
             <LI>
-              <strong>Filtres</strong> retire des items de la liste. Le bouton nomme
+              <strong>Filtres</strong> retire des tâches de la liste. Le bouton nomme
               les champs filtrés, « Priorité · Assignés », plutôt que d'afficher un
               simple compteur : ce qui explique une liste courte, c'est de savoir
               QUOI est écarté.
@@ -234,20 +234,20 @@ export const WORK_SECTION: DocSection = {
           </UL>
 
           <Callout kind="warn" title="Une liste vide alors qu'il y a du travail">
-            L'affichage retient un réglage par écran. Si <Ui>Work items</Ui> semble
-            vide alors que la page <Ui>Vues</Ui> montre des items, vérifiez le bouton
+            L'affichage retient un réglage par écran. Si <Ui>Tâches</Ui> semble
+            vide alors que la page <Ui>Vues</Ui> montre des tâches, vérifiez le bouton
             d'affichage : un filtre <Ui>Type : actifs</Ui> ou un masquage des
-            sous-items s'y trouve probablement encore.
+            sous-tâches s'y trouve probablement encore.
           </Callout>
 
-          <H>Créer un work item</H>
+          <H>Créer une tâche</H>
           <Steps>
             <Step>Le bouton <Ui>Nouveau</Ui> de la barre, ou <Key>C</Key> depuis n'importe quel écran du projet.</Step>
             <Step>Le titre suffit à enregistrer ; tout le reste se règle après.</Step>
             <Step><strong>Créer un autre</strong> garde le formulaire ouvert avec les mêmes propriétés, pour saisir une réunion de cadrage d'une traite.</Step>
           </Steps>
 
-          <H>La fiche d'un item</H>
+          <H>La fiche d'une tâche</H>
           <P>
             Un clic ouvre la fiche en aperçu, sans quitter la liste. Elle porte le
             titre, la description, les propriétés, les sous-items, les liens vers
@@ -261,7 +261,7 @@ export const WORK_SECTION: DocSection = {
 
           <Shot
             file="docs/work-items-liste.png"
-            alt="La liste des work items groupée par état, avec la barre de filtres et le bouton d'affichage."
+            alt="La liste des tâches groupée par état, avec la barre de filtres et le bouton d'affichage."
           />
         </>
       ),
@@ -276,8 +276,8 @@ export const WORK_SECTION: DocSection = {
         <>
           <Lede>
             La seule disposition qui montre la <strong>durée</strong>. Une liste dit
-            qu'un item est dû le 12 ; le Gantt dit qu'il commence le 3, qu'il dure
-            neuf jours et qu'il chevauche deux autres chantiers.
+            qu'une tâche est due le 12 ; le Gantt dit qu'elle commence le 3, qu'elle dure
+            neuf jours et qu'elle chevauche deux autres chantiers.
           </Lede>
 
           <Figure caption="Une barre par item, entre sa date de début et son échéance. La colonne teintée est aujourd'hui.">
@@ -296,7 +296,7 @@ export const WORK_SECTION: DocSection = {
 
           <UL>
             <LI>Une barre se <strong>déplace</strong> et se <strong>redimensionne</strong> à la souris : les dates s'enregistrent aussitôt.</LI>
-            <LI>Un item <strong>sans dates</strong> n'a pas de barre, il apparaît dans la colonne de gauche, sans rien à sa droite. C'est le signal qu'il reste à planifier.</LI>
+            <LI>Une tâche <strong>sans dates</strong> n'a pas de barre, elle apparaît dans la colonne de gauche, sans rien à sa droite. C'est le signal qu'elle reste à planifier.</LI>
             <LI>Une échéance <strong>dépassée</strong> se teinte : c'est ce qu'on vient chercher.</LI>
           </UL>
 
@@ -340,7 +340,7 @@ export const WORK_SECTION: DocSection = {
           </P>
 
           <Callout>
-            Un work item n'appartient qu'à <strong>un seul cycle</strong> à la fois.
+            Une tâche n'appartient qu'à <strong>un seul cycle</strong> à la fois.
             L'ajouter à un autre le retire du premier, c'est ce qui rend le bilan
             d'un cycle interprétable.
           </Callout>
@@ -373,7 +373,7 @@ export const WORK_SECTION: DocSection = {
               [<>Statut</>, <>Planifié, en cours, en pause, terminé, annulé. Il se règle à la main : un module ne devient pas « terminé » parce que ses items le sont.</>],
               [<>Responsable</>, <>Une personne qui répond du module. Facultatif, mais un module sans responsable a tendance à ne jamais avancer.</>],
               [<>Dates</>, <>Un début et une cible, qui alimentent la barre d'avancement.</>],
-              [<>Appartenance</>, <>Un item peut être dans <strong>plusieurs</strong> modules, contrairement aux cycles.</>],
+              [<>Appartenance</>, <>Une tâche peut être dans <strong>plusieurs</strong> modules, contrairement aux cycles.</>],
             ]}
           />
 
@@ -393,7 +393,7 @@ export const WORK_SECTION: DocSection = {
       body: () => (
         <>
           <Lede>
-            Un epic est un work item marqué comme tel. Il n'a pas de table à part et
+            Un epic est une tâche marquée comme telle. Il n'a pas de table à part et
             se comporte comme les autres : il a un état, une priorité, des assignés,
             et surtout des <strong>sous-items</strong> qui portent le travail réel.
           </Lede>
@@ -401,7 +401,7 @@ export const WORK_SECTION: DocSection = {
           <P>
             La page <Ui>Epics</Ui> les liste avec leur avancement, combien de leurs
             enfants sont terminés. C'est la vue de niveau au-dessus : elle répond à
-            « où en est la refonte ? » quand la liste des work items répond à « que
+            « où en est la refonte ? » quand la liste des tâches répond à « que
             fait-on aujourd'hui ? ».
           </P>
 
@@ -430,13 +430,13 @@ export const WORK_SECTION: DocSection = {
 
           <H>Créer une vue</H>
           <Steps>
-            <Step>Depuis <Ui>Work items</Ui>, réglez les filtres et l'affichage jusqu'à obtenir la liste voulue.</Step>
+            <Step>Depuis <Ui>Tâches</Ui>, réglez les filtres et l'affichage jusqu'à obtenir la liste voulue.</Step>
             <Step>Ouvrez <Ui>Vues</Ui> puis <Ui>Ajouter une vue</Ui>.</Step>
             <Step>Nommez-la, et choisissez si elle est <strong>privée</strong> ou visible par le projet.</Step>
           </Steps>
 
           <P>
-            Une vue ouverte se comporte comme la page des work items : on peut y
+            Une vue ouverte se comporte comme la page des tâches : on peut y
             modifier les filtres pour explorer, sans altérer la vue enregistrée tant
             qu'on ne l'enregistre pas.
           </P>
@@ -459,7 +459,7 @@ export const WORK_SECTION: DocSection = {
         <>
           <Lede>
             Un éditeur de documents rattaché au projet. Pour ce qui ne rentre pas
-            dans un work item : un compte rendu, une décision d'architecture, une
+            dans une tâche : un compte rendu, une décision d'architecture, une
             checklist de mise en production.
           </Lede>
 
@@ -470,9 +470,9 @@ export const WORK_SECTION: DocSection = {
           </UL>
 
           <Callout kind="tip">
-            Une page ne remplace pas un work item : elle ne s'assigne pas et
+            Une page ne remplace pas une tâche : elle ne s'assigne pas et
             n'apparaît dans aucun board. Si quelque chose doit être <em>fait</em>,
-            c'est un work item, même si son contenu vit dans une page.
+            c'est une tâche, même si son contenu vit dans une page.
           </Callout>
         </>
       ),
@@ -494,15 +494,15 @@ export const WORK_SECTION: DocSection = {
           <H>Les trois issues d'une demande</H>
           <Defs
             rows={[
-              [<>Acceptée</>, <>Elle devient un work item ordinaire, avec un état, et rejoint le board.</>],
+              [<>Acceptée</>, <>Elle devient une tâche ordinaire, avec un état, et rejoint le board.</>],
               [<>Refusée</>, <>Elle est classée sans suite, avec sa raison. Elle reste consultable.</>],
-              [<>Doublon</>, <>Elle est rattachée à l'item qui la couvre déjà.</>],
+              [<>Doublon</>, <>Elle est rattachée à la tâche qui la couvre déjà.</>],
             ]}
           />
 
           <Callout kind="warn">
             Une demande en attente n'apparaît <strong>nulle part ailleurs</strong> :
-            ni dans les work items, ni dans les statistiques, ni dans <Ui>Mon
+            ni dans les tâches, ni dans les statistiques, ni dans <Ui>Mon
             travail</Ui>. C'est voulu, mais cela signifie qu'un Intake qu'on ne
             visite jamais est un trou noir. Regardez-le une fois par semaine.
           </Callout>
@@ -524,20 +524,20 @@ export const WORK_SECTION: DocSection = {
 
           <H>Brouillons</H>
           <P>
-            Un work item commencé et non enregistré devient un brouillon. Il n'est
+            Une tâche commencée et non enregistrée devient un brouillon. Il n'est
             visible que de vous, n'a pas de référence, n'apparaît sur aucun board.
             L'ouvrir reprend la saisie là où elle s'était arrêtée.
           </P>
 
           <H>Archives</H>
           <P>
-            Archiver retire un item, ou un cycle, ou un module, de tous les écrans
+            Archiver retire une tâche, ou un cycle, ou un module, de tous les écrans
             de travail sans le détruire. C'est la bonne réponse à « on ne le fera
             pas, mais je ne veux pas perdre la trace ».
           </P>
           <UL>
-            <LI>Un item archivé garde sa référence, ses commentaires et son historique.</LI>
-            <LI>Il se <strong>restaure</strong> d'un clic, et revient dans l'état où il était.</LI>
+            <LI>Une tâche archivée garde sa référence, ses commentaires et son historique.</LI>
+            <LI>Elle se <strong>restaure</strong> d'un clic, et revient dans l'état où elle était.</LI>
             <LI>La suppression définitive, elle, est irréversible et se trouve dans les réglages du projet.</LI>
           </UL>
         </>
@@ -552,8 +552,8 @@ export const WORK_SECTION: DocSection = {
       body: () => (
         <>
           <Lede>
-            Ce que les listes ne montrent pas : la forme d'ensemble. Combien d'items
-            par état, par assigné, par label ; combien terminés par semaine ; combien
+            Ce que les listes ne montrent pas : la forme d'ensemble. Combien de tâches
+            par état, par assigné, par label ; combien terminées par semaine ; combien
             en retard.
           </Lede>
 
@@ -590,7 +590,7 @@ export const WORK_SECTION: DocSection = {
           <Defs
             rows={[
               [<>États</>, <>Vos propres noms d'étapes, rangés dans cinq <strong>groupes</strong> : backlog, à faire, en cours, terminé, annulé. Le groupe compte plus que le nom, c'est lui que lisent le burndown et les statistiques.</>],
-              [<>Labels</>, <>Des étiquettes transversales, avec leur couleur. Un item peut en porter plusieurs.</>],
+              [<>Labels</>, <>Des étiquettes transversales, avec leur couleur. Une tâche peut en porter plusieurs.</>],
               [<>Estimations</>, <>Une échelle de charge : points, t-shirt sizes, heures. Une seule échelle active à la fois.</>],
               [<>Membres</>, <>Qui travaille sur le projet, et à quel rang. Voir l'article <strong>Équipage</strong>.</>],
               [<>Sections</>, <>Activer ou désactiver Cycles, Modules, Vues, Pages, Intake. Une section désactivée disparaît de la navigation.</>],

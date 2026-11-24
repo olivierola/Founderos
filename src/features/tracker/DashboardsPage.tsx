@@ -47,11 +47,11 @@ const COLS = 12;
 const ROW_H = 64;
 
 const WIDGET_KINDS: { key: WidgetKind; label: string; hint: string; w: number; h: number }[] = [
-  { key: "count", label: "Compteur", hint: "Le nombre de work items", w: 3, h: 2 },
+  { key: "count", label: "Compteur", hint: "Le nombre de tâches", w: 3, h: 2 },
   { key: "overdue", label: "En retard", hint: "Ce qui a dépassé son échéance", w: 3, h: 2 },
   { key: "progress", label: "Avancement", hint: "Répartition par groupe d'état", w: 4, h: 4 },
   { key: "distribution", label: "Répartition", hint: "Par état ou par priorité", w: 4, h: 4 },
-  { key: "issue_list", label: "Liste", hint: "Les derniers work items", w: 6, h: 5 },
+  { key: "issue_list", label: "Liste", hint: "Les dernières tâches", w: 6, h: 5 },
 ];
 
 export function DashboardsPage({
@@ -681,7 +681,7 @@ function WidgetBody({
               </li>
             );
           })}
-          {!rows.length && <li className="text-11 text-muted-foreground">Aucun work item.</li>}
+          {!rows.length && <li className="text-11 text-muted-foreground">Aucune tâche.</li>}
         </ul>
       );
     }

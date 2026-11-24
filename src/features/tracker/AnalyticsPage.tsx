@@ -76,7 +76,7 @@ export function AnalyticsPage({ project }: { project: PjProject }) {
   return (
     <div className="h-full overflow-y-auto px-4 py-4">
       <div className="grid gap-3 pb-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile label="Work items" value={stats.total} />
+        <Tile label="Tâches" value={stats.total} />
         <Tile label="Terminés" value={stats.completed} hint={`${stats.percent}% du total`} />
         <Tile label="En cours" value={stats.started} />
         <Tile label="En retard" value={stats.overdue} tone={stats.overdue > 0 ? "warn" : undefined} />

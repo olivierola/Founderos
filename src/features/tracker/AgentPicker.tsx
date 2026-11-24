@@ -200,7 +200,7 @@ export function AgentPicker({
           "border-t border-border px-3 py-2 text-10 leading-snug text-tertiary",
         )}>
           Seuls les collaborateurs de l&apos;équipage du projet apparaissent ici. Un collaborateur
-          assigné démarre seul si le work item porte un travail à faire et le
+          assigné démarre seul si la tâche porte un travail à faire et le
           travail autonome ; sinon il attend qu&apos;on le lance.
         </p>
       </PopoverContent>

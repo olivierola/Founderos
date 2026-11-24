@@ -138,7 +138,7 @@ export const RESOURCES_SECTION: DocSection = {
           />
 
           <Callout kind="warn" title="Supprimer un tableau supprime son travail">
-            Les projets, work items, cycles, pages et notes rattachés au tableau
+            Les projets, tâches, cycles, pages et notes rattachés au tableau
             disparaissent avec lui. Archivez les projets que vous voulez conserver, ou
             déplacez-les, <strong>avant</strong>.
           </Callout>

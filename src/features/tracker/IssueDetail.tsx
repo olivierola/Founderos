@@ -186,7 +186,7 @@ export function IssueDetailPanel({
             onChange={(e) => setName(e.target.value)}
             onBlur={() => { if (name.trim() && name !== issue.name) patch.mutate({ name: name.trim() }); }}
             className="w-full bg-transparent text-xl font-medium outline-none"
-            placeholder="Titre du work item"
+            placeholder="Titre de la tâche"
           />
 
           <TextAreaField
@@ -517,9 +517,9 @@ function Relations({
               />
             </div>
             <Command>
-              <CommandInput placeholder="Chercher un work item…" />
+              <CommandInput placeholder="Chercher une tâche…" />
               <CommandList>
-                <CommandEmpty>Aucun work item.</CommandEmpty>
+                <CommandEmpty>Aucune tâche.</CommandEmpty>
                 <CommandGroup>
                   {(candidates ?? [])
                     .filter((c) => c.id !== issue.id)
@@ -650,7 +650,7 @@ function Resources({ issue, project }: { issue: PjIssue; project: PjProject }) {
               type="button"
               onClick={() => detachAssetFromIssue(r.id).then(refresh)}
               className="text-muted-foreground hover:text-red-600"
-              title="Retirer de cet item"
+              title="Retirer de cette tâche"
             >
               <XIcon className="h-3.5 w-3.5" />
             </button>
@@ -812,7 +812,7 @@ function Comments({ issue, project, members }: { issue: PjIssue; project: PjProj
         await assignMission({
           agentId, issue, project,
           title: `Réponse à un commentaire, ${issue.name}`.slice(0, 200),
-          brief: `Un membre de l'équipe vous a mentionné dans la discussion de ce work item :
+          brief: `Un membre de l'équipe vous a mentionné dans la discussion de cette tâche :
 
 « ${text} »
 
@@ -908,7 +908,7 @@ function Activity({ issue, members }: { issue: PjIssue; members: Member[] }) {
 function describe(
   field: string | null, value: string | null, oldValue?: string | null, verb?: string,
 ): string {
-  if (!field) return "a modifié le work item";
+  if (!field) return "a modifié la tâche";
   // Une ressource se RATTACHE ou se RETIRE ; « a modifié resource → X » ne dit
   // ni ce qui s'est passé ni sur quoi.
   if (field === "resource") {

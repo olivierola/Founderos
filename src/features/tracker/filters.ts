@@ -307,7 +307,7 @@ function memberLabel(m: Member | undefined, id: string): string {
 export function groupIssues(
   issues: PjIssue[], groupBy: GroupBy, ctx: GroupContext,
 ): IssueGroup[] {
-  if (!groupBy) return [{ key: "all", label: "Tous les work items", issues }];
+  if (!groupBy) return [{ key: "all", label: "Toutes les tâches", issues }];
 
   const buckets = new Map<string, PjIssue[]>();
   const push = (k: string, i: PjIssue) => {

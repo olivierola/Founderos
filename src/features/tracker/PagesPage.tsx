@@ -67,7 +67,7 @@ export function PagesPage({ project }: { project: PjProject }) {
         <EmptyState
           illustration={<PageIllustration className="w-full" />}
           title="Aucune page"
-          hint="Les pages accueillent ce qui ne tient pas dans un work item : une spec, un compte rendu, une décision et sa raison."
+          hint="Les pages accueillent ce qui ne tient pas dans une tâche : une spec, un compte rendu, une décision et sa raison."
           action={
             <Button size="sm" className="h-8" onClick={create}>
               <PlusIcon className="mr-1 h-4 w-4" /> Nouvelle page

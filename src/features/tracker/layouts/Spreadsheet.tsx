@@ -58,7 +58,7 @@ export function SpreadsheetLayout(props: LayoutProps) {
         <thead>
           <tr>
             <th className="sticky left-0 top-0 z-20 w-[420px] border-b border-r border-border bg-background px-3 py-2 text-left text-12 font-medium text-muted-foreground">
-              Work item
+              Tâche
             </th>
             {columns.map((c) => (
               <th
@@ -111,7 +111,7 @@ export function SpreadsheetLayout(props: LayoutProps) {
           {!rows.length && (
             <tr>
               <td colSpan={columns.length + 1} className="px-4 py-8 text-center text-14 text-muted-foreground">
-                Aucun work item.
+                Aucune tâche.
               </td>
             </tr>
           )}

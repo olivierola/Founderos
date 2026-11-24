@@ -392,7 +392,7 @@ function PulseTab({ project, onOpenIssue }: {
       <section>
         <ProgressBar stats={stats} />
         <div className="grid grid-cols-2 gap-2 pt-3">
-          <Stat label="Work items" value={stats.total} />
+          <Stat label="Tâches" value={stats.total} />
           <Stat label="En cours" value={stats.started} />
           <Stat label="Terminés" value={stats.completed} />
           <Stat label="En retard" value={overdue.length} tone={overdue.length ? "warn" : undefined} />

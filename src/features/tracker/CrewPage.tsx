@@ -272,7 +272,7 @@ export function CrewPage({
               <p className="mt-2 flex items-start gap-1.5 text-11 leading-snug text-tertiary">
                 <WarningCircleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
                 Cette liste est un périmètre d&apos;écriture : un collaborateur absent d&apos;ici ne peut
-                rien modifier dans le projet, même si on lui assigne un work item.
+                rien modifier dans le projet, même si on lui assigne une tâche.
               </p>
             </section>
           </div>

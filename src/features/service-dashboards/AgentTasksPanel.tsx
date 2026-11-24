@@ -56,7 +56,7 @@ export const KIND_META: Record<TaskKind, { label: string; icon: PhosphorIcon }> 
   scheduled: { label: "Mission planifiée", icon: CalendarDotsIcon },
   mission: { label: "Mission", icon: TargetIcon },
   proposal: { label: "Proposition", icon: LightbulbIcon },
-  work_item: { label: "Work item", icon: KanbanIcon },
+  work_item: { label: "Tâche", icon: KanbanIcon },
   room_task: { label: "Tâche de room", icon: HashIcon },
   trigger: { label: "Déclencheur", icon: LightningIcon },
   goal: { label: "Objectif", icon: FlagIcon },
@@ -362,7 +362,7 @@ export function AgentTasksPanel({ agentId, agentName, sbase, activeConversationI
           <p className="py-8 text-center text-12 text-destructive">{error instanceof Error ? error.message : "Erreur de chargement"}</p>
         ) : !cards.length ? (
           <p className="mt-6 rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-12 text-muted-foreground">
-            Rien en cours ni à faire. Confiez-lui une tâche dans le chat, un work item ou une mission planifiée.
+            Rien en cours ni à faire. Confiez-lui une tâche dans le chat, dans le suivi, ou par une mission planifiée.
           </p>
         ) : (
           SECTIONS.map((s) => {

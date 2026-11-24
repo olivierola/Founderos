@@ -243,7 +243,7 @@ export function ProjectsTab({ rows }: { rows: AnalyticsRow[] }) {
           },
           { key: "members", label: "Membres", align: "right", render: (r) => r.members, value: (r) => r.members },
           { key: "epics", label: "Epics", align: "right", render: (r) => r.epics, value: (r) => r.epics },
-          { key: "issues", label: "Work items", align: "right", render: (r) => r.issues, value: (r) => r.issues },
+          { key: "issues", label: "Tâches", align: "right", render: (r) => r.issues, value: (r) => r.issues },
           { key: "cycles", label: "Cycles", align: "right", render: (r) => r.cycles, value: (r) => r.cycles },
           { key: "modules", label: "Modules", align: "right", render: (r) => r.modules, value: (r) => r.modules },
           { key: "pages", label: "Pages", align: "right", render: (r) => r.pages, value: (r) => r.pages },
@@ -281,14 +281,14 @@ export function MembersTab({
       title="Membres"
       stats={[
         { label: "Personnes", value: named.filter((r) => r.user_id).length },
-        { label: "Work items assignés", value: named.filter((r) => r.user_id).reduce((n, r) => n + r.assigned, 0) },
+        { label: "Tâches assignées", value: named.filter((r) => r.user_id).reduce((n, r) => n + r.assigned, 0) },
         { label: "Non assignés", value: named.find((r) => !r.user_id)?.assigned ?? 0, tone: "warn" },
         { label: "En retard", value: named.reduce((n, r) => n + r.overdue, 0), tone: "warn" },
       ]}
     >
       <section>
         <h3 className="pb-3 text-14 font-medium">Charge par personne</h3>
-        <BarChart data={chart} yLabel="Work items" xLabel="Personne" />
+        <BarChart data={chart} yLabel="Tâches" xLabel="Personne" />
       </section>
 
       <DataTable
@@ -344,7 +344,7 @@ export function IssuesTab({ rows, intake }: { rows: AnalyticsRow[]; intake?: boo
 
   return (
     <TabShell
-      title={intake ? "Intake" : "Work items"}
+      title={intake ? "Intake" : "Tâches"}
       stats={intake ? [
         { label: "Demandes", value: total },
         { label: "Projets avec intake", value: rows.filter((r) => r.intake > 0).length },
@@ -357,9 +357,9 @@ export function IssuesTab({ rows, intake }: { rows: AnalyticsRow[]; intake?: boo
     >
       <section>
         <h3 className="pb-3 text-14 font-medium">
-          {intake ? "Demandes par projet" : "Work items par projet"}
+          {intake ? "Demandes par projet" : "Tâches par projet"}
         </h3>
-        <BarChart data={chart} yLabel={intake ? "Demandes" : "Work items"} xLabel="Projet" />
+        <BarChart data={chart} yLabel={intake ? "Demandes" : "Tâches"} xLabel="Projet" />
       </section>
 
       <DataTable

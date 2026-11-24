@@ -292,7 +292,7 @@ export function TrackerTab({
         <div className="min-w-0 flex-1">
           <h1 className={PAGE_TITLE}>Projets</h1>
           <p className={PAGE_SUB}>
-            Work items, cycles, modules, le suivi du travail de ce service.
+            Tâches, cycles, modules, le suivi du travail de ce service.
           </p>
         </div>
         <Button
@@ -384,7 +384,7 @@ function ProjectWorkspace({
       // Une mission décidée dans une room (0326) : son pilotage, pas un cadrage.
       { key: "kickoff", label: project.room_id ? "Pilotage" : "Cadrage", icon: FlagBannerIcon, on: true },
       { key: "overview", label: "Overview", icon: SquaresFourIcon, on: true },
-      { key: "issues", label: "Work items", icon: ListChecksIcon, on: true },
+      { key: "issues", label: "Tâches", icon: ListChecksIcon, on: true },
       { key: "views", label: "Vues", icon: EyeIcon, on: project.issue_views_view },
       { key: "pages", label: "Pages", icon: FileTextIcon, on: project.page_view },
       // L'équipage puis les livrables, dans cet ordre : on met quelqu'un sur le
@@ -426,7 +426,7 @@ function ProjectWorkspace({
         <h2 className="truncate text-14 font-medium">{project.name}</h2>
         <CaretRightIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
         <span className="text-14 text-muted-foreground">
-          {sections.find((s) => s.key === active)?.label ?? "Work items"}
+          {sections.find((s) => s.key === active)?.label ?? "Tâches"}
         </span>
 
         <div className="flex-1" />
@@ -574,10 +574,10 @@ function CreateProjectDialog({
             placeholder="Titre de la mission" maxLength={255}
             className="min-w-0 flex-1 bg-transparent text-16 font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/70"
           />
-          {/* La référence des work items (PROJ-1) : modifiable, mais discrète. */}
+          {/* La référence des tâches (PROJ-1) : modifiable, mais discrète. */}
           <input
-            value={effectiveIdentifier} aria-label="Référence des work items"
-            title={`Les work items porteront la référence ${effectiveIdentifier || "PROJ"}-1. Elle ne change plus ensuite.`}
+            value={effectiveIdentifier} aria-label="Référence des tâches"
+            title={`Les tâches porteront la référence ${effectiveIdentifier || "PROJ"}-1. Elle ne change plus ensuite.`}
             onChange={(e) => {
               setTouchedIdentifier(true);
               setIdentifier(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10));

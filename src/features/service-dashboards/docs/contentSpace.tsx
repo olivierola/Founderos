@@ -45,21 +45,21 @@ export const SPACE_SECTION: DocSection = {
         <>
           <Lede>
             Une carte navigable de l'espace de travail. Elle montre les projets, les
-            cycles, les modules, les work items, les epics, les notes, les
+            cycles, les modules, les tâches, les epics, les notes, les
             <strong> personnes</strong> et les <strong>collaborateurs</strong>, et surtout ce
             qui les relie.
           </Lede>
 
-          <Figure caption="Les traits pleins portent l'appartenance (un item dans un cycle) ; les pointillés portent l'assignation (un collaborateur sur un item).">
+          <Figure caption="Les traits pleins portent l'appartenance (une tâche dans un cycle) ; les pointillés portent l'assignation (un collaborateur sur une tâche).">
             <GraphFigure />
           </Figure>
 
           <H>S'en servir</H>
           <Steps>
-            <Step>Les <strong>familles</strong> se filtrent depuis la légende : masquer les work items ne garde que le squelette projets/cycles.</Step>
+            <Step>Les <strong>familles</strong> se filtrent depuis la légende : masquer les tâches ne garde que le squelette projets/cycles.</Step>
             <Step>La <strong>recherche</strong> ne filtre pas, elle <em>atténue</em> : ce qui ne correspond pas s'estompe au lieu de disparaître, pour que les liens restent lisibles.</Step>
             <Step>Cliquer un nœud le met au centre et fait ressortir <strong>tout son voisinage</strong>, ses parents, ses enfants, ses assignés.</Step>
-            <Step>Un double-clic ouvre l'objet réel : le work item, le projet, la fiche du collaborateur.</Step>
+            <Step>Un double-clic ouvre l'objet réel : la tâche, le projet, la fiche du collaborateur.</Step>
           </Steps>
 
           <P>
@@ -76,7 +76,7 @@ export const SPACE_SECTION: DocSection = {
 
           <Shot
             file="docs/workgraph.png"
-            alt="Le Workgraph peuplé : projets, cycles, work items et collaborateurs reliés, avec la légende des familles ouverte."
+            alt="Le Workgraph peuplé : projets, cycles, tâches et collaborateurs reliés, avec la légende des familles ouverte."
           />
         </>
       ),
@@ -97,7 +97,7 @@ export const SPACE_SECTION: DocSection = {
 
           <P>
             Chaque carte porte le projet, les dates, l'avancement et le nombre
-            d'items restants. Les cycles en retard remontent en tête, un écran
+            de tâches restantes. Les cycles en retard remontent en tête, un écran
             trié par ordre alphabétique n'aurait servi à rien ici.
           </P>
         </>

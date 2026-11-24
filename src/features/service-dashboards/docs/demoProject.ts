@@ -64,7 +64,7 @@ export async function seedDemoProject(input: {
     name: "Refonte du portail client",
     identifier: `DEMO${Math.floor(Math.random() * 90 + 10)}`,
     description:
-      "Projet de démonstration. Il contient de quoi parcourir chaque écran du module avec des données réelles : work items répartis sur tous les états, des pages et des notes.",
+      "Projet de démonstration. Il contient de quoi parcourir chaque écran du module avec des données réelles : tâches réparties sur tous les états, des pages et des notes.",
     logo_props: { in_use: "emoji", emoji: { value: "🛠️" } },
     createdBy: userId,
   });
@@ -231,7 +231,7 @@ export async function seedDemoProject(input: {
   await createView({
     pjProjectId: project.id, workspaceId,
     name: "Urgences en cours",
-    description: "Les items urgents ou hauts qui ne sont pas terminés.",
+    description: "Les tâches urgentes ou hautes qui ne sont pas terminées.",
     filters: { priority: ["urgent", "high"], state_group: ["started", "unstarted"] },
     display_filters: { group_by: "priority", order_by: "-created_at", type: "all", sub_issue: true },
     display_properties: {},

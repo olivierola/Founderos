@@ -118,7 +118,7 @@ export function DeliverablesPage({ project }: { project: PjProject }) {
             title={all.length ? "Rien dans cette catégorie" : "Aucun livrable"}
             hint={all.length
               ? "Changez d'onglet pour voir le reste."
-              : "Confiez un work item à un collaborateur : ce qu'il produira arrivera ici, rattaché à la demande qui l'a motivé."}
+              : "Confiez une tâche à un collaborateur : ce qu'il produira arrivera ici, rattaché à la demande qui l'a motivé."}
           />
         ) : (
           <ul className="px-4 pb-6">
@@ -187,7 +187,7 @@ function DeliverableRow({
                 <span className="min-w-0 truncate">{d.issue_name}</span>
               </>
             ) : (
-              <span className="italic">Sans work item rattaché</span>
+              <span className="italic">Sans tâche rattachée</span>
             )}
           </span>
         </span>

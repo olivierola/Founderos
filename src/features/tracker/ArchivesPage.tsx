@@ -55,7 +55,7 @@ export function ArchivesPage({ project }: { project: PjProject }) {
   };
 
   const tabs = [
-    { key: "issues" as const, label: "Work items", count: issues?.length ?? 0, show: true },
+    { key: "issues" as const, label: "Tâches", count: issues?.length ?? 0, show: true },
   ].filter((t) => t.show);
 
   // Le projet peut avoir désactivé l'onglet ouvert entre-temps : on retombe sur
@@ -80,9 +80,9 @@ export function ArchivesPage({ project }: { project: PjProject }) {
           !issues?.length ? (
             <ArchiveEmpty
               illustration={<ArchiveIllustration className="w-full" />}
-              title="Aucun work item archivé"
-              hint="Archiver retire un work item des boards et des compteurs sans le supprimer : son journal et ses commentaires restent, et il revient d'ici en un clic."
-              where="Depuis un board, ouvrez un work item puis « Archiver » dans son menu."
+              title="Aucune tâche archivée"
+              hint="Archiver retire une tâche des boards et des compteurs sans la supprimer : son journal et ses commentaires restent, et elle revient d'ici en un clic."
+              where="Depuis un board, ouvrez une tâche puis « Archiver » dans son menu."
             />
           ) : (
             <ul className="px-4 pb-4">

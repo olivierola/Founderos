@@ -251,7 +251,7 @@ export function GanttLayout(props: LayoutProps) {
           demande pas de réapprendre où regarder. */}
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-4">
         <span className="text-11 text-tertiary">
-          {rows.length} work item{rows.length > 1 ? "s" : ""}
+          {rows.length} tâche{rows.length > 1 ? "s" : ""}
         </span>
         <div className="flex-1" />
 
@@ -327,7 +327,7 @@ export function GanttLayout(props: LayoutProps) {
             liste, et ne pas l'écrire oblige à la déduire en comptant les
             cases — ce qu'un diagramme est censé éviter. */}
         <div className="flex h-[52px] items-end border-b border-border bg-background px-3 pb-1.5">
-          <span className="min-w-0 flex-1 text-12 font-medium text-secondary">Work items</span>
+          <span className="min-w-0 flex-1 text-12 font-medium text-secondary">Tâches</span>
           <span className="shrink-0 text-12 font-medium text-tertiary">Durée</span>
         </div>
 
@@ -533,7 +533,7 @@ export function GanttLayout(props: LayoutProps) {
 
           {!rows.length && (
             <p className="px-4 py-8 text-13 text-tertiary">
-              Aucun work item à placer sur la frise.
+              Aucune tâche à placer sur la frise.
             </p>
           )}
         </div>

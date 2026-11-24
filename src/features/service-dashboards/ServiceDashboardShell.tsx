@@ -624,7 +624,7 @@ function ProjectNavItem({
     // mission décidée dans une room (0326) montre son pilotage à la place.
     { slug: "kickoff", label: project.room_id ? "Pilotage" : "Cadrage", icon: FlagIcon },
     { slug: "overview", label: "Overview", icon: SquaresFourIcon },
-    { slug: "issues", label: "Work items", icon: KanbanIcon },
+    { slug: "issues", label: "Tâches", icon: KanbanIcon },
     // Qui porte le projet, puis ce qui en sort. Les deux sont ici et pas
     // seulement dans le menu de l'en-tête : cette liste EST la navigation du
     // projet, et une section qui n'y figure pas n'existe pas pour qui ne
