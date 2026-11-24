@@ -69,8 +69,8 @@ export function BarChart({
         </div>
 
         <div className="absolute inset-x-0 bottom-8 top-0 flex items-stretch justify-around gap-4 px-2">
-          {data.map((d) => (
-            <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center justify-end">
+          {data.map((d, i) => (
+            <div key={`${d.label}-${i}`} className="flex min-w-0 flex-1 flex-col items-center justify-end">
               <span
                 title={`${d.label} : ${d.value}`}
                 className="w-full max-w-[52px] rounded-t-sm transition-all"
@@ -88,8 +88,8 @@ export function BarChart({
         </div>
 
         <div className="absolute inset-x-0 bottom-0 flex h-8 items-start justify-around gap-4 px-2">
-          {data.map((d) => (
-            <span key={d.label} className="min-w-0 flex-1 truncate text-center text-10 text-muted-foreground">
+          {data.map((d, i) => (
+            <span key={`${d.label}-${i}`} className="min-w-0 flex-1 truncate text-center text-10 text-muted-foreground">
               {d.label}
             </span>
           ))}

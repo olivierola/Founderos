@@ -206,8 +206,11 @@ export function RepositoriesPage() {
               )}
               {reposQuery.error && (
                 <div className="mb-3 flex items-center justify-between gap-2 rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
-                  {isComposio ? (
-                    <span>Connexion GitHub (Composio) expirée ou indisponible. Reconnectez GitHub depuis l'onglet <span className="font-medium">Connecteurs</span>, puis Actualisez.</span>
+                  {isComposio && /COMPOSIO_API_KEY/.test(reposQuery.error instanceof Error ? reposQuery.error.message : "") ? (
+                    // Un réglage du serveur manque : le dire, plutôt que d'accuser la connexion.
+                    <span>{(reposQuery.error as Error).message}</span>
+                  ) : isComposio ? (
+                    <span>Connexion GitHub (Composio) expirée ou indisponible. Reconnectez GitHub depuis l'onglet <span className="font-medium">Connexions</span>, puis Actualisez.</span>
                   ) : (
                     <>
                       <span>Identifiants GitHub invalides ou expirés (« Bad credentials »). Reconnectez GitHub avec un token valide.</span>

@@ -1725,7 +1725,8 @@ export function WorkspaceMemoryTab({ workspaceId, dashboardId, projectId, view =
     queryKey: ["sd_graph_extra", dashboardId, projectId, agentIds.join(",")],
     queryFn: async () => {
       const [assetsRes, reposRes, delivRes] = await Promise.all([
-        supabase.from("dashboard_assets").select("id, kind, label, created_at").eq("dashboard_id", dashboardId),
+        // La table des ressources du service s'appelle service_dashboard_assets (0133).
+        supabase.from("service_dashboard_assets").select("id, kind, label, created_at").eq("dashboard_id", dashboardId),
         supabase.from("repositories").select("id, full_name, name, created_at").eq("project_id", projectId),
         agentIds.length
           ? supabase.from("internal_agent_deliverables").select("id, agent_id, name, created_at").in("agent_id", agentIds).order("created_at", { ascending: false }).limit(100)

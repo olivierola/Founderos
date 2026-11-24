@@ -59,7 +59,20 @@ export default defineHandler(async (req) => {
       }
     }
     if (!repos && composioAcct) {
-      repos = await listReposViaComposio(composioAcct, project_id);
+      try {
+        repos = await listReposViaComposio(composioAcct, project_id);
+      } catch (e) {
+        // La connexion GitHub passe par Composio, et ce serveur n'a pas sa clé :
+        // un réglage manquant, pas une erreur inattendue.
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/COMPOSIO_API_KEY/.test(msg)) {
+          return jsonResponse({
+            error: "La connexion GitHub passe par Composio, dont la clé n'est pas configurée sur ce serveur (COMPOSIO_API_KEY).",
+            detail: "composio_not_configured",
+          }, { status: 503 });
+        }
+        throw e;
+      }
       // Self-heal: a successful live listing proves the Composio connection is
       // active, so reconcile our cached status (it may be stuck at "pending"
       // when the connect dialog closed before its poll confirmed).
