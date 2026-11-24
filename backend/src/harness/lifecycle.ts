@@ -48,6 +48,7 @@ import type { BoundRun } from "./store.ts";
 import type { RunOutcome, RunQuestion, TrailEntry } from "./bridge.ts";
 import { legacyNameFor } from "./toolkit/catalogue.ts";
 import { dropResearch, persistFindings } from "./research.ts";
+import { classifyFailure, connectionKeyOf, isProviderFailure, noteFailure, noteSuccess } from "./failures.ts";
 
 type Admin = SupabaseClient;
 
@@ -280,13 +281,19 @@ export function createLifecycle(deps: LifecycleDeps) {
 
   async function fail(admin: Admin, run: BoundRun, agent: AgentRow | null, outcome: RunOutcome) {
     const meta = metaOf(run);
-    const message = outcome.text || "échec de l'exécution";
-    await event(admin, run, "error", { error: message });
+    const raw = outcome.text || "échec de l'exécution";
+    // La cause dite à qui peut agir (failures.ts) ; le texte brut reste dans l'événement.
+    const failure = classifyFailure(raw);
+    const message = failure.message;
+    if (agent) noteFailure(connectionKeyOf(agent), failure);
+    await event(admin, run, "error", { error: message, failure_kind: failure.kind, ...(message !== raw ? { raw: raw.slice(0, 1000) } : {}) });
     if (agent) await salvageReportDraft(admin as never, agent, run.runId, { mission_id: meta.mission_id ?? null, conversation_id: run.conversationId });
     await admin.from("internal_agent_runs").update({
       status: "failed", finished_at: new Date().toISOString(), error_message: message.slice(0, 500), live_output: null,
       tokens_in: outcome.tokensIn, tokens_out: outcome.tokensOut, cost_usd: outcome.costUsd, action_count: outcome.toolCalls,
     }).eq("id", run.runId);
+    // À part : une base sans 0320 ne doit pas empêcher le run d'être clos.
+    await admin.from("internal_agent_runs").update({ failure_kind: failure.kind }).eq("id", run.runId).then(() => {}, () => {});
     if (meta.room && agent) {
       await closeRoomMessage(admin as never, agent, meta.room, run.runId, `⚠️ ${message}`, "failed").catch(() => {});
     } else if (run.conversationId) {
@@ -304,7 +311,8 @@ export function createLifecycle(deps: LifecycleDeps) {
     await reportBindings(admin, meta, false, message);
     if (agent) {
       await recordRunIncident(admin as never, agent, run.runId, {
-        title: "Échec d'exécution du run", description: message.slice(0, 1500), category: "other", severity: "medium",
+        title: isProviderFailure(failure.kind) ? "Fournisseur de modèles indisponible" : "Échec d'exécution du run",
+        description: message.slice(0, 1500), category: "other", severity: "medium",
       }).catch(() => {});
     }
     remember(run.runId, "failed", message);
@@ -328,6 +336,7 @@ export function createLifecycle(deps: LifecycleDeps) {
       const admin = createServiceClient() as unknown as Admin;
       const agent = await loadAgentAndTools(run.agentId).then((r) => r.agent).catch(() => null);
       if (outcome.status === "succeeded") {
+        if (agent) noteSuccess(connectionKeyOf(agent));
         if (!agent) {
           await fail(admin, run, null, { ...outcome, status: "failed", text: "agent introuvable ou archivé à la fin du run" });
           return "done";

@@ -32,6 +32,7 @@ import {
 import { learnFromChatMessage } from "../agents/finalize.ts";
 import { buildMissionPrompt, MISSION_COLUMNS, missionTaskText, type MissionRow } from "../agents/mission.ts";
 import { startChatTurn, startTaskRun, type ChatTurn } from "./chat.ts";
+import { connectionKeyOf, cooldownMessage, cooldownOf, type FailureKind } from "./failures.ts";
 import { guardPrompt } from "./guard.ts";
 import { runResult } from "./lifecycle.ts";
 import type { HarnessRuntime } from "./runtime.ts";
@@ -164,8 +165,8 @@ async function recordPlan(admin: Admin, runId: string, agentId: string, planned:
   await admin.from("internal_agent_runs").update({ todos }).eq("id", runId).then(() => {}, () => {});
 }
 
-/** Un run qui ne part pas (garde-fou) : clos en échec, avec la raison là où on l'attend. */
-async function refuse(rt: HarnessRuntime, admin: Admin, agent: HarnessAgent, input: AgentRunInput, message: string): Promise<ChatTurn> {
+/** Un run qui ne part pas (garde-fou, connexion qui refroidit) : clos en échec, avec la raison là où on l'attend. */
+async function refuse(rt: HarnessRuntime, admin: Admin, agent: HarnessAgent, input: AgentRunInput, message: string, failureKind: FailureKind = "guardrail"): Promise<ChatTurn> {
   let runId = input.runId ?? null;
   if (!runId) {
     const { data } = await admin.from("internal_agent_runs").insert({
@@ -180,7 +181,9 @@ async function refuse(rt: HarnessRuntime, admin: Admin, agent: HarnessAgent, inp
   await admin.from("internal_agent_runs").update({
     status: "failed", finished_at: new Date().toISOString(), error_message: message.slice(0, 500),
   }).eq("id", runId);
-  await admin.from("internal_agent_run_events").insert({ run_id: runId, agent_id: agent.id, kind: "error", payload: { error: message } });
+  // À part : une base sans 0320 ne doit pas empêcher le run d'être clos.
+  await admin.from("internal_agent_runs").update({ failure_kind: failureKind }).eq("id", runId).then(() => {}, () => {});
+  await admin.from("internal_agent_run_events").insert({ run_id: runId, agent_id: agent.id, kind: "error", payload: { error: message, failure_kind: failureKind } });
   if (input.conversationId) {
     await admin.from("internal_agent_messages").insert({
       conversation_id: input.conversationId, agent_id: agent.id, role: "assistant", content: `⚠️ ${message}`, run_id: runId,
@@ -199,6 +202,15 @@ export async function startAgentRun(rt: HarnessRuntime, input: AgentRunInput): P
   const deps = { harness: rt.harness, store: rt.store, bridge: rt.bridge, agents: rt.agents };
   // Un agent embarqué tourne dans son conteneur : le run est préparé ici, puis confié à son instance.
   if (row.deployment === "embedded") return forwardToInstance(rt, admin, agent, row, input);
+
+  // Sa connexion au modèle vient d'échouer pour une cause qui ne passe pas en
+  // une minute (quota, crédit, clé) : un run sans personne derrière ne part pas,
+  // il aurait échoué pareil après ses tentatives. Le chat, lui, essaie : la
+  // personne est là et a peut-être déjà corrigé la connexion.
+  if (input.kind !== "chat") {
+    const cool = cooldownOf(connectionKeyOf(row));
+    if (cool) return refuse(rt, admin, agent, input, cooldownMessage(cool), cool.kind);
+  }
 
   if (input.kind === "chat") {
     const conversationId = input.conversationId ?? "";
