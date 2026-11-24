@@ -15,7 +15,7 @@ Aucun outil ne lit ce dossier. Il est hors du typecheck du front (`src`) et du b
 | `projets/` | `mobile`, `runner`, `runner-vercel`, `ops-runner`, `sdk` | Inactifs depuis des mois, ou remplacés : plus de mode runner ni sandbox depuis 0315 (machines d'équipe), plus de DevOps. `runner/src/voice.js` peut servir aux agents de réunion |
 | `racine/` | fichiers épars de la racine | Spécifications et documentation du produit d'origine (cockpit SaaS), un fichier vide, une page de test du widget, le paquet `report-artisan.skill` (sa source reste dans `report-artisan-src/`) |
 | `scripts/` | `redeploy-all-functions.ps1` | Déployait `supabase/functions` vers l'ancien cloud |
-| `migrations-a-valider/` | `0325_archive_unused_tables.sql` | 51 tables des modules retirés, à passer dans un schéma `inutiles` (pas supprimées). Vérifiée sur une base neuve, **pas appliquée** : à copier dans `supabase/migrations` quand le recentrage est validé |
+| `migrations-a-valider/` | `archive_unused_tables.sql` | 51 tables des modules retirés, à passer dans un schéma `inutiles` (pas supprimées). Vérifiée sur une base neuve, **pas appliquée** : à copier dans `supabase/migrations`, avec le numéro suivant, quand le recentrage est validé |
 
 ## Ce qui reste volontairement en place
 
