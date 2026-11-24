@@ -66,11 +66,11 @@ describe("équipes en table (0322)", { skip, timeout: 240_000 }, () => {
   });
 
   it("loadTeams lit les tables au format exact de la projection", async () => {
-    const rows = await db.query<Parameters<typeof teamFromRow>[0]>(
+    const rows = (await db.query<Record<string, unknown>>(
       `select t.id, t.name, t.color, t.focus, t.lead_agent_id, t.extra, t.position, t.created_at,
          coalesce((select jsonb_agg(jsonb_build_object('agent_id', m.agent_id, 'position', m.position))
                    from public.agent_team_members m where m.team_id = t.id), '[]'::jsonb) as agent_team_members
-       from public.agent_teams t where t.service_dashboard_id = $1 order by t.position, t.created_at`, [id.dash]);
+       from public.agent_teams t where t.service_dashboard_id = $1 order by t.position, t.created_at`, [id.dash])) as unknown as Parameters<typeof teamFromRow>[0][];
     const strip = ({ created_at: _c, ...t }: Record<string, unknown>) => t;
     assert.deepEqual(rows.map(teamFromRow).map(strip), (await teams()).map(strip));
   });

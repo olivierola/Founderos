@@ -3610,7 +3610,7 @@ export function buildInternalToolset(
   tools.set("create_task", {
     def: {
       name: "create_task",
-      description: "File a durable, trackable task (a to-do) for the team. Use it to capture follow-ups, action items or things a human must do.",
+      description: "Note a follow-up (a to-do) in the team's tracker, in the mission « Suites à donner ». Use it for action items or things a human must do. One call per follow-up: an open item with the same meaning is not re-created.",
       parameters: {
         type: "object",
         properties: {
@@ -3625,19 +3625,18 @@ export function buildInternalToolset(
       },
     },
     run: async (args) => {
-      const title = str(args.title).slice(0, 200);
-      if (!title) return "ERROR: title is required.";
-      const { error } = await ctx.admin.from("agent_tasks").insert({
-        workspace_id: ctx.workspaceId, project_id: ctx.projectId, agent_id: ctx.agentId ?? null,
-        title, detail: str(args.detail) || null,
-        priority: ["low", "medium", "high", "urgent"].includes(str(args.priority)) ? str(args.priority) : "medium",
-        due_at: str(args.due_at) || null, assignee: str(args.assignee) || null,
+      // Dans le suivi (mission « Suites à donner ») : agent_tasks n'était lue par aucun écran.
+      const { fileTodo } = await import("./agent-todo.ts");
+      return fileTodo(ctx.admin, {
+        workspaceId: ctx.workspaceId, projectId: ctx.projectId, dashboardId: ctx.serviceDashboardId ?? null,
+        agentId: ctx.agentId ?? null, userId: ctx.userId ?? null,
+      }, {
+        title: str(args.title), detail: str(args.detail), priority: str(args.priority),
+        dueAt: str(args.due_at), assignee: str(args.assignee),
       });
-      if (error) return `ERROR creating task: ${error.message}`;
-      return `Task "${title}" created.`;
     },
   });
-  summaryLines.push("- create_task: file trackable to-dos / action items (always available).");
+  summaryLines.push("- create_task: note a follow-up in the tracker (mission « Suites à donner »), visible to the team; an open duplicate is not re-created.");
   }
 
   // Always-on: spin up a full background mission (assigned to self by default,
