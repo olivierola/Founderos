@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ORGS_ALL, projectsAll } from "@/features/orgs/landing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -137,9 +138,9 @@ export function ProjectGenesisPage() {
 
   const crumbs = (
     <>
-      <button onClick={() => navigate("/orgs")} className="text-muted-foreground transition-colors hover:text-foreground">Organisations</button>
+      <button onClick={() => navigate(ORGS_ALL)} className="text-muted-foreground transition-colors hover:text-foreground">Organisations</button>
       <span className="text-muted-foreground/60">/</span>
-      <button onClick={() => navigate(`/orgs/${workspaceSlug}/projects`)} className="truncate text-muted-foreground transition-colors hover:text-foreground">{ws?.name ?? workspaceSlug}</button>
+      <button onClick={() => navigate(projectsAll(workspaceSlug ?? ""))} className="truncate text-muted-foreground transition-colors hover:text-foreground">{ws?.name ?? workspaceSlug}</button>
       <span className="text-muted-foreground/60">/</span>
       <span className="font-medium">Nouveau projet</span>
     </>

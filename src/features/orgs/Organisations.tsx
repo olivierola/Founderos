@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { wantsList } from "./landing";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightIcon, CircleNotchIcon as Loader2, DotsThreeIcon, FolderIcon, MagnifyingGlassIcon,
@@ -32,6 +33,12 @@ export function OrganisationsPage() {
   const { user } = useAuth();
   const firstName = useFirstName();
   const { data: workspaces, isLoading } = useWorkspaces();
+  // Une seule organisation : on passe directement à ses projets (landing.ts).
+  const location = useLocation();
+  useEffect(() => {
+    if (isLoading || wantsList(location.search) || (workspaces ?? []).length !== 1) return;
+    navigate(`/orgs/${workspaces![0].workspaces.slug}/projects`, { replace: true });
+  }, [isLoading, workspaces, location.search, navigate]);
   const ids = useMemo(() => (workspaces ?? []).map((w) => w.workspace_id), [workspaces]);
   const { data: stats } = useWorkspaceStats(ids);
 

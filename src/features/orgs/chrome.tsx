@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { ORGS_ALL } from "./landing";
 import { SignOutIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { Logo, Wordmark } from "@/components/Logo";
 import { ThemeMenu } from "@/components/ThemeMenu";
@@ -24,7 +25,7 @@ export function SelectionTopBar({ crumbs }: { crumbs?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background">
       <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center gap-3 px-6">
-        <button onClick={() => navigate("/orgs")} className="flex items-center gap-2.5 text-foreground" aria-label="Organisations">
+        <button onClick={() => navigate(ORGS_ALL)} className="flex items-center gap-2.5 text-foreground" aria-label="Organisations">
           <Logo size={20} color="currentColor" />
           <Wordmark size={18} />
         </button>

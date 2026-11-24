@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ORGS_ALL, wantsList } from "./landing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightIcon, CircleNotchIcon as Loader2, DotsThreeIcon, FolderIcon, GitBranchIcon,
@@ -47,6 +48,12 @@ export function ProjectsPage() {
   });
 
   const { data: projects, isLoading: projLoading } = useProjects(ws?.id ?? null);
+  // Un seul projet : on y entre ; aucun : on le crée d'une phrase (landing.ts).
+  useEffect(() => {
+    if (!ws || projLoading || !projects || wantsList(window.location.search)) return;
+    if (projects.length === 1) navigate(`/app/${ws.slug}/${(projects[0] as ProjectRow).slug}`, { replace: true });
+    else if (projects.length === 0) navigate(`/orgs/${ws.slug}/new`, { replace: true });
+  }, [ws, projects, projLoading, navigate]);
 
   const projectIds = useMemo(() => (projects ?? []).map((p: ProjectRow) => p.id), [projects]);
   const { data: counts } = useQuery({
@@ -80,7 +87,7 @@ export function ProjectsPage() {
       <SelectionTopBar
         crumbs={
           <>
-            <button onClick={() => navigate("/orgs")} className="text-muted-foreground transition-colors hover:text-foreground">Organisations</button>
+            <button onClick={() => navigate(ORGS_ALL)} className="text-muted-foreground transition-colors hover:text-foreground">Organisations</button>
             <span className="text-muted-foreground/60">/</span>
             <span className="truncate font-medium">{ws?.name ?? workspaceSlug}</span>
           </>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { ORGS_ALL, projectsAll } from "@/features/orgs/landing";
 import {
   MagnifyingGlassIcon as Search,
   PlusIcon as Plus,
@@ -124,7 +125,7 @@ export function WorkspaceSwitcher() {
             <div className="flex items-center justify-between px-2.5 pb-2 pt-1">
               <span className="text-sm font-semibold">Vos organisations</span>
               <button
-                onClick={() => { navigate("/orgs"); setOpen(false); }}
+                onClick={() => { navigate(ORGS_ALL); setOpen(false); }}
                 className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> Ajouter
@@ -159,7 +160,7 @@ export function WorkspaceSwitcher() {
                       <span
                         role="button"
                         tabIndex={0}
-                        onClick={(e) => { e.stopPropagation(); navigate("/orgs"); setOpen(false); }}
+                        onClick={(e) => { e.stopPropagation(); navigate(ORGS_ALL); setOpen(false); }}
                         className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                         aria-label="Paramètres de l'organisation"
                       >
@@ -177,7 +178,7 @@ export function WorkspaceSwitcher() {
             <div className="flex items-center justify-between px-2.5 pb-2 pt-1">
               <span className="text-sm font-semibold">Espaces de travail</span>
               <button
-                onClick={() => { if (activeWsSlug) { navigate(`/orgs/${activeWsSlug}/projects`); setOpen(false); } }}
+                onClick={() => { if (activeWsSlug) { navigate(projectsAll(activeWsSlug)); setOpen(false); } }}
                 className="flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Plus className="h-3.5 w-3.5" /> Ajouter
