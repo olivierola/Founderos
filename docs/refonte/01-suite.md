@@ -71,9 +71,9 @@ Analyse refaite le 24/11/2026 sur la base locale. Elle corrige le plan d'origine
 - Reprise : chaque mission, jalon, tâche et évènement garde son identifiant, donc les messages de room restent liés. En local : 1 mission (TNP), 5 tâches, 3 jalons, 3 évènements. Une tâche de room n'émet pas `WORK_ITEM_CREATED`, puisque son agent est déjà lancé par la room.
 - Ne sont plus écrites : `service_room_missions`, `service_room_milestones`, `service_room_tasks`, `service_room_mission_events`, et `agent_tasks`. À ajouter à `archive_unused_tables.sql` une version plus tard (`room_missions_copy_to_tracker` les lit encore).
 
-Reste possible : faire piloter aussi les missions cadrées (0295) par ce pilote, au lieu de la file autonome qui lance les items sans transmettre les résultats ni conclure.
+**Les missions cadrées aussi (fait le 24/11/2026, migration 0329).** Au lancement, une mission cadrée (0295) reçoit sa room (son équipe et l'assistant du service), et ce pilote exécute ses tâches feuilles. Avant, la file autonome les lançait sans transmettre les résultats, et rien ne les fermait. Un item découpé se ferme avec ses sous-tâches, et la file autonome ignore les tâches pilotées (sinon une tâche datée partait deux fois). Le panneau Pilotage montre aussi la concertation du cadrage. Une mission sans espace garde la file autonome.
 
-**Vocabulaire, à trancher.** Le suivi affiche « Work items » en anglais (161 occurrences, dont la documentation intégrée). Proposition : **Mission › Tâches** partout dans l'interface. Le remplacement n'est pas mécanique (genre : « ce work item » donne « cette tâche »), donc relu à la main. Les noms d'outils des modèles (`create_work_item`) ne changent pas.
+**Vocabulaire (fait le 24/11/2026).** L'interface dit **Mission › Tâches** partout : suivi, documentation intégrée, panneaux des agents, analyses, avec les accords. Les noms d'outils des modèles (`create_work_item`) ne changent pas.
 
 ## 4. Séparer l'API des workers d'agents
 
