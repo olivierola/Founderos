@@ -1,86 +1,48 @@
 # FounderOS
 
-SaaS Cockpit code-aware pour développeurs SaaS, indie hackers et fondateurs.
-Connecte ton repo, on comprend ton SaaS, on génère ton cockpit d'administration.
+Une plateforme d'agents IA gouvernés, qui travaillent dans votre infrastructure.
 
-## Stack
+Les agents y ont un rôle, des ressources (lots d'outils, connexions, connaissances), une machine où exécuter, et des règles : approbations, garde-fous, audit. Ils travaillent en équipes, sur des missions, par chat, dans des salles ou des workflows, et répondent depuis Slack ou Teams.
 
-- Frontend : Vite + React + TypeScript
-- UI : TailwindCSS + shadcn/ui + lucide-react
-- Backend : Supabase (Postgres, Auth, Storage, Edge Functions, Realtime)
-- IA : Groq Cloud (rapide) + DeepSeek (analyse profonde)
-- Paiement : Stripe
-- Repo provider MVP : GitHub
+## Architecture
 
-## Démarrage rapide
+| Partie | Où | Rôle |
+|---|---|---|
+| Interface | `src/` (Vite, React, TypeScript) | Les espaces de travail (agents, missions, ressources, machines, suivi) et l'administration de l'organisation |
+| Backend | `backend/` (Node 24, Express) | Les fonctions (`/functions/v1`, source : `backend/src/edge`) et le moteur d'agents. En `PLATFORM=self`, il sert aussi la base, l'auth, le stockage et le temps réel sur PostgreSQL (PGlite en local) |
+| Moteur d'agents | `backend/src/harness` | Le harnais OpenCode embarqué : boucle d'agent, outils, permissions, reprise après arrêt. Contrat de succès, garde-fous et preuves ajoutés par FounderOS (`docs/harness-opencode`) |
+| Base | `supabase/migrations` | Le schéma PostgreSQL et ses règles d'accès (RLS) |
+| Serveurs MCP | `MCP/` | Un serveur par cluster, mTLS, jeton tournant, politique OPA, approbations signées (`docs/architecture-hub.md`) |
+| Machines | `team-machine/` | Le poste Linux où les agents d'une équipe exécutent leur travail |
+| Agents embarqués | `embedded/` | Un agent dans son propre conteneur, relié à la plateforme par une clé d'API |
+
+## Démarrer en local
 
 ```bash
-# 1. Installer les dépendances
-npm install
-
-# 2. Configurer Supabase
-cp .env.example .env
-# puis remplir VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY
-
-# 3. Appliquer les migrations
-# (depuis le Studio Supabase ou via supabase db push)
-# Voir supabase/migrations/0001_init_core.sql
-
-# 4. Lancer le dev server
-npm run dev
+npm install && npm --prefix backend install
+npm run dev:local
 ```
 
-L'app tourne sur http://localhost:5173.
+`dev:local` prépare `backend/.env.self`, démarre le backend en mode auto-hébergé (base PGlite dans `backend/.data`) puis l'interface. Détails : [docs/demarrage-local.md](docs/demarrage-local.md).
 
-## Structure
+Il faut une connexion à un modèle : `OPENROUTER_API_KEY`, ou `LLM_UPSTREAM` avec sa clé (Azure OpenAI, LiteLLM…). Les modèles gratuits d'OpenRouter ont un quota journalier : pour un usage réel, choisissez des modèles payants (Organisation › Outils des agents › Modèles).
 
-```
-src/
-  app/              # Router + ProtectedRoute
-  components/
-    layout/         # AppShell, PrimarySidebar, SecondarySidebar, Topbar
-    ui/             # button, card, badge, input, separator, tooltip
-  features/
-    auth/           # Login + Onboarding
-    overview/       # Dashboard Overview
-    GenericSubPage  # Placeholder réutilisable pour les sous-onglets restants
-  lib/
-    supabase.ts     # client Supabase
-    auth-context.tsx
-    navigation.ts   # config des 11 modules + sous-onglets
-    utils.ts        # cn(), formatters
-  styles/
-    globals.css     # tokens design system dark
-supabase/
-  migrations/
-    0001_init_core.sql  # profiles, workspaces, members, projects, repositories + RLS
+## Vérifier
+
+```bash
+npm run typecheck                    # interface
+npm --prefix backend run typecheck
+npm --prefix backend test            # dont les e2e sur PGlite, toutes migrations appliquées
+npm --prefix backend run eval        # évals du moteur, modèle simulé
 ```
 
-## Pattern UX — Pattern C
+La CI (`.github/workflows/ci.yml`) joue les mêmes commandes et construit l'interface.
 
-Sidebar à deux colonnes :
-- Colonne 1 (64px) : icônes des modules
-- Colonne 2 (220px) : sous-navigation contextuelle du module actif
+## Déployer
 
-## Sprint 1 — état actuel
+- Kubernetes ou OpenShift : le chart [deploy/helm/founderos](deploy/helm/founderos), généré par l'installateur ([docs/install](docs/install/README.md)). Le backend tourne en un seul réplica, avec un volume pour les sessions du moteur.
+- Docker Compose : [deploy/compose](deploy/compose).
 
-Sprint 1 complet :
-- Vite + React + TS + Tailwind + shadcn/ui de base
-- Layout Pattern C complet
-- Supabase client + AuthProvider + ProtectedRoute
-- Routing pour 11 modules × N sous-onglets
-- Page Login (GitHub OAuth + magic link)
-- Page Onboarding
-- Dashboard Overview riche
-- Migrations SQL : profiles, workspaces, workspace_members, projects, repositories avec RLS
-- Trigger auto-création workspace/profil à l'inscription
+## Ce qui a été retiré
 
-## Prochains sprints
-
-- Sprint 2 : OAuth GitHub + scan repo + Edge Function `process-repo-scan`
-- Sprint 3 : Intégration Groq + DeepSeek
-- Sprint 4 : Connecteurs + Credentials Vault
-- Sprint 5 : Sync Stripe + métriques Finance
-- Sprint 6 : Costs + LLM tracking
-- Sprint 7 : AI Agent chat
-- Sprint 8 : Actions admin + audit log
+Le dossier [inutiles/](inutiles/README.md) garde, avec leur historique, les modules et projets sortis du produit le 24/11/2026 (DevOps, Fine-tuning Studio, ancien cloud Supabase…), et comment les remettre.
