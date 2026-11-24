@@ -8,6 +8,7 @@ import {
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { DeliverablesField, MissionKickoff, TeamsPicker } from "./MissionKickoff";
+import { RoomMissionPanel } from "./RoomMissionPanel";
 import { BriefInput, SmartTextarea } from "./SmartTextarea";
 import { missionAction, type MissionDeliverable } from "./model";
 import { useTeams } from "@/features/service-dashboards/live/teams";
@@ -380,7 +381,8 @@ function ProjectWorkspace({
     const all: { key: Section; label: string; icon: PhosphorIcon; on: boolean }[] = [
       // Le cadrage d'abord : la mission telle que l'équipe l'a comprise,
       // découpée et répartie (0295).
-      { key: "kickoff", label: "Cadrage", icon: FlagBannerIcon, on: true },
+      // Une mission décidée dans une room (0326) : son pilotage, pas un cadrage.
+      { key: "kickoff", label: project.room_id ? "Pilotage" : "Cadrage", icon: FlagBannerIcon, on: true },
       { key: "overview", label: "Overview", icon: SquaresFourIcon, on: true },
       { key: "issues", label: "Work items", icon: ListChecksIcon, on: true },
       { key: "views", label: "Vues", icon: EyeIcon, on: project.issue_views_view },
@@ -449,7 +451,9 @@ function ProjectWorkspace({
 
       <div className="relative min-h-0 flex-1">
         <div className="h-full">
-          {active === "kickoff" && <MissionKickoff project={project} dashboardId={dashboardId} onChanged={onChanged} />}
+          {active === "kickoff" && (project.room_id
+            ? <RoomMissionPanel projectId={project.id} roomId={project.room_id} dashboardId={dashboardId} />
+            : <MissionKickoff project={project} dashboardId={dashboardId} onChanged={onChanged} />)}
           {active === "overview" && <OverviewPage project={project} />}
           {active === "issues" && (
             <div className="h-full">

@@ -108,7 +108,7 @@ function relFuture(iso: string | null): string {
 
 export async function fetchTasks(agentId: string): Promise<TaskCard[]> {
   const since = new Date(Date.now() - RECENT_MS).toISOString();
-  const [runsQ, missionsQ, linksQ, roomTasksQ, approvalsQ, triggersQ, goalsQ] = await Promise.all([
+  const [runsQ, missionsQ, linksQ, approvalsQ, triggersQ, goalsQ] = await Promise.all([
     supabase.from("internal_agent_runs")
       .select("id, status, created_at, finished_at, mission_id, conversation_id, todos, error_message, triggered_via")
       .eq("agent_id", agentId).is("parent_run_id", null).gte("created_at", since)
@@ -118,9 +118,6 @@ export async function fetchTasks(agentId: string): Promise<TaskCard[]> {
       .eq("agent_id", agentId).neq("status", "archived")
       .order("updated_at", { ascending: false }).limit(60),
     supabase.from("pj_issue_agents").select("issue_id").eq("agent_id", agentId).limit(100),
-    supabase.from("service_room_tasks")
-      .select("id, mission_id, title, status, run_id, started_at, finished_at, updated_at")
-      .eq("agent_id", agentId).order("updated_at", { ascending: false }).limit(40),
     supabase.from("internal_agent_approvals").select("run_id, conversation_id").eq("agent_id", agentId).eq("status", "pending"),
     supabase.from("agent_workflow_triggers").select("mission_id, label, status, last_event_at").eq("agent_id", agentId),
     supabase.from("company_objectives").select("watch_mission_id, title, status, current_value, target_value, unit, measured_at").eq("owner_agent_id", agentId).not("watch_mission_id", "is", null),
@@ -131,10 +128,6 @@ export async function fetchTasks(agentId: string): Promise<TaskCard[]> {
     id: string; title: string; status: string; board_column: string | null; schedule: string | null;
     next_run_at: string | null; pj_issue_id: string | null; pj_project_id: string | null; created_at: string; updated_at: string;
   }>;
-  const roomTasks = (roomTasksQ.data ?? []) as Array<{
-    id: string; mission_id: string; title: string; status: string; run_id: string | null;
-    started_at: string | null; finished_at: string | null; updated_at: string;
-  }>;
   const waitingRuns = new Set(((approvalsQ.data ?? []) as Array<{ run_id: string | null }>).map((a) => a.run_id).filter(Boolean) as string[]);
   const waitingConvos = new Set(((approvalsQ.data ?? []) as Array<{ conversation_id: string | null }>).map((a) => a.conversation_id).filter(Boolean) as string[]);
 
@@ -144,27 +137,34 @@ export async function fetchTasks(agentId: string): Promise<TaskCard[]> {
     ...((linksQ.data ?? []) as Array<{ issue_id: string }>).map((l) => l.issue_id),
     ...missions.map((m) => m.pj_issue_id).filter(Boolean) as string[],
   ])];
-  const roomMissionIds = [...new Set(roomTasks.map((t) => t.mission_id))];
   const none = Promise.resolve({ data: [] as unknown[] });
-  const [convosQ, issuesQ, roomMissionsQ] = await Promise.all([
+  const [convosQ, issuesQ] = await Promise.all([
     convoIds.length ? supabase.from("internal_agent_conversations").select("id, title").in("id", convoIds) : none,
-    issueIds.length ? supabase.from("pj_issues").select("id, name, sequence_id, pj_project_id, state_id, completed_at, archived_at, updated_at").in("id", issueIds) : none,
-    roomMissionIds.length ? supabase.from("service_room_missions").select("id, room_id, title").in("id", roomMissionIds) : none,
+    issueIds.length ? supabase.from("pj_issues").select("id, name, sequence_id, pj_project_id, state_id, completed_at, archived_at, updated_at, run_status, run_id, run_started_at, run_finished_at").in("id", issueIds) : none,
   ]);
   const convoTitle = new Map(((convosQ.data ?? []) as Array<{ id: string; title: string | null }>).map((c) => [c.id, c.title]));
-  const issues = (issuesQ.data ?? []) as Array<{
+  const allIssues = (issuesQ.data ?? []) as Array<{
     id: string; name: string; sequence_id: number; pj_project_id: string; state_id: string | null;
     completed_at: string | null; archived_at: string | null; updated_at: string;
+    run_status: string | null; run_id: string | null; run_started_at: string | null; run_finished_at: string | null;
   }>;
-  const roomMission = new Map(((roomMissionsQ.data ?? []) as Array<{ id: string; room_id: string; title: string }>).map((m) => [m.id, m]));
+  // Les tâches d'une mission de room sont des items pilotés (0326) : elles ont
+  // leur propre carte, pas celle d'un item ordinaire.
+  const issues = allIssues.filter((i) => !i.run_status);
+  const roomTasks = allIssues.filter((i) => i.run_status && !i.archived_at).map((i) => ({
+    id: i.id, mission_id: i.pj_project_id, title: i.name, status: i.run_status as string, run_id: i.run_id,
+    started_at: i.run_started_at, finished_at: i.run_finished_at, updated_at: i.updated_at,
+  }));
   const stateIds = [...new Set(issues.map((i) => i.state_id).filter(Boolean))] as string[];
-  const projectIds = [...new Set(issues.map((i) => i.pj_project_id))];
+  const projectIds = [...new Set(allIssues.map((i) => i.pj_project_id))];
   const [statesQ, projectsQ] = await Promise.all([
     stateIds.length ? supabase.from("pj_states").select("id, name, group").in("id", stateIds) : none,
-    projectIds.length ? supabase.from("pj_projects").select("id, identifier").in("id", projectIds) : none,
+    projectIds.length ? supabase.from("pj_projects").select("id, identifier, room_id, name").in("id", projectIds) : none,
   ]);
   const stateOf = new Map(((statesQ.data ?? []) as Array<{ id: string; name: string; group: string }>).map((s) => [s.id, s]));
   const identOf = new Map(((projectsQ.data ?? []) as Array<{ id: string; identifier: string }>).map((p) => [p.id, p.identifier]));
+  const roomMission = new Map(((projectsQ.data ?? []) as Array<{ id: string; room_id: string | null; name: string }>)
+    .filter((p) => p.room_id).map((p) => [p.id, { id: p.id, room_id: p.room_id as string, title: p.name }]));
 
   const now = Date.now();
   const isLive = (r: Run) => (r.status === "running" || r.status === "queued") && now - new Date(r.created_at).getTime() < LIVE_WINDOW_MS;

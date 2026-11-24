@@ -128,6 +128,10 @@ export interface PjProject {
   planning_summary: string | null;
   planning_autostart: boolean | null;
   planning_error: string | null;
+  /** La room qui pilote cette mission (0326) ; null : mission ordinaire. */
+  room_id?: string | null;
+  execution_status?: string | null;
+  progress?: number;
   planning_updated_at: string | null;
 }
 

@@ -61,15 +61,17 @@ Analyse refaite le 24/11/2026 sur la base locale. Elle corrige le plan d'origine
 - `internal_agent_missions` (61, dont 47 reliées à un item par `pj_issue_id`) : la consigne qu'exécute un agent, une fois ou de façon récurrente. Ce n'est pas un doublon, c'est l'exécution d'un item par un agent.
 - `agent_tasks` (8) : les suites notées par les agents (outil `create_task`), qu'**aucun écran ne lisait**. **Corrigé** : `create_task` crée un item dans la mission « Suites à donner » de l'espace, sans doublon (`agent-todo.ts`). La table n'est plus écrite ; elle peut rejoindre `archive_unused_tables.sql`.
 
-**Le vrai doublon : les missions de room.** `service_room_missions` (1) + `service_room_tasks` (5) + jalons, pilotés par `room-orchestrator.ts` (1 200 lignes). Quand l'assistant d'une room juge qu'une demande est un travail à plusieurs, il la découpe en jalons et tâches avec dépendances, les confie aux agents, puis avance la frontière. C'est ce que fait déjà le cadrage d'une mission (`mission-planning.ts`), sur `pj_projects` et `pj_issues`. Deux moteurs de plan, deux kanbans, deux endroits où chercher le travail.
+**Le vrai doublon : les missions de room (fusionné, voir plus bas).** `service_room_missions` (1) + `service_room_tasks` (5) + jalons, pilotés par `room-orchestrator.ts` (1 200 lignes). Quand l'assistant d'une room juge qu'une demande est un travail à plusieurs, il la découpe en jalons et tâches avec dépendances, les confie aux agents, puis avance la frontière. C'est ce que fait déjà le cadrage d'une mission (`mission-planning.ts`), sur `pj_projects` et `pj_issues`. Deux moteurs de plan, deux kanbans, deux endroits où chercher le travail.
 
-**La cible proposée.**
-1. Quand l'assistant d'une room décide « mission », il crée une mission du suivi (`pj_projects`, avec `room_id`) et lance le cadrage existant, qui publie ses étapes dans la room.
-2. Les tâches de room deviennent des items (`pj_issues`), leurs dépendances des relations `blocked_by`. La room affiche le kanban de la mission (composants du suivi) au lieu de `RoomMissions.tsx` et `MissionFlow.tsx`.
-3. `room-orchestrator.ts` ne garde que la décision (répondre, router, recruter, mission) ; le pilotage passe par `mission-planning.ts`.
-4. Les missions de room existantes sont recopiées (1 en local), puis les trois tables rejoignent l'archive.
+**Fait le 24/11/2026 (migration 0326), à ta demande.** Une mission de room est une mission du suivi :
+- `pj_projects.room_id` désigne la room qui la pilote ; `execution_status`, `progress`, `started_at`, `completed_at` décrivent son exécution. Ses jalons sont des `pj_modules`, ses tâches des `pj_issues` (agent dans `pj_issue_agents`, jalon dans `pj_module_issues`, dépendances en `blocked_by`), et `pj_issues.run_status` porte l'état d'exécution. Le journal de pilotage est `pj_mission_events`.
+- `run_status` et l'état du suivi restent d'accord dans les deux sens : déplacer une carte dans Work items est une consigne. « À faire » relance la tâche, « Terminé » la clôt, « Annulé » la passe en ignorée.
+- Le pilote reste celui des rooms (`room-orchestrator.ts` : frontière des dépendances, résultats transmis, rattrapage des runs morts, replanification, compte rendu). Seule sa couche de stockage a changé (`loadMission`, `loadTasks`, `patchTask`). Le tableau de la room n'a pas changé, ses fonctions de lecture lisent le suivi.
+- Dans Travail › Missions, une mission de room montre « Pilotage » au lieu de « Cadrage » : la room, l'avancement, le journal, et un lien pour ouvrir la room.
+- Reprise : chaque mission, jalon, tâche et évènement garde son identifiant, donc les messages de room restent liés. En local : 1 mission (TNP), 5 tâches, 3 jalons, 3 évènements. Une tâche de room n'émet pas `WORK_ITEM_CREATED`, puisque son agent est déjà lancé par la room.
+- Ne sont plus écrites : `service_room_missions`, `service_room_milestones`, `service_room_tasks`, `service_room_mission_events`, et `agent_tasks`. À ajouter à `archive_unused_tables.sql` une version plus tard (`room_missions_copy_to_tracker` les lit encore).
 
-Effort estimé : 2 à 3 jours. **À valider** : le comportement d'une room change (le plan devient une mission visible dans Travail › Missions).
+Reste possible : faire piloter aussi les missions cadrées (0295) par ce pilote, au lieu de la file autonome qui lance les items sans transmettre les résultats ni conclure.
 
 **Vocabulaire, à trancher.** Le suivi affiche « Work items » en anglais (161 occurrences, dont la documentation intégrée). Proposition : **Mission › Tâches** partout dans l'interface. Le remplacement n'est pas mécanique (genre : « ce work item » donne « cette tâche »), donc relu à la main. Les noms d'outils des modèles (`create_work_item`) ne changent pas.
 

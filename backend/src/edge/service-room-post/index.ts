@@ -93,8 +93,9 @@ export default defineHandler(async (req) => {
       const missionId = str(body.mission_id);
       if (!missionId) return jsonResponse({ error: "mission_id required" }, { status: 400 });
       const admin = createServiceClient();
-      const { data: m } = await admin.from("service_room_missions")
-        .select("id, workspace_id").eq("id", missionId).maybeSingle();
+      // Une mission de room est une mission du suivi (0326).
+      const { data: m } = await admin.from("pj_projects")
+        .select("id, workspace_id").eq("id", missionId).not("room_id", "is", null).maybeSingle();
       if (!m) return jsonResponse({ error: "Mission not found" }, { status: 404 });
       const { data: mem } = await admin.from("workspace_members").select("role")
         .eq("workspace_id", (m as { workspace_id: string }).workspace_id).eq("user_id", userId).maybeSingle();
@@ -499,8 +500,8 @@ async function orchestrateTurn(admin: Admin, opts: {
     admin.from("service_room_messages")
       .select("author_kind, agent_id, content").eq("room_id", room.id).eq("status", "done")
       .order("created_at", { ascending: false }).limit(14),
-    admin.from("service_room_missions")
-      .select("id, title").eq("room_id", room.id).in("status", ["planning", "running", "blocked"]).limit(6),
+    admin.from("pj_projects")
+      .select("id, title:name").eq("room_id", room.id).in("execution_status", ["planning", "running", "blocked"]).limit(6),
   ]);
   const roster = (rosterRows ?? []) as RosterAgent[];
   const nameById = new Map(roster.map((a) => [a.id, a.name]));

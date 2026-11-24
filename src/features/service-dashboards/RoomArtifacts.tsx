@@ -523,7 +523,7 @@ function ArtifactGallery({
     enabled: deliverableRunIds.length > 0,
     queryFn: async () => {
       const [tasks, messages] = await Promise.all([
-        supabase.from("service_room_tasks").select("run_id, mission_id").in("run_id", deliverableRunIds),
+        supabase.from("pj_issues").select("run_id, mission_id:pj_project_id").in("run_id", deliverableRunIds),
         supabase.from("service_room_messages").select("run_id, room_id, mission_id").in("run_id", deliverableRunIds),
       ]);
       const byRun = new Map<string, { roomId: string | null; missionId: string | null }>();
@@ -541,7 +541,7 @@ function ArtifactGallery({
       // Le run d'une tâche connaît sa mission mais pas sa room : la mission, si.
       const missionIds = [...new Set([...byRun.values()].map((v) => v.missionId).filter(Boolean))] as string[];
       if (missionIds.length > 0) {
-        const { data: rows } = await supabase.from("service_room_missions").select("id, room_id").in("id", missionIds);
+        const { data: rows } = await supabase.from("pj_projects").select("id, room_id").in("id", missionIds);
         const roomOfMission = new Map((rows ?? []).map((m) => [(m as { id: string }).id, (m as { room_id: string | null }).room_id]));
         for (const [runId, v] of byRun) {
           if (!v.roomId && v.missionId) byRun.set(runId, { ...v, roomId: roomOfMission.get(v.missionId) ?? null });
@@ -571,8 +571,8 @@ function ArtifactGallery({
     enabled: !!projectId,
     queryFn: async () => {
       const [rooms, agents] = await Promise.all([
-        supabase.from("service_room_missions").select("id, title")
-          .eq("project_id", projectId!).order("updated_at", { ascending: false }).limit(200),
+        supabase.from("pj_projects").select("id, title:name")
+          .eq("project_id", projectId!).not("room_id", "is", null).order("updated_at", { ascending: false }).limit(200),
         supabase.from("internal_agent_missions").select("id, title")
           .eq("project_id", projectId!).order("updated_at", { ascending: false }).limit(200),
       ]);

@@ -607,7 +607,7 @@ function useCollapsed(key: string, defaultOpen = true): [boolean, () => void] {
 function ProjectNavItem({
   project, base, open, activeSection, onOpen,
 }: {
-  project: { id: string; name: string; identifier: string; logo_props?: Record<string, unknown> };
+  project: { id: string; name: string; identifier: string; logo_props?: Record<string, unknown>; room_id?: string | null };
   base: string;
   open: boolean;
   activeSection?: string;
@@ -620,8 +620,9 @@ function ProjectNavItem({
   // ce que le projet produit, et les trois autres découpaient un travail que
   // les work items suffisent à suivre.
   const SECTIONS: { slug: string; label: string; icon: PhosphorIcon }[] = [
-    // Le cadrage par l'équipe d'agents (0295) : brief, concertation, plan.
-    { slug: "kickoff", label: "Cadrage", icon: FlagIcon },
+    // Le cadrage par l'équipe d'agents (0295) : brief, concertation, plan. Une
+    // mission décidée dans une room (0326) montre son pilotage à la place.
+    { slug: "kickoff", label: project.room_id ? "Pilotage" : "Cadrage", icon: FlagIcon },
     { slug: "overview", label: "Overview", icon: SquaresFourIcon },
     { slug: "issues", label: "Work items", icon: KanbanIcon },
     // Qui porte le projet, puis ce qui en sort. Les deux sont ici et pas

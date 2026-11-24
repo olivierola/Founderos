@@ -638,11 +638,18 @@ export async function postRoomMessage(
   });
 }
 
-// ── Room missions (migration 0179) ───────────────────────────────────────────
+// ── Room missions (0179, dans le suivi depuis 0326) ──────────────────────────
 // The assistant decomposes multi-agent work into milestones holding tasks, each
 // owned by one agent. Everything here is READ-side plus the few human overrides
 // the board offers (move a card, pause, cancel) — the orchestrator owns the
 // rest, server-side.
+//
+// Depuis 0326, une mission de room EST une mission du suivi : pj_projects
+// (room_id, execution_status), ses jalons des pj_modules, ses tâches des
+// pj_issues (run_status, agent dans pj_issue_agents, jalon dans
+// pj_module_issues, dépendances en relations blocked_by). Les fonctions
+// ci-dessous gardent les formes RoomMission / RoomTask / RoomMilestone : le
+// tableau de la room n'a pas changé.
 
 export type MissionStatus = "planning" | "running" | "paused" | "blocked" | "done" | "failed" | "cancelled";
 export type TaskStatus = "todo" | "in_progress" | "waiting" | "review" | "blocked" | "done" | "failed" | "skipped";
@@ -723,42 +730,113 @@ export const KANBAN_COLUMNS: Array<{ key: string; label: string; statuses: TaskS
   { key: "done", label: "Terminé", statuses: ["done", "skipped", "failed"] },
 ];
 
+const MISSION_COLS = "id, room_id, dashboard_id, planning_lead_agent_id, name, brief, planning_summary, execution_status, progress, created_at, updated_at, started_at, completed_at";
+
+function toRoomMission(r: Record<string, unknown>): RoomMission {
+  return {
+    id: r.id as string,
+    room_id: r.room_id as string,
+    dashboard_id: (r.dashboard_id as string | null) ?? "",
+    orchestrator_agent_id: (r.planning_lead_agent_id as string | null) ?? null,
+    title: r.name as string,
+    objective: (r.brief as string | null) ?? null,
+    plan_rationale: (r.planning_summary as string | null) ?? null,
+    status: ((r.execution_status as MissionStatus | null) ?? "planning"),
+    progress: Number(r.progress ?? 0),
+    created_at: r.created_at as string,
+    updated_at: r.updated_at as string,
+    started_at: (r.started_at as string | null) ?? null,
+    completed_at: (r.completed_at as string | null) ?? null,
+  };
+}
+
 export async function fetchRoomMissions(roomId: string): Promise<RoomMission[]> {
-  const { data } = await supabase.from("service_room_missions")
-    .select("*").eq("room_id", roomId).order("created_at", { ascending: false });
-  return (data ?? []) as RoomMission[];
+  const { data } = await supabase.from("pj_projects")
+    .select(MISSION_COLS).eq("room_id", roomId).order("created_at", { ascending: false });
+  return ((data ?? []) as Record<string, unknown>[]).map(toRoomMission);
 }
 
 export async function fetchDashboardMissions(dashboardId: string): Promise<RoomMission[]> {
-  const { data } = await supabase.from("service_room_missions")
-    .select("*").eq("dashboard_id", dashboardId).order("updated_at", { ascending: false }).limit(60);
-  return (data ?? []) as RoomMission[];
+  const { data } = await supabase.from("pj_projects")
+    .select(MISSION_COLS).eq("dashboard_id", dashboardId).not("room_id", "is", null)
+    .order("updated_at", { ascending: false }).limit(60);
+  return ((data ?? []) as Record<string, unknown>[]).map(toRoomMission);
 }
 
 export async function fetchMission(missionId: string): Promise<RoomMission | null> {
-  const { data } = await supabase.from("service_room_missions").select("*").eq("id", missionId).maybeSingle();
-  return (data ?? null) as RoomMission | null;
+  const { data } = await supabase.from("pj_projects").select(MISSION_COLS).eq("id", missionId).maybeSingle();
+  return data ? toRoomMission(data as Record<string, unknown>) : null;
 }
 
+const MILESTONE_STATUS: Record<string, RoomMilestone["status"]> = {
+  "in-progress": "active", completed: "done", paused: "blocked",
+};
+
 export async function fetchMissionMilestones(missionId: string): Promise<RoomMilestone[]> {
-  const { data } = await supabase.from("service_room_milestones")
-    .select("*").eq("mission_id", missionId).order("position", { ascending: true });
-  return (data ?? []) as RoomMilestone[];
+  const { data } = await supabase.from("pj_modules")
+    .select("id, pj_project_id, name, description, sort_order, status, start_date, target_date, progress")
+    .eq("pj_project_id", missionId).is("archived_at", null).order("sort_order", { ascending: true });
+  return ((data ?? []) as Array<Record<string, unknown>>).map((m) => ({
+    id: m.id as string,
+    mission_id: m.pj_project_id as string,
+    title: m.name as string,
+    description: (m.description as string | null) || null,
+    position: Number(m.sort_order ?? 0),
+    status: MILESTONE_STATUS[m.status as string] ?? "pending",
+    starts_at: (m.start_date as string | null) ?? null,
+    ends_at: (m.target_date as string | null) ?? null,
+    progress: Number(m.progress ?? 0),
+  }));
 }
 
 export async function fetchMissionTasks(missionId: string): Promise<RoomTask[]> {
-  const { data } = await supabase.from("service_room_tasks")
-    .select("*").eq("mission_id", missionId).order("position", { ascending: true });
-  return ((data ?? []) as Record<string, unknown>[]).map((t) => ({
-    ...(t as unknown as RoomTask),
-    depends_on: Array.isArray(t.depends_on) ? (t.depends_on as string[]) : [],
+  const { data } = await supabase.from("pj_issues")
+    .select("id, pj_project_id, name, agent_brief, run_status, sort_order, run_id, run_message_id, result_summary, run_started_at, run_finished_at, pj_issue_agents(agent_id), pj_module_issues(module_id)")
+    .eq("pj_project_id", missionId).not("run_status", "is", null).is("archived_at", null)
+    .order("sort_order", { ascending: true });
+  const rows = (data ?? []) as Array<Record<string, unknown> & {
+    pj_issue_agents?: Array<{ agent_id: string }> | null; pj_module_issues?: Array<{ module_id: string }> | null;
+  }>;
+  const ids = rows.map((r) => r.id as string);
+  const { data: rels } = ids.length
+    ? await supabase.from("pj_issue_relations").select("issue_id, related_id").in("issue_id", ids).eq("relation_type", "blocked_by")
+    : { data: [] };
+  const deps = new Map<string, string[]>();
+  for (const r of (rels ?? []) as Array<{ issue_id: string; related_id: string }>) {
+    deps.set(r.issue_id, [...(deps.get(r.issue_id) ?? []), r.related_id]);
+  }
+  return rows.map((r) => ({
+    id: r.id as string,
+    mission_id: r.pj_project_id as string,
+    milestone_id: r.pj_module_issues?.[0]?.module_id ?? null,
+    agent_id: r.pj_issue_agents?.[0]?.agent_id ?? null,
+    title: r.name as string,
+    description: (r.agent_brief as string | null) ?? null,
+    status: r.run_status as TaskStatus,
+    position: Number(r.sort_order ?? 0),
+    depends_on: deps.get(r.id as string) ?? [],
+    run_id: (r.run_id as string | null) ?? null,
+    message_id: (r.run_message_id as string | null) ?? null,
+    result_summary: (r.result_summary as string | null) ?? null,
+    started_at: (r.run_started_at as string | null) ?? null,
+    finished_at: (r.run_finished_at as string | null) ?? null,
   }));
 }
 
 export async function fetchMissionEvents(missionId: string): Promise<MissionEvent[]> {
-  const { data } = await supabase.from("service_room_mission_events")
-    .select("*").eq("mission_id", missionId).order("created_at", { ascending: true }).limit(300);
-  return (data ?? []) as MissionEvent[];
+  const { data } = await supabase.from("pj_mission_events")
+    .select("id, pj_project_id, pj_issue_id, agent_id, kind, message, payload, created_at")
+    .eq("pj_project_id", missionId).order("created_at", { ascending: true }).limit(300);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((e) => ({
+    id: e.id as string,
+    mission_id: e.pj_project_id as string,
+    task_id: (e.pj_issue_id as string | null) ?? null,
+    agent_id: (e.agent_id as string | null) ?? null,
+    kind: e.kind as string,
+    message: e.message as string,
+    payload: (e.payload as Record<string, unknown>) ?? {},
+    created_at: e.created_at as string,
+  }));
 }
 
 /** Deliverables produced by the mission's task runs — the "Livrables" tab. */
@@ -774,16 +852,17 @@ export async function fetchMissionDeliverables(runIds: string[]) {
  *  orchestrator, not decoration: dropping a task back into "À faire" makes it
  *  eligible for dispatch again on the next frontier pass. */
 export async function setTaskStatus(taskId: string, status: TaskStatus) {
-  const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
-  if (status === "done") patch.finished_at = new Date().toISOString();
-  if (status === "todo") { patch.started_at = null; patch.finished_at = null; }
-  const { error } = await supabase.from("service_room_tasks").update(patch).eq("id", taskId);
+  // L'état du suivi suit run_status (déclencheur 0326).
+  const patch: Record<string, unknown> = { run_status: status, updated_at: new Date().toISOString() };
+  if (status === "done") patch.run_finished_at = new Date().toISOString();
+  if (status === "todo") { patch.run_started_at = null; patch.run_finished_at = null; }
+  const { error } = await supabase.from("pj_issues").update(patch).eq("id", taskId);
   if (error) throw new Error(error.message);
 }
 
 export async function setMissionStatus(missionId: string, status: MissionStatus) {
-  const { error } = await supabase.from("service_room_missions")
-    .update({ status, updated_at: new Date().toISOString() }).eq("id", missionId);
+  const { error } = await supabase.from("pj_projects")
+    .update({ execution_status: status, updated_at: new Date().toISOString() }).eq("id", missionId);
   if (error) throw new Error(error.message);
 }
 
@@ -793,10 +872,17 @@ export async function advanceMission(missionId: string) {
   await callEdge("service-room-post", { op: "advance_mission", mission_id: missionId });
 }
 
+/** Une tâche, un agent : l'assignation remplace la précédente. */
 export async function assignTaskAgent(taskId: string, agentId: string | null) {
-  const { error } = await supabase.from("service_room_tasks")
-    .update({ agent_id: agentId, updated_at: new Date().toISOString() }).eq("id", taskId);
+  const { data: issue, error: readErr } = await supabase.from("pj_issues").select("workspace_id").eq("id", taskId).single();
+  if (readErr) throw new Error(readErr.message);
+  const { error } = await supabase.from("pj_issue_agents").delete().eq("issue_id", taskId);
   if (error) throw new Error(error.message);
+  if (agentId) {
+    const { error: insErr } = await supabase.from("pj_issue_agents")
+      .insert({ issue_id: taskId, agent_id: agentId, workspace_id: (issue as { workspace_id: string }).workspace_id });
+    if (insErr) throw new Error(insErr.message);
+  }
 }
 
 /**
@@ -822,20 +908,31 @@ export async function createMissionFromForm(input: {
 export async function createMissionTask(missionId: string, input: {
   title: string; description: string; agentId: string | null; milestoneId: string | null; position: number;
 }) {
-  const { error } = await supabase.from("service_room_tasks").insert({
-    mission_id: missionId, milestone_id: input.milestoneId, agent_id: input.agentId,
-    title: input.title.slice(0, 160), description: input.description.slice(0, 4000) || input.title,
-    status: "todo", position: input.position,
-  });
+  const { data: mission, error: readErr } = await supabase.from("pj_projects").select("workspace_id").eq("id", missionId).single();
+  if (readErr) throw new Error(readErr.message);
+  const workspaceId = (mission as { workspace_id: string }).workspace_id;
+  const { data: issue, error } = await supabase.from("pj_issues").insert({
+    pj_project_id: missionId, workspace_id: workspaceId,
+    name: input.title.slice(0, 160), description_text: "", description_html: "",
+    agent_brief: input.description.slice(0, 4000) || input.title,
+    priority: "none", sort_order: input.position, run_status: "todo",
+  }).select("id").single();
   if (error) throw new Error(error.message);
+  const issueId = (issue as { id: string }).id;
+  if (input.agentId) {
+    await supabase.from("pj_issue_agents").insert({ issue_id: issueId, agent_id: input.agentId, workspace_id: workspaceId });
+  }
+  if (input.milestoneId) {
+    await supabase.from("pj_module_issues").insert({ module_id: input.milestoneId, issue_id: issueId, workspace_id: workspaceId });
+  }
 }
 
 export async function deleteMissionTask(taskId: string) {
-  const { error } = await supabase.from("service_room_tasks").delete().eq("id", taskId);
+  const { error } = await supabase.from("pj_issues").delete().eq("id", taskId);
   if (error) throw new Error(error.message);
 }
 
 export async function deleteMission(missionId: string) {
-  const { error } = await supabase.from("service_room_missions").delete().eq("id", missionId);
+  const { error } = await supabase.from("pj_projects").delete().eq("id", missionId).not("room_id", "is", null);
   if (error) throw new Error(error.message);
 }

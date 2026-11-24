@@ -31,7 +31,7 @@ import {
 // The kanban answers "where does each card stand"; this answers the two
 // questions a kanban cannot: WHY did this task go to this agent, and WHAT is
 // that agent producing right now. Both are already recorded — the orchestrator
-// writes its decisions to service_room_mission_events, and each dispatched task
+// writes its decisions to pj_mission_events (0326), and each dispatched task
 // carries a run whose events stream as it works — they were just never surfaced
 // where the conversation happens.
 

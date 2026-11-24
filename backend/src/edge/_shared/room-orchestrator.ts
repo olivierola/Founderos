@@ -435,8 +435,185 @@ export async function ensureAgents(
 }
 
 // ---------------------------------------------------------------------------
-// Mission persistence
+// Mission persistence — a room mission IS a tracker mission (0326)
 // ---------------------------------------------------------------------------
+//
+// The mission is a pj_projects row (room_id, execution_status), its milestones
+// are pj_modules, its tasks pj_issues (agent in pj_issue_agents, milestone in
+// pj_module_issues, dependencies as blocked_by relations, execution state in
+// run_status). The frontier below works on the TaskRow shape; the helpers in
+// this section are the only code that knows the tables.
+
+interface MissionRow {
+  id: string; room_id: string; dashboard_id: string; workspace_id: string; project_id: string;
+  title: string; objective: string | null; status: string; orchestrator_agent_id: string | null;
+}
+
+const MISSION_COLS = "id, room_id, dashboard_id, workspace_id, project_id, name, brief, execution_status, planning_lead_agent_id";
+
+export async function loadMission(admin: Admin, missionId: string): Promise<MissionRow | null> {
+  const { data } = await admin.from("pj_projects").select(MISSION_COLS).eq("id", missionId).maybeSingle();
+  const r = data as {
+    id: string; room_id: string | null; dashboard_id: string | null; workspace_id: string; project_id: string;
+    name: string; brief: string | null; execution_status: string | null; planning_lead_agent_id: string | null;
+  } | null;
+  if (!r || !r.room_id || !r.execution_status) return null;
+  return {
+    id: r.id, room_id: r.room_id, dashboard_id: r.dashboard_id ?? "", workspace_id: r.workspace_id, project_id: r.project_id,
+    title: r.name, objective: r.brief, status: r.execution_status, orchestrator_agent_id: r.planning_lead_agent_id,
+  };
+}
+
+async function setMissionState(admin: Admin, missionId: string, patch: { status?: string; completed_at?: string }) {
+  await admin.from("pj_projects").update({
+    ...(patch.status ? { execution_status: patch.status } : {}),
+    ...(patch.completed_at ? { completed_at: patch.completed_at } : {}),
+    updated_at: new Date().toISOString(),
+  }).eq("id", missionId);
+}
+
+const TASK_COLS = "id, pj_project_id, name, agent_brief, run_status, sort_order, run_id, result_summary, run_started_at, "
+  + "pj_issue_agents(agent_id), pj_module_issues(module_id)";
+
+interface TaskDbRow {
+  id: string; pj_project_id: string; name: string; agent_brief: string | null; run_status: string; sort_order: number;
+  run_id: string | null; result_summary: string | null; run_started_at: string | null;
+  pj_issue_agents: Array<{ agent_id: string }> | null; pj_module_issues: Array<{ module_id: string }> | null;
+}
+
+/** The mission's tasks, in plan order, with their agent, milestone and dependencies. */
+export async function loadTasks(admin: Admin, missionId: string): Promise<TaskRow[]> {
+  const { data } = await admin.from("pj_issues").select(TASK_COLS)
+    .eq("pj_project_id", missionId).not("run_status", "is", null).is("archived_at", null)
+    .order("sort_order", { ascending: true });
+  const rows = (data ?? []) as unknown as TaskDbRow[];
+  if (!rows.length) return [];
+  const { data: rels } = await admin.from("pj_issue_relations").select("issue_id, related_id")
+    .in("issue_id", rows.map((r) => r.id)).eq("relation_type", "blocked_by");
+  const deps = new Map<string, string[]>();
+  for (const r of (rels ?? []) as Array<{ issue_id: string; related_id: string }>) {
+    deps.set(r.issue_id, [...(deps.get(r.issue_id) ?? []), r.related_id]);
+  }
+  return rows.map((r) => ({
+    id: r.id, mission_id: r.pj_project_id,
+    milestone_id: r.pj_module_issues?.[0]?.module_id ?? null,
+    agent_id: r.pj_issue_agents?.[0]?.agent_id ?? null,
+    title: r.name, description: r.agent_brief, status: r.run_status, position: r.sort_order,
+    depends_on: deps.get(r.id) ?? [], run_id: r.run_id, result_summary: r.result_summary,
+  }));
+}
+
+export async function loadTask(admin: Admin, taskId: string): Promise<(TaskRow & { workspace_id: string }) | null> {
+  const { data } = await admin.from("pj_issues").select(`${TASK_COLS}, workspace_id`).eq("id", taskId).maybeSingle();
+  const r = data as unknown as (TaskDbRow & { workspace_id: string }) | null;
+  if (!r || !r.run_status) return null;
+  return {
+    id: r.id, mission_id: r.pj_project_id, workspace_id: r.workspace_id,
+    milestone_id: r.pj_module_issues?.[0]?.module_id ?? null, agent_id: r.pj_issue_agents?.[0]?.agent_id ?? null,
+    title: r.name, description: r.agent_brief, status: r.run_status, position: r.sort_order,
+    depends_on: [], run_id: r.run_id, result_summary: r.result_summary,
+  };
+}
+
+interface TaskPatch {
+  status?: string; result_summary?: string | null; description?: string | null;
+  run_id?: string | null; message_id?: string | null; started_at?: string | null; finished_at?: string | null;
+  agent_id?: string | null;
+}
+
+/**
+ * Write a task. `onlyIf` makes it a claim: the update applies only while the
+ * task is still in that state, and the return value says whether it did (two
+ * deliveries racing for the same task cannot both win).
+ */
+export async function patchTask(admin: Admin, taskId: string, patch: TaskPatch, onlyIf?: string): Promise<boolean> {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.status !== undefined) row.run_status = patch.status;
+  if (patch.result_summary !== undefined) row.result_summary = patch.result_summary;
+  if (patch.description !== undefined) row.agent_brief = patch.description;
+  if (patch.run_id !== undefined) row.run_id = patch.run_id;
+  if (patch.message_id !== undefined) row.run_message_id = patch.message_id;
+  if (patch.started_at !== undefined) row.run_started_at = patch.started_at;
+  if (patch.finished_at !== undefined) row.run_finished_at = patch.finished_at;
+  let q = admin.from("pj_issues").update(row).eq("id", taskId);
+  if (onlyIf) q = q.eq("run_status", onlyIf);
+  const { data } = await q.select("id, workspace_id").maybeSingle();
+  if (!data) return false;
+  if (patch.agent_id !== undefined) {
+    // One task, one agent: the assignment is replaced, never stacked.
+    await admin.from("pj_issue_agents").delete().eq("issue_id", taskId);
+    if (patch.agent_id) {
+      await admin.from("pj_issue_agents").insert({
+        issue_id: taskId, agent_id: patch.agent_id, workspace_id: (data as { workspace_id: string }).workspace_id,
+      });
+    }
+  }
+  return true;
+}
+
+/** A readable identifier free in the project (« Plan de lancement » : PDL, PDL2…). */
+async function missionIdentifier(admin: Admin, projectId: string, title: string): Promise<string> {
+  const { data } = await admin.rpc("pj_identifier_for", { p_project: projectId, p_name: title });
+  return typeof data === "string" && data ? data : `M${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+
+/** The mission row itself, retried once if two missions race for the same identifier. */
+async function insertMission(
+  admin: Admin, room: RoomRef, orchestratorId: string | null,
+  input: { title: string; objective: string; rationale: string }, createdBy: string | null,
+): Promise<{ id: string; workspace_id: string } | null> {
+  const now = new Date();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error } = await admin.from("pj_projects").insert({
+      workspace_id: room.workspace_id, project_id: room.project_id, dashboard_id: room.dashboard_id,
+      name: input.title.slice(0, 160), identifier: await missionIdentifier(admin, room.project_id, input.title),
+      description: input.objective.slice(0, 2000) || null, brief: input.objective.slice(0, 2000) || null,
+      planning_status: "executing", planning_summary: input.rationale || null, planning_lead_agent_id: orchestratorId,
+      room_id: room.id, execution_status: "planning", started_at: now.toISOString(), start_date: now.toISOString().slice(0, 10),
+      created_by: createdBy,
+    }).select("id, workspace_id").single();
+    if (data) return data as { id: string; workspace_id: string };
+    if (!/duplicate|unique/i.test(error?.message ?? "")) return null;
+  }
+  return null;
+}
+
+async function insertMilestone(
+  admin: Admin, missionId: string, workspaceId: string,
+  ms: { title: string; description?: string | null; position: number; startsAt: number; endsAt: number },
+): Promise<string | null> {
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const { data } = await admin.from("pj_modules").insert({
+    pj_project_id: missionId, workspace_id: workspaceId, name: ms.title.slice(0, 160), description: ms.description ?? "",
+    status: "planned", start_date: day(ms.startsAt), target_date: day(ms.endsAt), sort_order: ms.position,
+  }).select("id").single();
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** A task: the item, its agent (and the mission's crew), its milestone. */
+export async function insertTask(
+  admin: Admin, mission: { id: string; workspace_id: string },
+  t: { title: string; brief: string; agentId: string | null; milestoneId: string | null; position: number },
+): Promise<string | null> {
+  const { data } = await admin.from("pj_issues").insert({
+    pj_project_id: mission.id, workspace_id: mission.workspace_id,
+    name: t.title.slice(0, 160), description_text: "", description_html: "",
+    agent_brief: t.brief.slice(0, 4000) || t.title, priority: "none", sort_order: t.position, run_status: "todo",
+  }).select("id").single();
+  const id = (data as { id: string } | null)?.id ?? null;
+  if (!id) return null;
+  if (t.agentId) {
+    await admin.from("pj_issue_agents").insert({ issue_id: id, agent_id: t.agentId, workspace_id: mission.workspace_id });
+    await admin.from("pj_project_agents").upsert(
+      { pj_project_id: mission.id, agent_id: t.agentId, workspace_id: mission.workspace_id, role: "contributor" },
+      { onConflict: "pj_project_id,agent_id", ignoreDuplicates: true },
+    );
+  }
+  if (t.milestoneId) {
+    await admin.from("pj_module_issues").insert({ module_id: t.milestoneId, issue_id: id, workspace_id: mission.workspace_id });
+  }
+  return id;
+}
 
 export async function createMission(
   admin: Admin,
@@ -446,48 +623,40 @@ export async function createMission(
   agentIdByName: Map<string, string>,
   createdBy: string | null,
 ): Promise<string | null> {
-  const { data: mission, error } = await admin.from("service_room_missions").insert({
-    room_id: room.id, dashboard_id: room.dashboard_id,
-    workspace_id: room.workspace_id, project_id: room.project_id,
-    orchestrator_agent_id: assistant.id,
-    title: plan.title, objective: plan.objective, plan_rationale: plan.rationale,
-    status: "planning", created_by: createdBy, started_at: new Date().toISOString(),
-  }).select("id").single();
-  if (error || !mission) return null;
-  const missionId = (mission as { id: string }).id;
+  const mission = await insertMission(admin, room, assistant.id,
+    { title: plan.title, objective: plan.objective, rationale: plan.rationale }, createdBy);
+  if (!mission) return null;
+  const missionId = mission.id;
 
   const day0 = Date.now();
   const DAY = 24 * 3600 * 1000;
   const msIdByRef = new Map<string, string>();
   for (let i = 0; i < plan.milestones.length; i++) {
     const ms = plan.milestones[i];
-    const { data } = await admin.from("service_room_milestones").insert({
-      mission_id: missionId, title: ms.title, description: ms.description ?? null, position: i,
-      starts_at: new Date(day0 + (ms.day_start ?? i) * DAY).toISOString(),
-      ends_at: new Date(day0 + Math.max((ms.day_end ?? i + 1), (ms.day_start ?? i) + 1) * DAY).toISOString(),
-    }).select("id").single();
-    if (data) msIdByRef.set(ms.ref, (data as { id: string }).id);
+    const id = await insertMilestone(admin, missionId, mission.workspace_id, {
+      title: ms.title, description: ms.description ?? null, position: i,
+      startsAt: day0 + (ms.day_start ?? i) * DAY,
+      endsAt: day0 + Math.max((ms.day_end ?? i + 1), (ms.day_start ?? i) + 1) * DAY,
+    });
+    if (id) msIdByRef.set(ms.ref, id);
   }
 
-  // Two passes: insert every task to get real ids, then rewrite depends_on from
-  // planner refs to those ids.
+  // Every task first, to get real ids; then the dependencies between them.
   const taskIdByRef = new Map<string, string>();
   for (let i = 0; i < plan.tasks.length; i++) {
     const t = plan.tasks[i];
-    const { data } = await admin.from("service_room_tasks").insert({
-      mission_id: missionId,
-      milestone_id: msIdByRef.get(t.milestone) ?? null,
-      agent_id: agentIdByName.get(t.agent) ?? null,
-      title: t.title, description: t.brief, position: i, status: "todo",
-    }).select("id").single();
-    if (data) taskIdByRef.set(t.ref, (data as { id: string }).id);
+    const id = await insertTask(admin, mission, {
+      title: t.title, brief: t.brief, agentId: agentIdByName.get(t.agent) ?? null,
+      milestoneId: msIdByRef.get(t.milestone) ?? null, position: i,
+    });
+    if (id) taskIdByRef.set(t.ref, id);
   }
-  for (const t of plan.tasks) {
+  const relations = plan.tasks.flatMap((t) => {
     const id = taskIdByRef.get(t.ref);
-    if (!id || t.depends_on.length === 0) continue;
-    const deps = t.depends_on.map((r) => taskIdByRef.get(r)).filter(Boolean) as string[];
-    if (deps.length) await admin.from("service_room_tasks").update({ depends_on: deps }).eq("id", id);
-  }
+    return id ? t.depends_on.map((r) => taskIdByRef.get(r)).filter((d): d is string => !!d)
+      .map((d) => ({ issue_id: id, related_id: d, workspace_id: mission.workspace_id, relation_type: "blocked_by" })) : [];
+  });
+  if (relations.length) await admin.from("pj_issue_relations").insert(relations);
 
   await logMissionEvent(admin, missionId, {
     kind: "planned", agent_id: assistant.id,
@@ -507,34 +676,27 @@ export async function createEmptyMission(
   admin: Admin, room: RoomRef, assistant: RosterAgent | null,
   input: { title: string; objective: string }, createdBy: string | null,
 ): Promise<string | null> {
-  const { data, error } = await admin.from("service_room_missions").insert({
-    room_id: room.id, dashboard_id: room.dashboard_id,
-    workspace_id: room.workspace_id, project_id: room.project_id,
-    orchestrator_agent_id: assistant?.id ?? null,
-    title: input.title.slice(0, 160), objective: input.objective.slice(0, 2000),
-    plan_rationale: "Mission créée à la main — le plan est défini depuis le tableau.",
-    status: "planning", created_by: createdBy, started_at: new Date().toISOString(),
-  }).select("id").single();
-  if (error || !data) return null;
-  const missionId = (data as { id: string }).id;
+  const mission = await insertMission(admin, room, assistant?.id ?? null, {
+    title: input.title, objective: input.objective,
+    rationale: "Mission créée à la main — le plan est défini depuis le tableau.",
+  }, createdBy);
+  if (!mission) return null;
   const now = Date.now();
-  await admin.from("service_room_milestones").insert({
-    mission_id: missionId, title: "Exécution", position: 0,
-    starts_at: new Date(now).toISOString(),
-    ends_at: new Date(now + 3 * 24 * 3600 * 1000).toISOString(),
-  }).then(() => {}, () => {});
-  await logMissionEvent(admin, missionId, {
+  await insertMilestone(admin, mission.id, mission.workspace_id, {
+    title: "Exécution", position: 0, startsAt: now, endsAt: now + 3 * 24 * 3600 * 1000,
+  });
+  await logMissionEvent(admin, mission.id, {
     kind: "planned", message: "Mission créée manuellement — en attente de tâches.",
   });
-  return missionId;
+  return mission.id;
 }
 
 export async function logMissionEvent(
   admin: Admin, missionId: string,
   e: { kind: string; message: string; task_id?: string | null; agent_id?: string | null; payload?: Record<string, unknown> },
 ) {
-  await admin.from("service_room_mission_events").insert({
-    mission_id: missionId, task_id: e.task_id ?? null, agent_id: e.agent_id ?? null,
+  await admin.from("pj_mission_events").insert({
+    pj_project_id: missionId, pj_issue_id: e.task_id ?? null, agent_id: e.agent_id ?? null,
     kind: e.kind, message: e.message.slice(0, 1000), payload: e.payload ?? {},
   }).then(() => {}, () => {});
 }
@@ -543,7 +705,7 @@ export async function logMissionEvent(
 // Dispatch — one room turn, on the durable tick engine
 // ---------------------------------------------------------------------------
 
-interface TaskRow {
+export interface TaskRow {
   id: string; mission_id: string; milestone_id: string | null; agent_id: string | null;
   title: string; description: string | null; status: string; position: number;
   depends_on: string[]; run_id: string | null; result_summary: string | null;
@@ -637,6 +799,12 @@ export async function dispatchRoomTurn(admin: Admin, opts: {
   return { runId, messageId };
 }
 
+/** Tests seulement : la façon dont une tâche parvient à son agent (le harnais
+ *  ne tourne pas dans les tests). */
+let dispatchHook: typeof dispatchRoomTurn | null = null;
+export function setRoomDispatchForTests(fn: typeof dispatchRoomTurn | null) { dispatchHook = fn; }
+const dispatch: typeof dispatchRoomTurn = (admin, opts) => (dispatchHook ?? dispatchRoomTurn)(admin, opts);
+
 /**
  * Ce qu'un tour de salle ajoute au contexte du run de l'agent : la salle, qui
  * parle, le rôle de chef d'orchestre s'il l'est, la tâche de mission. Son
@@ -729,9 +897,9 @@ async function healOrphanedTasks(admin: Admin, missionId: string, tasks: TaskRow
     if (!terminal && !missingRun) continue;
     // A task with no run row yet may simply have been claimed a second ago.
     if (missingRun) {
-      const { data: fresh } = await admin.from("service_room_tasks")
-        .select("started_at").eq("id", t.id).maybeSingle();
-      const startedAt = (fresh as { started_at?: string | null } | null)?.started_at;
+      const { data: fresh } = await admin.from("pj_issues")
+        .select("run_started_at").eq("id", t.id).maybeSingle();
+      const startedAt = (fresh as { run_started_at?: string | null } | null)?.run_started_at;
       if (!startedAt || Date.now() - +new Date(startedAt) < ORPHAN_GRACE_MS) continue;
     }
 
@@ -747,12 +915,7 @@ async function healOrphanedTasks(admin: Admin, missionId: string, tasks: TaskRow
       ? condense(reply)
       : condense(reply || run?.error_message || "Le run de cette tâche s'est arrêté sans rendre de résultat (worker interrompu).");
 
-    await admin.from("service_room_tasks").update({
-      status: ok ? "done" : "failed",
-      result_summary: summary,
-      finished_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq("id", t.id);
+    await patchTask(admin, t.id, { status: ok ? "done" : "failed", result_summary: summary, finished_at: new Date().toISOString() });
     t.status = ok ? "done" : "failed";
     t.result_summary = summary;
     healed = true;
@@ -785,14 +948,8 @@ function isReady(t: TaskRow, byId: Map<string, TaskRow>): boolean {
  * cannot double-dispatch.
  */
 export async function advanceRoomMission(admin: Admin, missionId: string): Promise<void> {
-  const { data: missionRow } = await admin.from("service_room_missions")
-    .select("id, room_id, dashboard_id, workspace_id, project_id, title, objective, status, orchestrator_agent_id")
-    .eq("id", missionId).maybeSingle();
-  if (!missionRow) return;
-  const mission = missionRow as {
-    id: string; room_id: string; dashboard_id: string; workspace_id: string; project_id: string;
-    title: string; objective: string | null; status: string; orchestrator_agent_id: string | null;
-  };
+  const mission = await loadMission(admin, missionId);
+  if (!mission) return;
   // Only a HUMAN stop halts the frontier here. 'done'/'failed' must fall
   // through: the rollup trigger flips the mission the instant its last task
   // closes, so bailing on those statuses would swallow the closing report.
@@ -806,10 +963,7 @@ export async function advanceRoomMission(admin: Admin, missionId: string): Promi
   const { data: dash } = await admin.from("service_dashboards").select("name").eq("id", room.dashboard_id).maybeSingle();
   const dashboardName = (dash as { name?: string } | null)?.name ?? "workspace";
 
-  const { data: taskRows } = await admin.from("service_room_tasks")
-    .select("id, mission_id, milestone_id, agent_id, title, description, status, position, depends_on, run_id, result_summary")
-    .eq("mission_id", missionId).order("position", { ascending: true });
-  const tasks = (taskRows ?? []) as TaskRow[];
+  const tasks = await loadTasks(admin, missionId);
   if (tasks.length === 0) return;
 
   // Verify the in-flight set before trusting it — see healOrphanedTasks. Without
@@ -850,10 +1004,8 @@ export async function advanceRoomMission(admin: Admin, missionId: string): Promi
     }
 
     const stuck = tasks.filter((t) => t.status === "todo");
-    for (const t of stuck) {
-      await admin.from("service_room_tasks").update({ status: "blocked", updated_at: new Date().toISOString() }).eq("id", t.id);
-    }
-    await admin.from("service_room_missions").update({ status: "blocked", updated_at: new Date().toISOString() }).eq("id", missionId);
+    for (const t of stuck) await patchTask(admin, t.id, { status: "blocked" });
+    await setMissionState(admin, missionId, { status: "blocked" });
     await logMissionEvent(admin, missionId, {
       kind: "failed",
       message: stuck.some((t) => !t.agent_id)
@@ -868,9 +1020,7 @@ export async function advanceRoomMission(admin: Admin, missionId: string): Promi
   for (const t of ready) {
     // Claim it first: an update that changes 0 rows means another delivery got
     // there first, and we must not dispatch twice.
-    const { data: claimed } = await admin.from("service_room_tasks")
-      .update({ status: "in_progress", started_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", t.id).eq("status", "todo").select("id").maybeSingle();
+    const claimed = await patchTask(admin, t.id, { status: "in_progress", started_at: new Date().toISOString() }, "todo");
     if (!claimed) continue;
 
     const upstream = t.depends_on
@@ -884,23 +1034,22 @@ export async function advanceRoomMission(admin: Admin, missionId: string): Promi
       upstream ? `\nRésultats des tâches dont dépend la tienne — appuie-toi dessus, ne les refais pas :\n${upstream}` : "",
     ].filter(Boolean).join("\n");
 
-    const sent = await dispatchRoomTurn(admin, {
+    const sent = await dispatch(admin, {
       room, agentId: t.agent_id!, brief: t.description || t.title,
       context, missionId, taskId: t.id, dashboardName,
     });
     if (!sent) {
-      await admin.from("service_room_tasks").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", t.id);
+      await patchTask(admin, t.id, { status: "failed" });
       await logMissionEvent(admin, missionId, { kind: "failed", task_id: t.id, message: `Impossible de lancer « ${t.title} ».` });
       continue;
     }
-    await admin.from("service_room_tasks").update({ run_id: sent.runId, message_id: sent.messageId }).eq("id", t.id);
+    await patchTask(admin, t.id, { run_id: sent.runId, message_id: sent.messageId });
     await logMissionEvent(admin, missionId, {
       kind: "dispatched", task_id: t.id, agent_id: t.agent_id,
       message: `« ${t.title} » lancée.`, payload: { run_id: sent.runId },
     });
   }
-  await admin.from("service_room_missions")
-    .update({ status: "running", updated_at: new Date().toISOString() }).eq("id", missionId);
+  await setMissionState(admin, missionId, { status: "running" });
 }
 
 // ---------------------------------------------------------------------------
@@ -939,9 +1088,9 @@ async function replanMission(
   mission: { id: string; title: string; objective: string | null; orchestrator_agent_id: string | null },
   tasks: TaskRow[], dashboardName: string,
 ): Promise<boolean> {
-  const { count } = await admin.from("service_room_mission_events")
+  const { count } = await admin.from("pj_mission_events")
     .select("id", { count: "exact", head: true })
-    .eq("mission_id", mission.id).eq("kind", "replanned");
+    .eq("pj_project_id", mission.id).eq("kind", "replanned");
   if ((count ?? 0) >= MAX_REPLANS) return false;
 
   const failed = tasks.filter((t) => t.status === "failed");
@@ -1002,9 +1151,7 @@ async function replanMission(
     const brief = str(a?.brief).trim().slice(0, 4000);
 
     if (action === "skip") {
-      await admin.from("service_room_tasks")
-        .update({ status: "skipped", result_summary: `Abandonnée à la replanification : ${str(a?.reason) || "non indispensable"}.`, updated_at: new Date().toISOString() })
-        .eq("id", task.id);
+      await patchTask(admin, task.id, { status: "skipped", result_summary: `Abandonnée à la replanification : ${str(a?.reason) || "non indispensable"}.` });
       changed++;
       continue;
     }
@@ -1014,10 +1161,9 @@ async function replanMission(
       // An unknown name would silently produce an unassignable task — treat it
       // as a plain retry on the current assignee instead.
       if (newId && newId !== task.agent_id) {
-        await admin.from("service_room_tasks").update({
-          agent_id: newId, status: "todo", run_id: null, message_id: null,
-          description: brief || task.description, updated_at: new Date().toISOString(),
-        }).eq("id", task.id);
+        await patchTask(admin, task.id, {
+          agent_id: newId, status: "todo", run_id: null, message_id: null, description: brief || task.description,
+        });
         changed++;
         continue;
       }
@@ -1026,10 +1172,7 @@ async function replanMission(
     // retry with an IDENTICAL brief is refused — that is the loop we are here
     // to avoid.
     if (!brief || brief === (task.description ?? "")) continue;
-    await admin.from("service_room_tasks").update({
-      status: "todo", run_id: null, message_id: null,
-      description: brief, updated_at: new Date().toISOString(),
-    }).eq("id", task.id);
+    await patchTask(admin, task.id, { status: "todo", run_id: null, message_id: null, description: brief });
     changed++;
   }
 
@@ -1043,8 +1186,7 @@ async function replanMission(
     message: `Replanification après échec : ${changed} tâche(s) ajustée(s). ${summary}`.slice(0, 900),
     payload: { actions },
   });
-  await admin.from("service_room_missions")
-    .update({ status: "running", updated_at: new Date().toISOString() }).eq("id", mission.id);
+  await setMissionState(admin, mission.id, { status: "running" });
   await postSystemMessage(admin, room, mission.id,
     `🔄 Une étape a échoué — j'ai réorganisé la suite plutôt que d'arrêter la mission : ${summary}`.slice(0, 900));
   return true;
@@ -1061,10 +1203,8 @@ export async function completeMissionTask(admin: Admin, opts: {
   ok: boolean;
   output: string;
 }): Promise<void> {
-  const { data: taskRow } = await admin.from("service_room_tasks")
-    .select("id, mission_id, title, agent_id, status, run_id").eq("id", opts.taskId).maybeSingle();
-  if (!taskRow) return;
-  const task = taskRow as { id: string; mission_id: string; title: string; agent_id: string | null; status: string; run_id: string | null };
+  const task = await loadTask(admin, opts.taskId);
+  if (!task) return;
   if (["done", "failed", "skipped"].includes(task.status)) return; // already reconciled
 
   // Stamp the summary with what the run actually persisted. The summary is the
@@ -1079,12 +1219,7 @@ export async function completeMissionTask(admin: Admin, opts: {
     ? `\n\n[Livrables enregistrés : ${madeList.map((d) => `« ${d.name} » (${d.kind})`).join(", ")}]`
     : "\n\n[Aucun livrable enregistré par cette tâche.]";
   const summary = condense(opts.output) + inventory;
-  await admin.from("service_room_tasks").update({
-    status: opts.ok ? "done" : "failed",
-    result_summary: summary,
-    finished_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq("id", opts.taskId);
+  await patchTask(admin, opts.taskId, { status: opts.ok ? "done" : "failed", result_summary: summary, finished_at: new Date().toISOString() });
 
   await logMissionEvent(admin, opts.missionId, {
     kind: opts.ok ? "completed" : "failed", task_id: opts.taskId, agent_id: task.agent_id,
@@ -1094,9 +1229,7 @@ export async function completeMissionTask(admin: Admin, opts: {
   // The result becomes shared knowledge, not just a transcript line: the next
   // agents read the team memory, and the mission's findings should survive it.
   if (opts.ok && summary.length > 40) {
-    const { data: mission } = await admin.from("service_room_missions")
-      .select("workspace_id, project_id, title").eq("id", opts.missionId).maybeSingle();
-    const m = mission as { workspace_id: string; project_id: string; title: string } | null;
+    const m = await loadMission(admin, opts.missionId);
     if (m) {
       await admin.from("internal_agent_team_memories").insert({
         workspace_id: m.workspace_id, project_id: m.project_id,
@@ -1132,16 +1265,15 @@ async function finishMission(
   // Idempotence: several tasks can finish within the same second, each
   // re-entering the frontier. The 'finished' event is the claim — without it
   // the room would get one closing report per straggler.
-  const { data: already } = await admin.from("service_room_mission_events")
-    .select("id").eq("mission_id", mission.id).eq("kind", "finished").limit(1);
+  const { data: already } = await admin.from("pj_mission_events")
+    .select("id").eq("pj_project_id", mission.id).eq("kind", "finished").limit(1);
   if (already && already.length > 0) return;
 
   const done = tasks.filter((t) => t.status === "done");
   const failed = tasks.filter((t) => t.status === "failed");
-  await admin.from("service_room_missions").update({
-    status: failed.length && !done.length ? "failed" : "done",
-    completed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-  }).eq("id", mission.id);
+  await setMissionState(admin, mission.id, {
+    status: failed.length && !done.length ? "failed" : "done", completed_at: new Date().toISOString(),
+  });
   await logMissionEvent(admin, mission.id, {
     kind: "finished", message: `Mission terminée : ${done.length} tâche(s) réussie(s), ${failed.length} en échec.`,
   });
@@ -1168,7 +1300,7 @@ async function finishMission(
     ? delivs.map((d) => `- « ${d.name} » (${d.kind})`).join("\n")
     : "(aucun)";
 
-  await dispatchRoomTurn(admin, {
+  await dispatch(admin, {
     room, agentId: mission.orchestrator_agent_id, missionId: mission.id, dashboardName,
     brief: [
       `La mission « ${mission.title} » est terminée. Rédige le compte rendu final pour la room.`,
