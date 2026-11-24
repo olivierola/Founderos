@@ -3,16 +3,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useCurrentContext } from "@/hooks/useCurrentContext";
 import {
-  fetchServiceDashboards, updateTeams, updateTeamLife, createRoom, addRoomAgent,
+  fetchServiceDashboards, fetchTeams, updateTeams, updateTeamLife, createRoom, addRoomAgent,
   type AgentTeam, type ServiceDashboard, type TeamLifeMode,
 } from "../model";
 
 // Les équipes, telles que les écrans les lisent et les écrivent.
 //
-// Lues dans la liste des tableaux déjà en cache (la coque la charge) : pas de
-// requête de plus pour une donnée qui tient dans `settings`. Écrites de façon
-// OPTIMISTE — la scène déplace l'agent dans son nouveau bureau tout de suite —
-// puis confirmées par la base, et défaites si l'écriture échoue.
+// Lues dans agent_teams (0322), sous la clé ["agent_teams", espace]. Écrites
+// de façon OPTIMISTE (la scène déplace l'agent dans son nouveau bureau tout de
+// suite), puis confirmées par la base, et défaites si l'écriture échoue.
 
 export function useTeams(dashboardId: string) {
   const { projectId } = useCurrentContext();
@@ -23,23 +22,28 @@ export function useTeams(dashboardId: string) {
     enabled: !!projectId,
     queryFn: () => fetchServiceDashboards(projectId!),
   });
-  const teams = dashboards?.find((d) => d.id === dashboardId)?.settings.teams ?? [];
+  const teamsKey = ["agent_teams", dashboardId];
+  const { data: teams = [] } = useQuery({
+    queryKey: teamsKey,
+    enabled: !!dashboardId,
+    queryFn: () => fetchTeams(dashboardId),
+  });
   const [error, setError] = useState<string | null>(null);
 
   const mutate = useCallback(async (fn: (teams: AgentTeam[]) => AgentTeam[]) => {
-    const k = ["service_dashboards", projectId];
-    const prev = qc.getQueryData<ServiceDashboard[]>(k);
-    qc.setQueryData<ServiceDashboard[]>(k, (list) => list?.map((d) => (
-      d.id === dashboardId ? { ...d, settings: { ...d.settings, teams: fn(d.settings.teams) } } : d
-    )));
+    const k = ["agent_teams", dashboardId];
+    await qc.cancelQueries({ queryKey: k });
+    const prev = qc.getQueryData<AgentTeam[]>(k);
+    qc.setQueryData<AgentTeam[]>(k, (list) => fn(list ?? []));
     try {
-      await updateTeams(dashboardId, fn);
+      qc.setQueryData(k, await updateTeams(dashboardId, fn));
       setError(null);
     } catch (e) {
       qc.setQueryData(k, prev);
       setError(e instanceof Error ? e.message : "Enregistrement impossible");
     } finally {
       qc.invalidateQueries({ queryKey: k });
+      qc.invalidateQueries({ queryKey: ["service_dashboards", projectId] });
     }
   }, [qc, projectId, dashboardId]);
 

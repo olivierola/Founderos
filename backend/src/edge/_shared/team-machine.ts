@@ -21,6 +21,7 @@ import { Deno } from "../../compat/index.ts";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptSecret, encryptSecret } from "./crypto.ts";
+import { loadTeams } from "./agent-teams.ts";
 import { assertSafeUrl } from "./ssrf.ts";
 
 // ── Formes ───────────────────────────────────────────────────────────────────
@@ -190,6 +191,11 @@ export function readTeams(settings: unknown): TeamCfg[] {
       lead_id: typeof t.lead_id === "string" ? t.lead_id : null,
       focus: typeof t.focus === "string" ? t.focus : "",
     }));
+}
+
+/** Les équipes d'un espace, lues dans agent_teams (0322). */
+export async function loadTeamCfgs(admin: SupabaseClient, dashboardId: string): Promise<TeamCfg[]> {
+  return readTeams({ teams: await loadTeams(admin, dashboardId) });
 }
 
 export function findTeamOf(settings: unknown, agentId: string): TeamCfg | null {
@@ -586,8 +592,7 @@ export async function loadTeamMachine(admin: SupabaseClient, teamId: string): Pr
     const agent = a as { id: string; name: string };
     return { machine, team: { id: teamId, name: agent.name, agent_ids: [agent.id], lead_id: agent.id } };
   }
-  const { data: board } = await admin.from("service_dashboards").select("settings").eq("id", machine.dashboard_id).maybeSingle();
-  const team = readTeams((board as { settings?: unknown } | null)?.settings).find((t) => t.id === teamId);
+  const team = (await loadTeamCfgs(admin, machine.dashboard_id)).find((t) => t.id === teamId);
   return team ? { machine, team } : null;
 }
 

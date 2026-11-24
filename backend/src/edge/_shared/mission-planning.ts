@@ -27,6 +27,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callAi } from "./ai.ts";
+import { loadTeams } from "./agent-teams.ts";
 import { logLlmUsage } from "./llm-tracking.ts";
 
 type Admin = SupabaseClient;
@@ -122,11 +123,7 @@ interface Ctx {
 }
 
 async function loadCtx(admin: Admin, mission: Mission): Promise<Ctx> {
-  const { data: dash } = mission.dashboard_id
-    ? await admin.from("service_dashboards").select("settings").eq("id", mission.dashboard_id).maybeSingle()
-    : { data: null };
-  const settings = ((dash as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
-  const allTeams = (Array.isArray(settings.teams) ? settings.teams : []) as Team[];
+  const allTeams = (mission.dashboard_id ? await loadTeams(admin, mission.dashboard_id) : []) as unknown as Team[];
   const wanted = new Set(mission.planning_teams ?? []);
   let teams = allTeams.filter((t) => !wanted.size || wanted.has(t.id)).filter((t) => (t.agent_ids ?? []).length);
 

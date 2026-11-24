@@ -58,6 +58,7 @@ export function TeamBlueprintCard({ data }: { data: TeamBlueprintCardData }) {
       const res = await deployTeam(dashboardId, { blueprintId: data.blueprint_id ?? null, blueprint: data.blueprint_id ? null : bp, kickoff });
       setResult(res);
       await qc.invalidateQueries({ queryKey: ["service_dashboards"] });
+      await qc.invalidateQueries({ queryKey: ["agent_teams", dashboardId] });
       await qc.invalidateQueries({ queryKey: ["sd_panel_agents", dashboardId] });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

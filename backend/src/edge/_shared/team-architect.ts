@@ -28,6 +28,7 @@ import {
   type BlueprintLint, type TeamBlueprint, type TeamContext, type TeamzMember, type TeamzTemplate,
 } from "./teamz.ts";
 import { findTeamzTemplate, TEAMZ_CATALOG } from "./teamz-catalog.ts";
+import { loadTeams } from "./agent-teams.ts";
 import { appBase, createAgentFull, resolveService, type OpsActor, type OpsResult, type UiBlock } from "./assistant-ops.ts";
 
 /** Le score sous lequel un rôle est renvoyé à l'écriture. */
@@ -243,8 +244,7 @@ export async function deployTeam(actor: OpsActor, bp: TeamBlueprint, opts: Deplo
   if (bp.members.length < 2) throw new Error("Une équipe compte au moins deux membres.");
 
   // Le nom de l'équipe est unique dans le service.
-  const { data: board } = await admin.from("service_dashboards").select("settings").eq("id", service.id).maybeSingle();
-  const existingTeams = (((board as { settings?: Record<string, unknown> } | null)?.settings?.teams) ?? []) as DeployedTeam[];
+  const existingTeams = await loadTeams(admin, service.id);
   let teamName = bp.name.trim() || "Nouvelle équipe";
   for (let n = 2; existingTeams.some((t) => t.name.toLowerCase() === teamName.toLowerCase()); n++) teamName = `${bp.name} ${n}`;
 
@@ -325,14 +325,14 @@ export async function deployTeam(actor: OpsActor, bp: TeamBlueprint, opts: Deplo
   // agent_teams_save ; settings.teams en est la projection). Les équipes du
   // moment sont relues juste avant ; un agent n'est que dans une équipe : les
   // nouveaux sortent de celles où ils seraient.
-  const { data: fresh } = await admin.from("service_dashboards").select("settings").eq("id", service.id).maybeSingle();
-  const settings = ((fresh as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
-  const teams = ((settings.teams ?? []) as DeployedTeam[]).map((t) => ({
-    ...t, agent_ids: (t.agent_ids ?? []).filter((x) => !team.agent_ids.includes(x)),
+  const teams = (await loadTeams(admin, service.id)).map((t) => ({
+    ...t, agent_ids: t.agent_ids.filter((x) => !team.agent_ids.includes(x)),
   }));
   const { error: saveErr } = await admin.rpc("agent_teams_save", { p_dashboard: service.id, p_teams: [...teams, team] });
   if (saveErr) {
     // Une base sans 0322 : les réglages, comme avant.
+    const { data: fresh } = await admin.from("service_dashboards").select("settings").eq("id", service.id).maybeSingle();
+    const settings = ((fresh as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
     const { error: teamErr } = await admin.from("service_dashboards")
       .update({ settings: { ...settings, teams: [...teams, team] } }).eq("id", service.id);
     if (teamErr) notes.push(`Équipe non enregistrée (${saveErr.message} ; ${teamErr.message}).`);

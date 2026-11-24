@@ -5,7 +5,7 @@
 // échecs récents les répète ; qui ignore sa charge accepte tout. Ce module
 // rassemble, en quelques requêtes, ce qu'un collègue humain sait sans y penser :
 //
-//   · son rôle, et l'équipe à laquelle il appartient (service_dashboards.settings.teams),
+//   · son rôle, et l'équipe à laquelle il appartient (agent_teams, 0322),
 //     avec qui l'anime et ce que fait chaque coéquipier ;
 //   · son bilan récent — réussites, échecs, et la dernière erreur, mot pour mot ;
 //   · sa charge — les work items ouverts qu'on lui a confiés ;
@@ -16,6 +16,7 @@
 // Chaque requête est bornée et une panne ne bloque rien : la section se réduit.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadTeams, teamOf } from "./agent-teams.ts";
 
 export interface SelfAgent {
   id: string;
@@ -46,10 +47,8 @@ const clip = (s: string | null | undefined, n: number) => {
 export async function loadSelfModel(admin: SupabaseClient, agent: SelfAgent): Promise<string> {
   try {
     const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
-    const [dash, runs, work] = await Promise.all([
-      agent.service_dashboard_id
-        ? admin.from("service_dashboards").select("name, settings").eq("id", agent.service_dashboard_id).maybeSingle()
-        : Promise.resolve({ data: null }),
+    const [allTeams, runs, work] = await Promise.all([
+      agent.service_dashboard_id ? loadTeams(admin, agent.service_dashboard_id) : Promise.resolve([]),
       admin.from("internal_agent_runs").select("status, error, finished_at")
         .eq("agent_id", agent.id).gte("created_at", since)
         .order("created_at", { ascending: false }).limit(40),
@@ -61,9 +60,8 @@ export async function loadSelfModel(admin: SupabaseClient, agent: SelfAgent): Pr
     if (agent.description) lines.push(`- Ton rôle : ${clip(agent.description, 220)}`);
 
     // L'équipe : qui l'anime, qui fait quoi.
-    const settings = ((dash as { data: { name?: string; settings?: Record<string, unknown> } | null }).data?.settings ?? {}) as Record<string, unknown>;
-    const teams = (Array.isArray(settings.teams) ? settings.teams : []) as TeamCfg[];
-    const mine = teams.find((t) => Array.isArray(t.agent_ids) && t.agent_ids.includes(agent.id)) ?? null;
+    const teams = allTeams as unknown as TeamCfg[];
+    const mine = teamOf(teams, agent.id);
     const mateIds = mine ? mine.agent_ids.filter((id) => id !== agent.id) : [];
     if (mine) {
       const { data: mates } = mateIds.length

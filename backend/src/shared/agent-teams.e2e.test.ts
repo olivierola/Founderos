@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { openDb, type Db } from "../platform/db.ts";
 import { migrateDatabase } from "../platform/migrate.ts";
+import { teamFromRow } from "../edge/_shared/agent-teams.ts";
 
 const skip = process.env.PLATFORM_E2E === "0";
 
@@ -62,6 +63,16 @@ describe("équipes en table (0322)", { skip, timeout: 240_000 }, () => {
     assert.equal(t[0].emoji, "🎧", "le reste de la fiche est rendu tel quel");
     const theme = await one<{ theme: string }>("select settings ->> 'theme' as theme from public.service_dashboards where id = $1", [id.dash]);
     assert.equal(theme?.theme, "violet");
+  });
+
+  it("loadTeams lit les tables au format exact de la projection", async () => {
+    const rows = await db.query<Parameters<typeof teamFromRow>[0]>(
+      `select t.id, t.name, t.color, t.focus, t.lead_agent_id, t.extra, t.position, t.created_at,
+         coalesce((select jsonb_agg(jsonb_build_object('agent_id', m.agent_id, 'position', m.position))
+                   from public.agent_team_members m where m.team_id = t.id), '[]'::jsonb) as agent_team_members
+       from public.agent_teams t where t.service_dashboard_id = $1 order by t.position, t.created_at`, [id.dash]);
+    const strip = ({ created_at: _c, ...t }: Record<string, unknown>) => t;
+    assert.deepEqual(rows.map(teamFromRow).map(strip), (await teams()).map(strip));
   });
 
   it("une écriture des réglages qui ne touche pas aux équipes les garde", async () => {

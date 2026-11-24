@@ -38,7 +38,7 @@ import { requireWorkspaceMember, type WorkspaceRole } from "../_shared/authz.ts"
 import { assertSafeUrl } from "../_shared/ssrf.ts";
 import {
   agentCall, assignMachine, audit, buildAgentMachine, callMachine, configFor, fleetConfig, hasMachineToken, loadFleetMachine,
-  loadTeamMachine, MachineError, machineProvisioner, newSecret, privateAddressesAllowed, readMachineToken, readTeams, setMachineToken,
+  loadTeamMachine, MachineError, machineProvisioner, newSecret, privateAddressesAllowed, readMachineToken, loadTeamCfgs, setMachineToken,
   type FleetMachine, type MachineRow,
 } from "../_shared/team-machine.ts";
 
@@ -150,7 +150,7 @@ export default defineHandler(async (req) => {
         }
         let target: Parameters<typeof assignMachine>[1]["target"];
         if (t.type === "team") {
-          const team = readTeams(board.settings).find((x) => x.id === t.id);
+          const team = (await loadTeamCfgs(admin, board.id)).find((x) => x.id === t.id);
           if (!team) return jsonResponse({ ok: false, error: "équipe introuvable dans ce service" }, { status: 404 });
           target = { type: "team", team };
         } else if (t.type === "agent") {
@@ -332,7 +332,8 @@ async function listFleet(admin: Admin, board: Board) {
   const assigned = (rows ?? []) as Array<{ team_id: string; machine_id: string | null; status: string; scope: string; agent_id: string | null }>;
   const { data: usage } = await admin.from("team_machines").select("machine_id, status").eq("workspace_id", board.workspace_id).not("machine_id", "is", null);
   const uses = (usage ?? []) as Array<{ machine_id: string; status: string }>;
-  const teamAgents = new Map<string, string[]>(readTeams(board.settings).map((t) => [t.id, t.agent_ids]));
+  const teams = await loadTeamCfgs(admin, board.id);
+  const teamAgents = new Map<string, string[]>(teams.map((t) => [t.id, t.agent_ids]));
   return {
     machines: list.map((m) => ({
       ...m,
@@ -340,7 +341,7 @@ async function listFleet(admin: Admin, board: Board) {
       assignments: uses.filter((u) => u.machine_id === m.id && u.status === "active").length,
     })),
     assignments: assigned,
-    teams: readTeams(board.settings).map((t) => ({ id: t.id, name: t.name, agent_ids: t.agent_ids, lead_id: t.lead_id })),
+    teams: teams.map((t) => ({ id: t.id, name: t.name, agent_ids: t.agent_ids, lead_id: t.lead_id })),
     agents: ((agents ?? []) as Array<{ id: string; name: string; avatar_url: string | null; avatar_style: string | null; is_orchestrator: boolean }>)
       .filter((a) => !a.is_orchestrator)
       .map(({ is_orchestrator: _o, ...a }) => ({

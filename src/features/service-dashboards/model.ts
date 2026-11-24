@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { teamFromRow } from "../../../backend/src/edge/_shared/agent-teams";
 import { callEdge } from "@/lib/edge";
 import type { ThemeKey } from "@/lib/themes";
 
@@ -233,6 +234,17 @@ export function newTeam(teams: AgentTeam[], name?: string): AgentTeam {
   };
 }
 
+/** Les équipes d'un espace, lues dans agent_teams (0322). Une base sans 0322 :
+ *  celles des réglages. */
+export async function fetchTeams(dashboardId: string): Promise<AgentTeam[]> {
+  const { data, error } = await supabase.from("agent_teams")
+    .select("id, name, color, focus, lead_agent_id, extra, position, created_at, agent_team_members(agent_id, position)")
+    .eq("service_dashboard_id", dashboardId)
+    .order("position", { ascending: true }).order("created_at", { ascending: true });
+  if (!error) return normalizeTeams(((data ?? []) as unknown as Parameters<typeof teamFromRow>[0][]).map(teamFromRow));
+  return (await fetchServiceDashboard(dashboardId))?.settings.teams ?? [];
+}
+
 /**
  * Écrit les équipes d'un espace (0322) : la modification s'applique aux
  * équipes du moment, relues juste avant, puis agent_teams_save les enregistre
@@ -243,12 +255,12 @@ export function newTeam(teams: AgentTeam[], name?: string): AgentTeam {
 export async function updateTeams(
   dashboardId: string, fn: (teams: AgentTeam[]) => AgentTeam[],
 ): Promise<AgentTeam[]> {
-  const board = await fetchServiceDashboard(dashboardId);
-  if (!board) throw new Error("Tableau introuvable");
-  const teams = normalizeTeams(fn(board.settings.teams));
+  const teams = normalizeTeams(fn(await fetchTeams(dashboardId)));
   const { data, error } = await supabase.rpc("agent_teams_save", { p_dashboard: dashboardId, p_teams: teams });
   if (!error) return normalizeTeams((data ?? teams) as AgentTeam[]);
   // Une base sans 0322 : les réglages, comme avant.
+  const board = await fetchServiceDashboard(dashboardId);
+  if (!board) throw new Error("Tableau introuvable");
   const res = await updateServiceDashboard(dashboardId, { settings: { ...board.settings, teams } });
   if (!res.ok) throw new Error(`Équipes non enregistrées : ${error.message}`);
   return teams;

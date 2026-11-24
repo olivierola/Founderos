@@ -90,6 +90,7 @@ function TeamzFlowBody({ request, dashboardId, dashboardName, onClose }: {
       setResult(res);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["service_dashboards"] }),
+        qc.invalidateQueries({ queryKey: ["agent_teams", dashboardId] }),
         qc.invalidateQueries({ queryKey: ["sd_agents", dashboardId] }),
         qc.invalidateQueries({ queryKey: ["sd_panel_agents", dashboardId] }),
         qc.invalidateQueries({ queryKey: ["sd_schedules", dashboardId] }),

@@ -96,6 +96,7 @@ import { runTeamOps, teamOpsToolDef } from "./team-architect.ts";
 import { dashboardOpsToolDef, dashboardToolDef, runDashboardOps, runDashboardTool } from "./agent-dashboards.ts";
 import { formatHandoffBrief, normalizeHandoff, teammateOf, type TeamCfgLite } from "./team-handoff.ts";
 import type { AgentMachine } from "./team-machine.ts";
+import { loadTeams } from "./agent-teams.ts";
 import { teamMachineGuidance, teamMachineTools } from "./team-machine-tools.ts";
 import {
   ENTITY_KINDS, FACT_KINDS, curateKnowledge, describeCurate, renderKnowledgeHits, searchKnowledge as searchKnowledgeGraph,
@@ -6194,9 +6195,7 @@ export function buildInternalToolset(
         const packet = normalizeHandoff(args);
         if (typeof packet === "string") return packet;
         if (!ctx.serviceDashboardId) return "ERROR: tu n'es rattaché à aucun service, donc à aucune équipe. Utilise delegate_mission.";
-        const { data: dash } = await ctx.admin.from("service_dashboards").select("settings").eq("id", ctx.serviceDashboardId).maybeSingle();
-        const teams = ((((dash as { settings?: Record<string, unknown> } | null)?.settings?.teams) ?? []) as TeamCfgLite[])
-          .filter((t) => t && Array.isArray(t.agent_ids));
+        const teams = (await loadTeams(ctx.admin, ctx.serviceDashboardId)) as unknown as TeamCfgLite[];
         const mine = teams.find((t) => t.agent_ids.includes(ctx.agentId));
         const { data: mates } = mine
           ? await ctx.admin.from("internal_agents").select("id, name").in("id", mine.agent_ids).eq("is_archived", false)

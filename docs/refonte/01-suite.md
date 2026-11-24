@@ -13,7 +13,7 @@
 
 ## 2. Les équipes, une vraie table (fait le 24/11/2026, migration 0322)
 
-Fait : `agent_teams` et `agent_team_members`, `agent_teams_save` comme écriture (front `updateTeams`, backend `deployTeam`), `settings.teams` en projection recalculée par la base, l'ancien code qui écrit `settings.teams` appliqué aux tables. Vérifié sur une copie de la base locale : 6 équipes et 14 appartenances reprises. Reste : faire lire les tables aux vingt lecteurs, puis retirer la projection. La clé étrangère depuis `team_machines` n'est pas posée : une machine donnée à un seul agent y porte `team_id = 'agent-<id>'`.
+Fait : `agent_teams` et `agent_team_members`, `agent_teams_save` comme écriture (front `updateTeams`, backend `deployTeam`), `settings.teams` en projection recalculée par la base, l'ancien code qui écrit `settings.teams` appliqué aux tables. Vérifié sur une copie de la base locale : 6 équipes et 14 appartenances reprises. Fait aussi : les lecteurs passent par les tables, `loadTeams` côté serveur (`backend/src/edge/_shared/agent-teams.ts` : conscience de soi, planification des missions, passage de main, Teamz, machines) et `fetchTeams` / `useTeams` côté front (clé `["agent_teams", espace]`). Reste, une version plus tard : ne plus écrire `settings.teams` depuis la page Réglages, puis retirer la projection et ses déclencheurs. La clé étrangère depuis `team_machines` n'est pas posée : une machine donnée à un seul agent y porte `team_id = 'agent-<id>'`.
 
 Le plan d'origine :
 

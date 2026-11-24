@@ -23,7 +23,7 @@ import { requireWorkspaceMember, type WorkspaceRole } from "../_shared/authz.ts"
 import { assertSafeUrl } from "../_shared/ssrf.ts";
 import {
   archiveFolder, callMachine, changeFolderMembers, createFolder, enableTeamMachine, loadFolder, loadTeamMachine,
-  configFor, fleetConfig, MachineError, pauseTeamMachine, readTeams, resetAgentSecret, rotateFolderSecret, type MachineRow,
+  configFor, fleetConfig, loadTeamCfgs, MachineError, pauseTeamMachine, resetAgentSecret, rotateFolderSecret, type MachineRow,
 } from "../_shared/team-machine.ts";
 
 type Body = Record<string, unknown> & { action?: string };
@@ -55,7 +55,7 @@ export default defineHandler(async (req) => {
         const b = board as { id: string; workspace_id: string; settings: unknown };
         const auth = await guard(b.workspace_id, "admin");
         if (!auth.ok) return auth.response;
-        const team = readTeams(b.settings).find((t) => t.id === String(body.team_id ?? ""));
+        const team = (await loadTeamCfgs(admin, b.id)).find((t) => t.id === String(body.team_id ?? ""));
         if (!team) return jsonResponse({ ok: false, error: "équipe introuvable dans ce service" }, { status: 404 });
         const row = await enableTeamMachine(admin, {
           dashboardId: b.id, workspaceId: b.workspace_id, team, userId: auth.userId,
@@ -152,7 +152,7 @@ function publicMachine(m: MachineRow & { last_seen_at?: unknown; last_error?: un
 
 // deno-lint-ignore no-explicit-any
 async function status(admin: any, board: { id: string; settings: unknown }) {
-  const teams = readTeams(board.settings);
+  const teams = await loadTeamCfgs(admin, board.id);
   const { data: machines } = await admin.from("team_machines").select("*").eq("dashboard_id", board.id);
   const rows = (machines ?? []) as Array<MachineRow & Record<string, unknown>>;
   const teamIds = rows.map((m) => m.team_id);
