@@ -494,6 +494,8 @@ export function CollaboratorInbox({ dashboardId }: { dashboardId: string }) {
                   selected={idx === selected}
                   open={openKey === keyOf(item)}
                   onOpen={() => { setSelected(idx); setViewing(null); setOpenKey(keyOf(item)); }}
+                  busy={actions.busy === keyOf(item)}
+                  onDecide={item.kind === "approval" ? (d) => void actions.decide(item, d) : undefined}
                 />
               ))}
             </ul>
@@ -535,18 +537,21 @@ function KindBadge({ kind }: { kind: InboxKind }) {
   );
 }
 
-export function InboxCard({ rowRef, item, sbase, selected = false, open, onOpen }: {
+export function InboxCard({ rowRef, item, sbase, selected = false, open, onOpen, busy = false, onDecide }: {
   rowRef?: (el: HTMLLIElement | null) => void;
   item: InboxItem;
   sbase: string;
   selected?: boolean;
   open: boolean;
   onOpen: () => void;
+  busy?: boolean;
+  /** Une autorisation se tranche depuis la carte, sans ouvrir le détail. */
+  onDecide?: (decision: "approve" | "reject") => void;
 }) {
   const { title, body } = describe(item);
   const source = sourceOf(item, sbase);
   return (
-    <li ref={rowRef}>
+    <li ref={rowRef} className="flex flex-col">
       <button
         type="button"
         onClick={onOpen}
@@ -571,6 +576,22 @@ export function InboxCard({ rowRef, item, sbase, selected = false, open, onOpen 
           <span className="min-w-0 truncate text-11 text-muted-foreground">{source.label}</span>
         </div>
       </button>
+      {onDecide && (
+        <div className="mt-1 flex gap-1.5">
+          <button
+            type="button" disabled={busy} onClick={() => onDecide("approve")}
+            className="flex-1 rounded-md border border-border/70 bg-card px-2 py-1 text-12 font-medium transition-colors hover:border-emerald-500/50 hover:text-emerald-600 disabled:opacity-50"
+          >
+            Autoriser
+          </button>
+          <button
+            type="button" disabled={busy} onClick={() => onDecide("reject")}
+            className="flex-1 rounded-md border border-border/70 bg-card px-2 py-1 text-12 text-muted-foreground transition-colors hover:border-red-500/40 hover:text-red-600 disabled:opacity-50"
+          >
+            Refuser
+          </button>
+        </div>
+      )}
     </li>
   );
 }

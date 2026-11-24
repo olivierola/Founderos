@@ -241,12 +241,15 @@ function AttentionQueue({
     refetchInterval: 60_000,
   });
 
-  const items = data ?? [];
+  // Les autorisations sont dans « Vous attend » (la boîte À valider), où elles
+  // se tranchent depuis la carte : ici, seulement les missions en pause, pour
+  // ne pas montrer deux fois la même demande sous deux compteurs.
+  const items = (data ?? []).filter((i) => i.kind !== "approval");
   if (!items.length) return null;
 
   return (
     <section className="pb-6">
-      <HomeSectionTitle className="mb-2.5" hint={`${items.length} en attente`}>En attente de vous</HomeSectionTitle>
+      <HomeSectionTitle className="mb-2.5" hint={`${items.length} à reprendre`}>Missions en pause</HomeSectionTitle>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-2">
         {items.map((item) => (
           <li key={`${item.kind}-${item.ref_id}`}>

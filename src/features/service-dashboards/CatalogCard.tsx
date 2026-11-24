@@ -11,8 +11,9 @@ import { cn } from "@/lib/utils";
  */
 export interface CatalogBadge {
   label: string;
-  /** "auth" = accent-blue pill, "key" = emerald pill (the two tints of the design). */
-  tone?: "auth" | "key";
+  /** "auth" = accent-blue pill, "key" = emerald pill (the two tints of the design),
+   *  "warn" = amber : quelque chose manque pour que le collaborateur travaille. */
+  tone?: "auth" | "key" | "warn";
   title?: string;
 }
 
@@ -157,6 +158,8 @@ export function CatalogCard(props: CatalogCardProps) {
                 "max-w-[92px] truncate rounded-md px-1.5 py-0.5 font-mono text-[11px]",
                 b.tone === "key"
                   ? "bg-emerald-500/12 text-emerald-500"
+                  : b.tone === "warn"
+                  ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
                   : "bg-coral/10 text-primary",
               )}
             >

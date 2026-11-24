@@ -284,7 +284,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
     queryKey: ["sd_agent_counts", dashboardId, ids.join(",")],
     enabled: ids.length > 0,
     queryFn: async () => {
-      const [tools, skills, work] = await Promise.all([
+      const [tools, skills, work, pools] = await Promise.all([
         supabase.from("internal_agent_tools").select("agent_id, kind, config").in("agent_id", ids),
         supabase.from("agent_skill_activations").select("agent_id").in("agent_id", ids),
         // Le travail QUI LUI EST CONFIÉ (0232). C'est ce qui manquait pour que
@@ -295,10 +295,13 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
         // passée, la table n'existe pas, et cela doit coûter un badge — pas
         // tout le roster.
         supabase.from("pj_issue_agents").select("agent_id").in("agent_id", ids),
+        // Ses lots de ressources (0291, seul accès depuis 0310) : sans lot, un
+        // collaborateur n'a que les outils de base, et la carte doit le dire.
+        supabase.from("agent_resource_pools").select("agent_id").in("agent_id", ids),
       ]);
-      const map = new Map<string, { tools: number; skills: number; work: number; slugs: string[] }>();
+      const map = new Map<string, { tools: number; skills: number; work: number; pools: number; slugs: string[] }>();
       const row = (id: string) => {
-        const cur = map.get(id) ?? { tools: 0, skills: 0, work: 0, slugs: [] as string[] };
+        const cur = map.get(id) ?? { tools: 0, skills: 0, work: 0, pools: 0, slugs: [] as string[] };
         map.set(id, cur);
         return cur;
       };
@@ -309,10 +312,11 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
         for (const s of toolSlugsFromRows([r])) if (!cur.slugs.includes(s)) cur.slugs.push(s);
       }
       for (const r of (skills.data ?? []) as Array<{ agent_id: string }>) row(r.agent_id).skills += 1;
+      for (const r of (pools.data ?? []) as Array<{ agent_id: string }>) row(r.agent_id).pools += 1;
       return map;
     },
   });
-  const countMap = counts ?? new Map<string, { tools: number; skills: number; work: number; slugs: string[] }>();
+  const countMap = counts ?? new Map<string, { tools: number; skills: number; work: number; pools: number; slugs: string[] }>();
 
   // What each collaborator is DOING — the card used to describe only how it was
   // configured. Polled: a run starts and ends while the roster is on screen.
@@ -457,7 +461,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                   title={f.name}
                   dot={f.color}
                   agents={(agents ?? []).filter((a) => a.folder_id === f.id)}
-                  counts={countMap}
+                  counts={countMap} countsLoaded={!!counts}
                   activity={activity}
                   waitingByAgent={waitingByAgent}
                   folders={folders ?? []}
@@ -473,7 +477,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                 <AgentGallery
                   title={(folders ?? []).length > 0 ? "Sans dossier" : "All"}
                   agents={unfiled}
-                  counts={countMap}
+                  counts={countMap} countsLoaded={!!counts}
                   activity={activity}
                   waitingByAgent={waitingByAgent}
                   folders={folders ?? []}
@@ -494,7 +498,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                 <AgentGallery
                   title="Agents embarqués"
                   agents={embedded}
-                  counts={countMap}
+                  counts={countMap} countsLoaded={!!counts}
                   activity={activity}
                   waitingByAgent={waitingByAgent}
                   folders={[]}
@@ -513,13 +517,15 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
 
 // A titled gallery of catalogue cards — the agent's identity on its own plate,
 // then its name, tool/skill counts, model + runtime pills and its created date.
-function AgentGallery({ title, dot, agents, counts, activity, waitingByAgent, folders, toolkits, connStatus, onOpen, onMove, onEditFolder, emptyHint }: {
+function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activity, waitingByAgent, folders, toolkits, connStatus, onOpen, onMove, onEditFolder, emptyHint }: {
   title: string;
   /** Tailwind bg class of the folder's colour dot, when this is a folder. */
   dot?: string;
   agents: DashboardAgent[];
-  /** agentId → { tools, skills, work }, fetched once for the whole roster. */
-  counts: Map<string, { tools: number; skills: number; work: number; slugs: string[] }>;
+  /** agentId → { tools, skills, work, pools }, fetched once for the whole roster. */
+  counts: Map<string, { tools: number; skills: number; work: number; pools: number; slugs: string[] }>;
+  /** Les comptes sont arrivés : avant, l'absence de lot ne veut rien dire. */
+  countsLoaded?: boolean;
   /** agentId → what it did this week, fetched once for the whole roster. */
   activity: Map<string, RosterActivity> | undefined;
   /** agentId → approvals + questions waiting for a human. */
@@ -604,6 +610,14 @@ function AgentGallery({ title, dot, agents, counts, activity, waitingByAgent, fo
               // how the collaborator was built, not how it is doing. The load
               // stays — it changes day to day and calls for a decision.
               badges={[
+                // Rien à sa disposition : on le voit avant de lui confier du travail.
+                ...(countsLoaded && !(c?.pools)
+                  ? [{
+                    label: "outils de base",
+                    tone: "warn" as const,
+                    title: "Aucun lot de ressources : ce collaborateur n'a que les outils de base. Donnez-lui un lot dans Ressources › Lots.",
+                  }]
+                  : []),
                 ...(c?.work
                   ? [{
                     label: `${c.work} work item${c.work > 1 ? "s" : ""}`,

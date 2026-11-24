@@ -62,7 +62,13 @@ export default defineHandler(async (req) => {
     const { search, category, toolkit_slug } = body as { search?: string; category?: string; toolkit_slug?: string };
 
     const apiKey = Deno.env.get("COMPOSIO_API_KEY");
-    if (!apiKey) return jsonResponse({ error: "COMPOSIO_API_KEY is not configured" }, { status: 500 });
+    // Composio non configuré sur cette installation : ce n'est pas une panne. Le
+    // catalogue est vide (200), sinon chaque écran qui affiche des logos
+    // d'applications relançait la requête en erreur 500, en boucle.
+    if (!apiKey) {
+      if (toolkit_slug) return jsonResponse({ error: "Composio n'est pas configuré sur cette installation (COMPOSIO_API_KEY)." }, { status: 503 });
+      return jsonResponse({ toolkits: [], configured: false });
+    }
 
     // Single-toolkit branch: which credentials does its own OAuth app need?
     // Composio spells them out per auth mode, and they vary (client_id/

@@ -13,7 +13,7 @@ import {
   applyParameters, fetchDashboards, type AgentDashboard, type DashboardWidget,
 } from "@/features/agent-dashboards/api";
 import { STATUS_META, WidgetBody } from "@/features/agent-dashboards/widgets";
-import { InboxCard, KIND_ORDER, inboxKey, useCollaboratorInbox, type InboxItem } from "./CollaboratorInbox";
+import { InboxCard, KIND_ORDER, inboxKey, useCollaboratorInbox, useInboxActions, type InboxItem } from "./CollaboratorInbox";
 import { useLiteAgents, type LiteAgent } from "./live/teams";
 import { ServiceOverview } from "./ServiceOverview";
 
@@ -54,6 +54,7 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
   const go = (path: string) => navigate(`${base}/${path}`);
 
   const inboxRaw = useCollaboratorInbox(dashboardId).data;
+  const inboxActions = useInboxActions(dashboardId);
   const inbox = useMemo(() => {
     const rank = (i: InboxItem) => KIND_ORDER.indexOf(i.kind);
     return [...(inboxRaw ?? [])].sort((a, b) => rank(a) - rank(b) || b.since.localeCompare(a.since));
@@ -175,6 +176,8 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
                 sbase={base}
                 open={openKey === inboxKey(it)}
                 onOpen={() => (onOpenInbox ? onOpenInbox(it) : go("projects/inbox"))}
+                busy={inboxActions.busy === inboxKey(it)}
+                onDecide={it.kind === "approval" ? (d) => void inboxActions.decide(it, d) : undefined}
               />
             ))}
           </ul>
