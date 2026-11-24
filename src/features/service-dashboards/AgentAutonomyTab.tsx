@@ -59,7 +59,7 @@ const RISK_HINT = [
 
 interface EnvPolicy { approve_at: number | null; block_at: number | null }
 interface TeamPolicy { interactive: EnvPolicy; autonomous: EnvPolicy; autopilot_ceiling: number }
-// Miroir de DEFAULT_TEAM_POLICY (supabase/functions/_shared/policyguard.ts).
+// Miroir de DEFAULT_TEAM_POLICY (backend/src/edge/_shared/policyguard.ts).
 const DEFAULT_POLICY: TeamPolicy = {
   interactive: { approve_at: 2, block_at: null },
   autonomous: { approve_at: 2, block_at: null },

@@ -126,7 +126,7 @@ export interface DashboardDef {
 // Un seul dashboard depuis la fusion avec l'Admin : les agents, leur gouvernance
 // et l'administration de l'organisation, dans le même rail.
 export const DASHBOARDS: DashboardDef[] = [
-  { id: "workforce", label: "AI Workforce", description: "Agents, gouvernance et administration", icon: RobotIcon, color: "bg-primary" },
+  { id: "workforce", label: "Organisation", description: "Réglages partagés, gouvernance et administration", icon: RobotIcon, color: "bg-primary" },
 ];
 
 export interface ModuleNavItem {
@@ -203,77 +203,75 @@ export function itemsInGroup(module: ModuleNavItem, group: string): SubNavItem[]
   return out;
 }
 
-/** The AI-control-plane modules (share the same page namespace). La
- *  Gouvernance a rejoint l'Administration : ses onglets y sont en gov-*. */
-const AIOPS_MODULE_SLUGS = ["aiops", "finetuning"];
+/**
+ * La coquille de l'organisation (refonte du 24/11/2026) : ce qui se règle une
+ * fois pour toute l'organisation. Le travail quotidien (agents, missions,
+ * ressources) vit dans les espaces (dashboards de service) ; la liste d'agents
+ * en double, AI Ops infra, Fine-tuning, DevOps, Simulations, Test runs et
+ * Vibe Code en page sont partis dans inutiles/ (voir inutiles/README.md).
+ */
 const GOVERNANCE_TO_ADMIN: Record<string, string> = {
   guardrails: "gov-guardrails", "agent-access": "gov-access", prompts: "gov-prompts",
-  costs: "gov-costs", "ops-incidents": "gov-incidents", "ft-security": "gov-security",
+  costs: "gov-costs", "ops-incidents": "gov-incidents",
 };
-/** Full path to an AI Ops/Governance/Fine-tuning tab, resolving which of the 3
- *  modules owns it — so cross-module links keep working after the split. */
+/** Les anciens onglets AI Ops qui ont survécu, et leur nouvelle adresse. */
+export const AIOPS_TO_AGENT: Record<string, string> = { "ops-models": "models", "ops-harness": "reliability" };
+
+/** L'adresse d'un ancien onglet AI Ops ou Gouvernance. */
 export function aiopsTabPath(ws: string, proj: string, slug: string): string {
   if (GOVERNANCE_TO_ADMIN[slug]) return `/app/${ws}/${proj}/admin/${GOVERNANCE_TO_ADMIN[slug]}`;
-  const mod = [...MODULES, ...HIDDEN_MODULES].find((m) => AIOPS_MODULE_SLUGS.includes(m.slug) && m.subItems.some((s) => s.slug === slug));
-  return `/app/${ws}/${proj}/${mod?.slug ?? "aiops"}/${slug}`;
+  if (AIOPS_TO_AGENT[slug]) return `/app/${ws}/${proj}/agent/${AIOPS_TO_AGENT[slug]}`;
+  return `/app/${ws}/${proj}/hq/dashboard`;
 }
 
 export const MODULES: ModuleNavItem[] = [
-  // ── Zone RUN — where the AI workforce does the work ──────────────────────
   {
     slug: "hq",
-    label: "AI HQ",
+    label: "Vue d'ensemble",
     icon: SparkleIcon,
     color: "text-primary",
     zone: "run",
     subItems: [
-      { label: "Dashboard", slug: "dashboard", icon: GaugeIcon },
+      { label: "Tableau de bord", slug: "dashboard", icon: GaugeIcon },
     ],
   },
-  // La couche BUSINESS, au-dessus de la workforce (migrations 0212 → 0215).
-  // Elle vient AVANT les agents dans le rail, et c'est délibéré : on décrit ce
-  // que l'entreprise est et cherche à accomplir, ensuite on regarde qui
-  // l'exécute. Un produit qui ouvre sur la liste des agents vend un builder ;
-  // un produit qui ouvre sur l'entreprise vend une workforce.
+  // Ce que l'entreprise est et cherche à accomplir (0212 → 0215) : le même
+  // contexte alimente le prompt de chaque agent.
+  {
+    slug: "company",
+    label: "Entreprise",
+    icon: BuildingsIcon,
+    color: "text-amber-400/70",
+    zone: "run",
+    subItems: [
+      { label: "Contexte", slug: "context", icon: BuildingsIcon },
+      { label: "Objectifs", slug: "objectives", icon: TargetIcon },
+      { label: "Carte", slug: "graph", icon: GitForkIcon },
+      { label: "Retour sur investissement", slug: "roi", icon: CoinsIcon },
+    ],
+  },
+  // Ce que tous les agents de l'organisation partagent : compétences, serveurs
+  // MCP, modèles, et la mesure de leur fiabilité. Les agents eux-mêmes se
+  // trouvent et se règlent dans leur espace.
   {
     slug: "agent",
-    label: "AI Workforce",
+    label: "Outils des agents",
     icon: RobotIcon,
     color: "text-white",
     zone: "run",
-    // "Agents" is the DIRECTORY of the whole workforce — internal agents and
-    // public agents in one roster, told apart by a badge. Internal agents are
-    // still WORKED WITH inside their service dashboard (the card opens there);
-    // splitting them into two tabs only asked the reader to know the difference
-    // before they could find anyone.
     subItems: [
-      { label: "Agents", slug: "agents", group: "Agents", icon: RobotIcon },
-      { label: "Skills", slug: "skills", group: "Compétences", icon: PuzzlePieceIcon },
+      { label: "Compétences", slug: "skills", group: "Compétences", icon: PuzzlePieceIcon },
       // Les parcours qui apprennent un outil à quelqu'un, guidés dans l'outil même
-      // par l'extension (0218). Ils vivent à côté des Skills parce qu'ils en sont
-      // faits : une procédure démontrée est ce qu'on enseigne.
+      // par l'extension (0218), faits de compétences démontrées.
       { label: "Formations", slug: "training", group: "Compétences", icon: ChalkboardTeacherIcon },
-      { label: "MCP Servers", slug: "mcp", group: "MCP", icon: PlugsConnectedIcon },
-      // Connecteurs is NOT here: a connection belongs to one service dashboard
-      // (or to one person inside it) — see migration 0177. It lives as a tab of
-      // the dashboard that owns it.
+      { label: "Serveurs MCP", slug: "mcp", group: "Connexions", icon: PlugsConnectedIcon },
+      { label: "Modèles", slug: "models", group: "Modèles", icon: CircuitryIcon },
+      // La boucle des agents mesurée : rattrapages, cache, modèles choisis.
+      { label: "Fiabilité", slug: "reliability", group: "Modèles", icon: PulseIcon },
     ],
   },
-  // ── Support & PM supprimés (2026-07-17) après évaluation : tickets, projets,
-  // tâches et discussions vivent comme records CRM ; le portail public d'aide
-  // (/help/:publicKey) survit. ──
-  // ── Office (Bureautique) supprimé le 2026-08-10 : produire un document, un
-  // tableur, une présentation ou une image n'est plus un ENDROIT où l'on va,
-  // c'est ce qu'un agent fait (create_artifact). Les éditeurs survivent comme
-  // visionneuse d'artefacts (src/features/artifacts), ouverte depuis l'onglet
-  // Artifacts d'une room ou un record CRM — plus jamais depuis le rail. ──
-  // Vibe Code, Test runs, Dépôts, Simulations et DevOps ne sont plus des
-  // modules : ils sont pilotés par les agents studio / AI Ops (voir
-  // HIDDEN_MODULES en bas de fichier).
-  // ── Zone CONTROL — the AI control plane, split into 3 full modules ───────
-  // Standard modules: their sub-items render as onglets in the SecondarySidebar.
-  // ── Zone ADMIN — l'ancien dashboard Admin, fusionné ici. Le slug « admin »
-  // garde les adresses /admin/<onglet> : les liens envoyés restent valables. ──
+  // Le slug « admin » garde les adresses /admin/<onglet> : les liens envoyés
+  // restent valables.
   {
     slug: "admin",
     label: "Administration",
@@ -301,8 +299,8 @@ export const MODULES: ModuleNavItem[] = [
       { label: "Abonnements", slug: "subscription", group: "Abonnements", icon: SparkleIcon },
       { label: "Consommation", slug: "usage", icon: GaugeIcon },
       { label: "Facturation", slug: "billing", icon: CreditCardIcon },
-      { label: "Guardrails", slug: "gov-guardrails", group: "Gouvernance IA", icon: ShieldCheckIcon },
-      // Juste sous les Guardrails : c'est ce qui les rend applicables.
+      { label: "Garde-fous", slug: "gov-guardrails", group: "Gouvernance IA", icon: ShieldCheckIcon },
+      // Juste sous les garde-fous : c'est ce qui les rend applicables.
       { label: "Jugement rapide", slug: "gov-typesafe", icon: ScalesIcon },
       { label: "ContextIQ", slug: "gov-contextiq", icon: FunnelIcon },
       { label: "AgentPilot", slug: "gov-agentpilot", icon: SteeringWheelIcon },
@@ -312,10 +310,7 @@ export const MODULES: ModuleNavItem[] = [
       { label: "Prompts", slug: "gov-prompts", icon: EyeIcon },
       { label: "Dépenses", slug: "gov-costs", icon: WalletIcon },
       { label: "Incidents", slug: "gov-incidents", icon: SirenIcon },
-      { label: "Actions admin", slug: "gov-actions", icon: SealCheckIcon },
       { label: "Périmètre pentest", slug: "gov-pentest-scope", icon: CrosshairIcon },
-      // Le seul onglet propre à l'ancien module Gouvernance (zone Control).
-      { label: "Sécurité des modèles", slug: "gov-security", icon: ShieldStarIcon },
     ],
   },
   // NOTE: the former "Settings" module was folded into the Admin dashboard,
@@ -328,163 +323,12 @@ export const MODULES: ModuleNavItem[] = [
 ];
 
 /**
- * Modules routés mais absents de la nav (PrimarySidebar / dashboards). Un
- * module déplacé ici reste entièrement fonctionnel — deep links, actions CRM,
- * breadcrumbs et SecondarySidebar (findModule le résout, buildModuleRoutes
- * génère ses routes) — il disparaît juste du rail. Vide pour l'instant :
- * support/pm/office/devops ont été re-surfacés dans MODULES le 2026-07-16 le
- * temps que le user décide ce qu'il garde.
+ * Modules routés mais absents de la navigation. Vide depuis la refonte du
+ * 24/11/2026 : les anciens (AI Ops infra, Fine-tuning, DevOps, Simulations,
+ * Test runs, Dépôts, Vibe Code) sont dans inutiles/front, leurs adresses
+ * ramènent à l'accueil (router.tsx, FROZEN_PREFIXES).
  */
-/**
- * Routed but absent from every dashboard. These are the surfaces the studio
- * agents replaced: you no longer navigate to "Vibe Code" or "Test runs", you
- * ask the Vibe Coder / QA Pilot agent. Their pages stay reachable by URL
- * because they remain the configuration and inspection surface behind the
- * engines the agents drive — connecting a repository, editing the coding
- * instructions, opening a past run.
- */
-export const HIDDEN_MODULES: ModuleNavItem[] = [
-  // Retirés de la navigation le 12/10/2026 (installation interne, équipe infra) :
-  // leurs pages restent joignables par adresse.
-  {
-    slug: "company",
-    label: "Entreprise",
-    icon: BuildingsIcon,
-    color: "text-amber-400/70",
-    zone: "run",
-    subItems: [
-      { label: "Contexte", slug: "context", icon: BuildingsIcon },
-      { label: "Objectifs", slug: "objectives", icon: TargetIcon },
-      { label: "Carte", slug: "graph", icon: GitForkIcon },
-      { label: "ROI", slug: "roi", icon: CoinsIcon },
-    ],
-  },
-  {
-    slug: "aiops",
-    label: "AI Ops",
-    icon: PulseIcon,
-    color: "text-cyan-500/55",
-    zone: "control",
-    subItems: [
-      { label: "Serveurs", slug: "ops-servers", icon: HardDrivesIcon },
-      { label: "Temps réel", slug: "ops-live", icon: PulseIcon },
-      { label: "Incidents infra", slug: "ops-infra", icon: WarningOctagonIcon },
-      { label: "Modèles", slug: "ops-models", icon: CircuitryIcon },
-      // La boucle des agents mesurée : rattrapages, cache, modèles choisis.
-      { label: "Fiabilité", slug: "ops-harness", icon: PulseIcon },
-      { label: "Déploiement", slug: "ft-deployment", icon: RocketIcon },
-      { label: "Monitoring", slug: "ft-monitoring", icon: ChartLineUpIcon },
-      { label: "Coûts", slug: "ft-costs", icon: CoinsIcon },
-    ],
-  },
-  {
-    slug: "finetuning",
-    label: "Fine-tuning Studio",
-    icon: GraduationCapIcon,
-    color: "text-violet-400/60",
-    zone: "control",
-    subItems: [
-      { label: "Overview", slug: "ft-overview", icon: GaugeIcon },
-      { label: "Datasets", slug: "ft-datasets", icon: StackIcon },
-      { label: "Data Prep", slug: "ft-dataprep", icon: BroomIcon },
-      { label: "Labeling", slug: "ft-labeling", icon: TagIcon },
-      { label: "Experiments", slug: "ft-experiments", icon: TestTubeIcon },
-      { label: "Entraînements", slug: "ops-finetuning", icon: GraduationCapIcon },
-      { label: "Évaluation", slug: "ft-evaluation", icon: ExamIcon },
-      { label: "Playground", slug: "ft-prompt-tests", icon: FlaskIcon },
-      { label: "Registry", slug: "ft-versions", icon: CubeIcon },
-      { label: "Settings", slug: "ft-settings", icon: GearSixIcon },
-    ],
-  },
-  // DevOps, retiré de la nav le 2026-08-07. Ses pages restent routées parce
-  // qu'elles sont la SEULE surface de configuration du runner auto-hébergé et
-  // des serveurs — ce dont dépendent le mode sandbox/runner des agents et le
-  // test-runner. Le supprimer de la nav enlève le module du produit ; supprimer
-  // les pages enlèverait la possibilité d'enregistrer un runner.
-  {
-    slug: "devops",
-    label: "DevOps",
-    icon: HardDrivesIcon,
-    color: "text-cyan-500/55",
-    subItems: [
-      { label: "Overview", slug: "ops-overview", icon: GaugeIcon },
-      { label: "Serveurs", slug: "servers", icon: HardDrivesIcon },
-      { label: "Workflows", slug: "workflows", icon: FlowArrowIcon },
-      { label: "Checks", slug: "checks", icon: SealCheckIcon },
-      { label: "Testing", slug: "testing", icon: TestTubeIcon },
-      { label: "Jobs", slug: "jobs", icon: StackIcon },
-      { label: "Settings", slug: "settings", icon: GearSixIcon },
-    ],
-  },
-  {
-    slug: "simulations",
-    label: "Simulations",
-    icon: AtomIcon,
-    color: "text-sky-400/70",
-    subItems: [{ label: "Simulations", slug: "workspace", icon: AtomIcon }],
-  },
-  {
-    slug: "test-runs",
-    label: "Test runs",
-    icon: TestTubeIcon,
-    color: "text-rose-400/60",
-    subItems: [
-      { label: "Tests", slug: "tests", icon: FlaskIcon },
-      { label: "Live", slug: "live", icon: MonitorIcon },
-      { label: "Analytics", slug: "analytics", icon: ChartLineUpIcon },
-      { label: "Reports", slug: "reports", icon: ScrollIcon },
-      { label: "Observability", slug: "observability", icon: PulseIcon },
-    ],
-  },
-  {
-    slug: "repos",
-    label: "Dépôts",
-    icon: GithubLogoIcon,
-    color: "text-cyan-400/60",
-    subItems: [{ label: "Dépôts", slug: "list", icon: GithubLogoIcon }],
-  },
-  {
-    slug: "vibe-code",
-    label: "Vibe Code",
-    icon: MagicWandIcon,
-    color: "text-primary",
-    subItems: [
-      { label: "Vibe Code", slug: "chat", icon: MagicWandIcon },
-      { label: "Artifacts", slug: "artifacts", icon: StackIcon },
-      { label: "Pull requests", slug: "pr", icon: GitPullRequestIcon },
-      { label: "Fork", slug: "fork", icon: GitForkIcon },
-      { label: "Preview", slug: "preview", icon: MonitorIcon },
-      { label: "Personnaliser", slug: "customize", icon: FadersIcon },
-    ],
-  },
-];
-
-/**
- * Modules éteints : ni dans la navigation, ni routés. Le CRM a été masqué le
- * 12/10/2026 : son code reste, mais aucune route ne mène à ses pages et le
- * serveur refuse ses appels (supabase/functions/_shared/crm-switch.ts). Pour le
- * rallumer : le remettre dans MODULES et CRM_ENABLED=1 côté serveur.
- */
-export const DISABLED_MODULES: ModuleNavItem[] = [
-  {
-    slug: "crm",
-    label: "CRM",
-    icon: HandshakeIcon,
-    color: "text-emerald-400/60",
-    zone: "run",
-    // Projects live inside the CRM as records now (the standalone Projects
-    // super-module was retired). Simulations & App Testing moved to the "Outils
-    // IA" dashboard as their own modules.
-    subItems: [
-      // ── Dashboard (on top) ──
-      { label: "Overview", slug: "overview", group: "Dashboard", icon: ChartLineUpIcon },
-      { label: "Custom Dashboards", slug: "admin-custom-dashboards", icon: ChartPieIcon },
-      { label: "Alerts", slug: "admin-alerts", icon: BellIcon },
-      // ── CRM (below the dashboard) ──
-      { label: "Records", slug: "workspace", group: "CRM", icon: TableIcon },
-    ],
-  },
-];
+export const HIDDEN_MODULES: ModuleNavItem[] = [];
 
 export function findModule(slug: string) {
   return MODULES.find((m) => m.slug === slug) ?? HIDDEN_MODULES.find((m) => m.slug === slug);

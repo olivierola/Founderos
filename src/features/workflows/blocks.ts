@@ -27,7 +27,7 @@ import { contextBodyOf, contextSourceOf, paramsOf, agentIdsOf, varsOf, normalize
 import type { ContextRef, BlockKind } from "./context";
 import {
   BLOCK_DOC, BLOCK_KINDS, type BlockDoc,
-} from "../../../supabase/functions/_shared/workflow-doc";
+} from "../../../backend/src/edge/_shared/workflow-doc";
 
 // L'APPARENCE des blocs — un nom, une phrase, une icône, une teinte.
 //

@@ -1,6 +1,6 @@
 // Readers over a block's `data` bag — MOVED to the shared workflow language.
 //
-// They now live in supabase/functions/_shared/workflow-doc.ts, next to the
+// They now live in backend/src/edge/_shared/workflow-doc.ts, next to the
 // compiler that uses them, because the edge runtime needs the same readers to
 // build workflows on an agent's request. This file stays as the import path the
 // editor already uses everywhere.
@@ -18,7 +18,7 @@ export {
   varsOf, declaredVars, varNamesOf, normalizeVarName,
   // Les serveurs MCP d'un bloc Outil : le compilateur les cite, le moteur les ouvre au run.
   mcpSelectionsOf, mcpToolName,
-} from "../../../supabase/functions/_shared/workflow-doc";
+} from "../../../backend/src/edge/_shared/workflow-doc";
 export type {
   BlockKind, BlockRole, ContextRef, ContextSourceKind, InputParam, WorkflowVar, McpSelection,
-} from "../../../supabase/functions/_shared/workflow-doc";
+} from "../../../backend/src/edge/_shared/workflow-doc";

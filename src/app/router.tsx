@@ -20,43 +20,25 @@ import { ProjectsPage } from "@/features/orgs/Projects";
 // Overview (merged into Admin panel — kept tabs only)
 
 import { PublicAgentRedirect } from "@/features/agent-rag/PublicAgentRedirect";
-import { AgentsPage } from "@/features/agent-rag/Agents";
 // The "Agentic Onboarding" module was removed — onboarding is now a public
 // agent with a conditional Onboarding tab in the RAG builder. Old /onboarding/*
 // deep links redirect to the public agents list (see the app children below).
 import { SkillsLibraryPage } from "@/features/internal-agents/InternalAgentDetail";
-import {
-  InternalAgentRedirect, InternalAgentsIndexRedirect,
-} from "@/features/internal-agents/AgentRouteRedirects";
+import { InternalAgentRedirect } from "@/features/internal-agents/AgentRouteRedirects";
 import { SkillEditorPage } from "@/features/internal-agents/SkillEditor";
 import { SkillRecorderPage } from "@/features/internal-agents/SkillRecorder";
 import { TrainingPage } from "@/features/training/TrainingPage";
 import { McpServersPage, McpOAuthCallbackPage } from "@/features/internal-agents/McpServers";
 import { ConnectorOAuthCallbackPage } from "@/features/custom-connectors/OAuthCallback";
 import { CompanionEntry, CompanionPage } from "@/features/companion/CompanionPage";
-import { AgentEcosystemPage } from "@/features/internal-agents/AgentEcosystem";
-import { AgentTasksPage } from "@/features/internal-agents/TasksPage";
-import { OpsOverviewPage } from "@/features/ops/OverviewPage";
-import { OpsServersPage } from "@/features/ops/ServersPage";
-import { OpsServerDetailPage } from "@/features/ops/ServerDetailPage";
-import { OpsWorkflowsPage } from "@/features/ops/WorkflowsPage";
-import { OpsBundleDetailPage } from "@/features/ops/BundleDetailPage";
-import { OpsInfraProjectDetailPage } from "@/features/ops/InfraProjectDetailPage";
-import { OpsChecksPage } from "@/features/ops/ChecksPage";
-import { TestRunsPage } from "@/features/ops/TestingWorkspace";
 import { RepositoriesPage } from "@/features/ops/Repositories";
 import { RepoDetailPage } from "@/features/ops/RepoDetail";
-import { VibeCodePage } from "@/features/ops/VibeCode";
-import { OpsTestRunPage } from "@/features/ops/TestRunPage";
-import { OpsJobsPage } from "@/features/ops/JobsPage";
-import { OpsSettingsPage } from "@/features/ops/SettingsPage";
 
 // CRM
 // Support module deleted (2026-07-17) — only the public help-center portal
 // survives; tickets live on as CRM records.
 import { HelpCenterPage } from "@/features/support/HelpCenter";
 import { PublicAgentStatsPage } from "@/features/agent-rag/PublicAgentStats";
-import { PmSimulationsPage } from "@/features/pm/PmSimulations";
 
 // Agent artifacts — the Office (Bureautique) module was deleted (2026-08-10):
 // agents produce documents/spreadsheets/presentations themselves via
@@ -95,7 +77,6 @@ function ArtifactEditorFallback() {
 // Integrations — folded into the Admin dashboard's single "Connecteurs" tab,
 // now backed by Composio (composio.dev). The in-house Catalog/ConnectorDialog/
 // providers.ts path stays in the repo, untouched, simply unlinked from here.
-import { ComposioCatalog } from "@/features/integrations/ComposioCatalog";
 
 // Settings pages — reused as tabs of the Admin dashboard.
 import { SettingsWorkspacePage } from "@/features/settings/Workspace";
@@ -118,22 +99,12 @@ import { AdminUsagePage } from "@/features/admin/AdminUsage";
 import { BillingSuccessPage } from "@/features/settings/BillingSuccess";
 import { LEGACY_GOVERNANCE_REDIRECTS } from "@/lib/admin-navigation";
 
-import { MODULES, HIDDEN_MODULES } from "@/lib/navigation";
+import { AIOPS_TO_AGENT, MODULES } from "@/lib/navigation";
 
 // Governance
-import { GovernanceDashboard } from "@/features/governance/Dashboard";
-import { GovRegistryPage } from "@/features/governance/Registry";
-import { GovRisksPage } from "@/features/governance/RiskRegister";
-import { GovPoliciesPage } from "@/features/governance/Policies";
-import { GovControlsPage } from "@/features/governance/Controls";
-import { GovApprovalsPage } from "@/features/governance/Approvals";
-import { AdminActionsQueuePage } from "@/features/governance/AdminActionsQueue";
 import { PentestScopePage } from "@/features/governance/PentestScope";
 import { ServiceDashboardPage } from "@/features/service-dashboards/ServiceDashboardShell";
-import { GovIncidentsPage } from "@/features/governance/Incidents";
-import { GovDataAssetsPage } from "@/features/governance/DataAssets";
-import { GovAuditPage } from "@/features/governance/AuditTrail";
-// AI Ops & Governance — onglet "AI Governance"
+// Gouvernance IA (onglets gov-* de l'Administration)
 import { GovGuardrailsPage } from "@/features/governance/aiops/Guardrails";
 import { GovTypeSafePage } from "@/features/governance/aiops/TypeSafe";
 import { GovContextIQPage } from "@/features/governance/aiops/ContextIQ";
@@ -144,27 +115,9 @@ import { GovAccessLogsPage } from "@/features/governance/aiops/AccessLogs";
 import { GovPromptMonitoringPage } from "@/features/governance/aiops/PromptMonitoring";
 import { GovCostsPage } from "@/features/governance/aiops/Costs";
 import { GovOpsIncidentsPage } from "@/features/governance/aiops/OpsIncidents";
-// AI Ops & Governance — onglet "Ops"
-import { GovOpsServersPage } from "@/features/governance/aiops/OpsServers";
-import { GovOpsLivePage } from "@/features/governance/aiops/OpsLive";
-import { GovOpsInfraIncidentsPage } from "@/features/governance/aiops/OpsInfraIncidents";
-import { GovOpsFinetuningPage } from "@/features/governance/aiops/OpsFinetuning";
+// Outils des agents : modèles et fiabilité
 import { GovOpsModelsPage } from "@/features/governance/aiops/OpsModels";
-// AI Ops & Governance — onglet "Fine-tuning Studio"
-import { GovFtOverviewPage } from "@/features/governance/aiops/FtOverview";
-import { GovFtDatasetsPage } from "@/features/governance/aiops/FtDatasets";
-import { GovFtDataPrepPage } from "@/features/governance/aiops/FtDataPrep";
-import { GovFtLabelingPage } from "@/features/governance/aiops/FtLabeling";
-import { GovFtExperimentsPage } from "@/features/governance/aiops/FtExperiments";
-import { GovFtEvaluationPage } from "@/features/governance/aiops/FtEvaluation";
-import { GovFtPromptTestsPage } from "@/features/governance/aiops/FtPromptTests";
-import { GovFtVersionsPage } from "@/features/governance/aiops/FtVersions";
-import { GovFtDeploymentPage } from "@/features/governance/aiops/FtDeployment";
-import { GovFtMonitoringPage } from "@/features/governance/aiops/FtMonitoring";
-import { GovFtCostsPage } from "@/features/governance/aiops/FtCosts";
 import { HarnessHealthPage } from "@/features/governance/aiops/HarnessHealth";
-import { GovFtSecurityPage } from "@/features/governance/aiops/FtSecurity";
-import { GovFtSettingsPage } from "@/features/governance/aiops/FtSettings";
 
 // Marketing site
 import { HomePage } from "@/features/marketing-site/HomePage";
@@ -189,50 +142,27 @@ import { AboutPage } from "@/features/marketing-site/AboutPage";
 type PageEl = import("react").ReactElement;
 
 const PAGES: Record<string, PageEl> = {
-  // AI HQ dashboard
+  // Vue d'ensemble de l'organisation (l'ancien AI HQ).
   "hq/dashboard": <AiHqDashboard />,
 
   // La couche Entreprise (0212 → 0215) : ce que l'entreprise EST, ce qu'elle
-  // doit accomplir, sa carte, et ce que la workforce lui rapporte. Le même
+  // doit accomplir, sa carte, et ce que les agents lui rapportent. Le même
   // contexte alimente le prompt système de chaque agent.
   "company/context": <CompanyContextPage />,
   "company/objectives": <CompanyObjectivesPage />,
   "company/graph": <CompanyGraphPage />,
   "company/roi": <CompanyRoiPage />,
 
-  // The internal-agent list & detail pages are gone from the main dashboard —
-  // agents are worked with in their service dashboard. Old URLs resolve there.
-  "agent/internal-agents": <InternalAgentsIndexRedirect />,
-  "agent/agents": <AgentsPage />,
-  "agent/ecosystem": <AgentEcosystemPage />,
-  "agent/tasks": <AgentTasksPage />,
+  // Ce que les agents de l'organisation partagent. Les agents eux-mêmes se
+  // trouvent et se règlent dans leur espace (dashboard de service).
   "agent/skills": <SkillsLibraryPage />,
-  // Les parcours qui apprennent un outil à un nouvel arrivant — guidés dans
-  // l'outil par l'extension (migration 0218), à partir des skills démontrées.
+  // Les parcours qui apprennent un outil à un nouvel arrivant (0218).
   "agent/training": <TrainingPage />,
   "agent/mcp": <McpServersPage />,
-  // Connecteurs is a TAB OF A SERVICE DASHBOARD (see ServiceDashboardShell) —
-  // a connection belongs to one dashboard, or to one person inside it (0177).
-  // This page stays routed for the legacy project-wide rows only.
-  "agent/connectors": <ComposioCatalog />,
+  "agent/models": <GovOpsModelsPage />,
+  "agent/reliability": <HarnessHealthPage />,
 
-  // Ops group (infra/servers/workflows — reachable via explicit detail routes)
-  "devops/ops-overview": <OpsOverviewPage />,
-  "devops/servers": <OpsServersPage />,
-  "devops/workflows": <OpsWorkflowsPage />,
-  "devops/checks": <OpsChecksPage />,
-  "devops/testing": <TestRunsPage />,
-  "devops/jobs": <OpsJobsPage />,
-  "devops/settings": <OpsSettingsPage />,
-
-  // CRM (Projects, App Testing & Simulations were folded in here)
-
-  // "Outils IA" dashboard modules.
-  "repos/list": <RepositoriesPage />,
-  "simulations/workspace": <PmSimulationsPage />,
-
-  // ── AI Governance module ──
-  // Le module Administration (l'ancien dashboard Admin, au complet) : /admin/<onglet>.
+  // Le module Administration : /admin/<onglet>.
   "admin/organisation": <SettingsWorkspacePage />,
   "admin/access": <SettingsRolesPage />,
   "admin/members": <MembersPage />,
@@ -255,31 +185,18 @@ const PAGES: Record<string, PageEl> = {
   "admin/gov-prompts": <GovPromptMonitoringPage />,
   "admin/gov-costs": <GovCostsPage />,
   "admin/gov-incidents": <GovOpsIncidentsPage />,
-  "admin/gov-actions": <AdminActionsQueuePage />,
   "admin/gov-pentest-scope": <PentestScopePage />,
-  "admin/gov-security": <GovFtSecurityPage />,
-  // ── AI Ops module ──
-  "aiops/ops-servers": <GovOpsServersPage />,
-  "aiops/ops-live": <GovOpsLivePage />,
-  "aiops/ops-infra": <GovOpsInfraIncidentsPage />,
-  "aiops/ops-models": <GovOpsModelsPage />,
-  "aiops/ft-deployment": <GovFtDeploymentPage />,
-  "aiops/ft-monitoring": <GovFtMonitoringPage />,
-  "aiops/ft-costs": <GovFtCostsPage />,
-  "aiops/ops-harness": <HarnessHealthPage />,
-  // ── Fine-tuning Studio module ──
-  "finetuning/ft-overview": <GovFtOverviewPage />,
-  "finetuning/ft-datasets": <GovFtDatasetsPage />,
-  "finetuning/ft-dataprep": <GovFtDataPrepPage />,
-  "finetuning/ft-labeling": <GovFtLabelingPage />,
-  "finetuning/ft-experiments": <GovFtExperimentsPage />,
-  "finetuning/ops-finetuning": <GovOpsFinetuningPage />,
-  "finetuning/ft-evaluation": <GovFtEvaluationPage />,
-  "finetuning/ft-prompt-tests": <GovFtPromptTestsPage />,
-  "finetuning/ft-versions": <GovFtVersionsPage />,
-  "finetuning/ft-settings": <GovFtSettingsPage />,
-
 };
+
+/**
+ * Les modules gelés le 24/11/2026 (inutiles/front) : leurs anciennes adresses
+ * ramènent à l'accueil au lieu de tomber sur une page blanche.
+ */
+const FROZEN_PREFIXES = [
+  "devops", "test-runs", "vibe-code", "simulations", "finetuning", "repos/list", "crm",
+  "agent/agents", "agent/ecosystem", "agent/tasks", "agent/internal-agents", "agent/connectors",
+  "agent/collections", "agent/knowledge", "admin/gov-actions", "admin/gov-security",
+];
 
 /** Absolute redirect to /app/:ws/:proj/<to> (slug-based, robust). */
 function AbsRedirect({ to }: { to: string }) {
@@ -288,11 +205,7 @@ function AbsRedirect({ to }: { to: string }) {
 }
 
 function buildModuleRoutes() {
-  // test-runs & vibe-code render via explicit :sub routes (single page instance
-  // that keeps its state across onglets), so they're excluded here.
-  // HIDDEN_MODULES (devops/simulations/test-runs/repos…) stay routed without appearing in
-  // the nav — deep links, CRM record actions and breadcrumbs keep working.
-  return [...MODULES, ...HIDDEN_MODULES].filter((m) => m.slug !== "test-runs" && m.slug !== "vibe-code").flatMap((mod) => {
+  return MODULES.flatMap((mod) => {
     // Every sub-item of every routed module has a page in PAGES — the diff is
     // enforced by the nav itself. A missing one is a wiring bug, not a "coming
     // soon", so it falls through to the catch-all instead of a placeholder.
@@ -447,21 +360,15 @@ export const router = createBrowserRouter([
       // Le module de travail (Plane) est la page d’arrivée : c’est là qu’on passe
       // la journée. Sans tableau de service, PlaneLanding retombe sur hq.
       { index: true, element: <PlaneLanding /> },
-      // Test runs module (tabs as onglets via :sub) + its run detail.
-      { path: "test-runs", element: <AbsRedirect to="test-runs/tests" /> },
-      { path: "test-runs/:sub", element: <ErrorBoundary><TestRunsPage /></ErrorBoundary> },
-      { path: "test-runs/run/:runId", element: <ErrorBoundary><OpsTestRunPage /></ErrorBoundary> },
-      // Dépôts module: list route comes from buildModuleRoutes; add the detail.
+      // Dépôts : la liste vit dans l'Administration, le détail reste ici.
       { path: "repos/repo/:repoId", element: <ErrorBoundary><RepoDetailPage /></ErrorBoundary> },
-      // Vibe Code module (tabs as onglets via :sub).
-      { path: "vibe-code", element: <AbsRedirect to="vibe-code/chat" /> },
-      { path: "vibe-code/:sub", element: <ErrorBoundary><VibeCodePage /></ErrorBoundary> },
-      // Le CRM est masqué : plus aucune de ses pages n'est routée, ses anciennes
-      // adresses ramènent à l'accueil. La Base de connaissances a rejoint le RAG
-      // des Sources, dans le dashboard de service.
-      { path: "crm/*", element: <AbsRedirect to="" /> },
-      { path: "agent/collections", element: <AbsRedirect to="" /> },
-      { path: "agent/knowledge/*", element: <AbsRedirect to="" /> },
+      // Les anciens onglets AI Ops qui ont survécu ont une nouvelle adresse.
+      ...Object.entries(AIOPS_TO_AGENT).map(([from, to]) => ({ path: `aiops/${from}`, element: <AbsRedirect to={`agent/${to}`} /> })),
+      { path: "aiops/*", element: <AbsRedirect to="" /> },
+      ...FROZEN_PREFIXES.flatMap((p) => [
+        { path: p, element: <AbsRedirect to="" /> },
+        { path: `${p}/*`, element: <AbsRedirect to="" /> },
+      ]),
       {
         // The public-agent builder became a page of the service dashboard that
         // owns the agent (0195) — this resolves the dashboard and bounces there.
@@ -519,40 +426,6 @@ export const router = createBrowserRouter([
       {
         path: "artifact/presentation/:docId",
         element: <ErrorBoundary><Suspense fallback={<ArtifactEditorFallback />}><PresentationEditorPage /></Suspense></ErrorBoundary>,
-      },
-      // Old Office deep links → the artifact editor that replaced them; every
-      // other office/* page is gone, so it lands on the CRM.
-      {
-        path: "devops/servers/:serverId",
-        element: (
-          <ErrorBoundary>
-            <OpsServerDetailPage />
-          </ErrorBoundary>
-        ),
-      },
-      {
-        path: "devops/workflows/:bundleId",
-        element: (
-          <ErrorBoundary>
-            <OpsBundleDetailPage />
-          </ErrorBoundary>
-        ),
-      },
-      {
-        path: "devops/infra/:infraId",
-        element: (
-          <ErrorBoundary>
-            <OpsInfraProjectDetailPage />
-          </ErrorBoundary>
-        ),
-      },
-      {
-        path: "devops/testing/run/:runId",
-        element: (
-          <ErrorBoundary>
-            <OpsTestRunPage />
-          </ErrorBoundary>
-        ),
       },
       // L'ancien dashboard Admin est le module « admin » (routes générées plus
       // bas). Le module Gouvernance, qui en doublait une partie, redirige.

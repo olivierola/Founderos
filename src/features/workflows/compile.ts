@@ -1,18 +1,18 @@
 import type { Node, Edge } from "reactflow";
 import {
   contextSourceOf, ATTACH_HANDLE, APPLIES_HANDLE,
-} from "../../../supabase/functions/_shared/workflow-doc";
+} from "../../../backend/src/edge/_shared/workflow-doc";
 import type { BlockKind, WorkflowGraph } from "./model";
 
 // Markdown → blocks. The other direction MOVED: `compileWorkflow` now lives in
-// supabase/functions/_shared/workflow-doc.ts, so the editor and the edge runtime
+// backend/src/edge/_shared/workflow-doc.ts, so the editor and the edge runtime
 // (where an assistant now builds workflows on request) render a playbook with
 // one implementation rather than two that must stay byte-identical.
 //
 // The PARSER stays here on purpose: only the editor round-trips a hand-edited
 // document, and it needs the previous graph to preserve the canvas layout.
 // Nothing on the backend has ever needed it.
-export { compileWorkflow } from "../../../supabase/functions/_shared/workflow-doc";
+export { compileWorkflow } from "../../../backend/src/edge/_shared/workflow-doc";
 
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 

@@ -10,3 +10,7 @@
 *.log
 founderos.secrets.json
 **/secrets.generated.yaml
+
+# Retiré du produit (refonte du 24/11/2026), jamais dans une image.
+inutiles
+Alternances_Marc

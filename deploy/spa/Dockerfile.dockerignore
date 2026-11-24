@@ -8,13 +8,17 @@ dist
 .env.*
 !.env.example
 *.log
-backend
+# Le front importe deux modules partagés du backend (backend/src/edge/_shared) :
+# seul ce dossier du backend entre.
+backend/*
+!backend/src
+backend/src/*
+!backend/src/edge
+backend/src/edge/*
+!backend/src/edge/_shared
 MCP
-# Le front importe des modules partagés de supabase/functions/_shared : seul ce dossier entre.
-supabase/*
-!supabase/functions
-supabase/functions/*
-!supabase/functions/_shared
+supabase
+inutiles
 docs
 scripts
 runner

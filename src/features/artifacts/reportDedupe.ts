@@ -1,5 +1,5 @@
 // Display-time twin of the report engine's duplicate guard
-// (supabase/functions/_shared/report-artisan.ts: blockKey, sameSubstance,
+// (backend/src/edge/_shared/report-artisan.ts: blockKey, sameSubstance,
 // tidyBlocks). The server now refuses rewritten duplicates before the file is
 // built; this pass cleans the reports that were built BEFORE that, straight
 // from the document the file embeds — no regeneration needed.

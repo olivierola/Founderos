@@ -59,8 +59,8 @@ export type { BlockKind, ContextRef, ContextSourceKind, WorkflowVar } from "./co
 export {
   nextCronRun, isValidCron, buildCron, parseCron, describeCron, parseNaturalCron,
   DEFAULT_CRON_SPEC, CRON_FREQUENCIES, CRON_WEEKDAYS,
-} from "../../../supabase/functions/_shared/cron";
-export type { CronSpec, CronFrequency } from "../../../supabase/functions/_shared/cron";
+} from "../../../backend/src/edge/_shared/cron";
+export type { CronSpec, CronFrequency } from "../../../backend/src/edge/_shared/cron";
 
 export interface WorkflowGraph {
   nodes: Node[];

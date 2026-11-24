@@ -1,8 +1,8 @@
 import {
   ATTACH_HANDLE, APPLIES_HANDLE, roleOf, attachmentsByTarget, targetsOfQualifier,
   isAttachEdge, flowEdges, attachEdges, isAttached,
-} from "../../../supabase/functions/_shared/workflow-doc";
-import type { BlockRole } from "../../../supabase/functions/_shared/workflow-doc";
+} from "../../../backend/src/edge/_shared/workflow-doc";
+import type { BlockRole } from "../../../backend/src/edge/_shared/workflow-doc";
 
 // Deux relations, et tout le modèle tient dans la distinction.
 //

@@ -16,5 +16,5 @@ export const LEGACY_GOVERNANCE_REDIRECTS: Record<string, string> = {
   prompts: "admin/gov-prompts",
   costs: "admin/gov-costs",
   "ops-incidents": "admin/gov-incidents",
-  "ft-security": "admin/gov-security",
+  "ft-security": "admin/gov-guardrails",
 };

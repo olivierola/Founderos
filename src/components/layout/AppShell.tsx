@@ -190,15 +190,8 @@ function isWideRoute(pathname: string): boolean {
  *  default px-* / py-* and max-w-6xl wrapper. Add new routes here when they
  *  embed a large interactive canvas. */
 function isFullbleedRoute(pathname: string): boolean {
-  // Match /app/<ws>/<proj>/devops/infra/<id> and .../devops/workflows/<id>
-  // — both render the architecture canvas inside the page.
-  if (/\/app\/[^/]+\/[^/]+\/devops\/(infra|workflows)\/[^/]+/.test(pathname)) return true;
   // Agent artifact editors (document / spreadsheet / presentation) are full-bleed canvases.
   if (/\/app\/[^/]+\/[^/]+\/artifact\/(document|spreadsheet|presentation)\/[^/]+/.test(pathname)) return true;
-  // E2E Testing: tabbed workspace with a live app preview + agent chatbot.
-  if (/\/app\/[^/]+\/[^/]+\/devops\/testing(\/.*)?$/.test(pathname)) return true;
-  // Agent ecosystem: full-screen infinite collaboration canvas.
-  if (/\/app\/[^/]+\/[^/]+\/agent\/ecosystem$/.test(pathname)) return true;
   // Internal agent detail — full-width chat (scrollbar at the screen edge).
   if (/\/app\/[^/]+\/[^/]+\/agent\/internal\/[^/]+/.test(pathname)) return true;
   // Knowledge collections — full-width folder grid + Document-AI extraction workspace.
@@ -209,12 +202,7 @@ function isFullbleedRoute(pathname: string): boolean {
   if (/\/app\/[^/]+\/[^/]+\/agent\/skills\/[^/]+/.test(pathname)) return true;
   // Project Inbox: Slack-style full-width chatroom.
   if (/\/app\/[^/]+\/[^/]+\/pm\/inbox(\/.*)?$/.test(pathname)) return true;
-  // Simulations — MiroFish-style two-pane full-screen workspace (now its own module).
-  if (/\/app\/[^/]+\/[^/]+\/(pm|crm\/)?simulations(\/.*)?$/.test(pathname)) return true;
-  // Outils IA: Test runs + Vibe Code are full-bleed workspaces; a repo DETAIL is
-  // a full-bleed dotted canvas (the Dépôts LIST stays a normal padded page).
-  if (/\/app\/[^/]+\/[^/]+\/test-runs(\/.*)?$/.test(pathname)) return true;
-  if (/\/app\/[^/]+\/[^/]+\/vibe-code(\/.*)?$/.test(pathname)) return true;
+  // Le détail d'un dépôt est un canevas pleine largeur.
   if (/\/app\/[^/]+\/[^/]+\/repos\/repo\/[^/]+/.test(pathname)) return true;
   // Module project detail view — sidebar + tabs.
   if (/\/app\/[^/]+\/[^/]+\/[^/]+\/project\/[^/]+/.test(pathname)) return true;

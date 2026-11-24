@@ -5,7 +5,7 @@
  *   - the artifact format (Editor.js blocks + kpi/chart/comparison/matrix/callout),
  *     see features/artifacts/blocks.ts;
  *   - Le Rédacteur's report document (lead/kpis/chart/banner/figure/sources…),
- *     see supabase/functions/_shared/report-artisan.ts.
+ *     see backend/src/edge/_shared/report-artisan.ts.
  * Each is mapped here, block by block. A block with nothing printable in it is
  * dropped rather than drawn empty — an empty table frame reads as an error.
  */

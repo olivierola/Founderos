@@ -1,7 +1,7 @@
 // La configuration ResolveAI d'un agent public (rag_agents.support_config).
 //
 // Copie VOLONTAIRE du catalogue par défaut du runtime
-// (supabase/functions/_shared/resolveai.ts) : le navigateur ne peut pas
+// (backend/src/edge/_shared/resolveai.ts) : le navigateur ne peut pas
 // importer un module Deno. Le runtime reste la référence — une config vide ou
 // partielle y est complétée par SES valeurs par défaut, pas par celles-ci. Cet
 // écran ne sert qu'à montrer ce qui s'applique et à le personnaliser.

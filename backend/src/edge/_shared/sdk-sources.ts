@@ -8,7 +8,7 @@ import { Deno } from "../../compat/index.ts";
 // configuration (host, project_id, where to initialize); the file contents come
 // from here.
 //
-// Keep these in sync with /sdk/js/founderos.ts (the published source of truth).
+// Copie du SDK JS (sa source, sdk/js/founderos.ts, est dans inutiles/projets/sdk).
 
 /** The full JS/TS analytics SDK — identical to sdk/js/founderos.ts. */
 export const SDK_JS_FOUNDEROS_TS = String.raw`/**

@@ -2617,8 +2617,6 @@ const EDGE_FUNCTION_CATALOGUE: Array<{ slug: string; label: string; description:
   { slug: "send-notification", label: "Send notification", description: "Send an in-app notification to the team." },
   { slug: "send-email", label: "Send email", description: "Send a transactional email." },
   { slug: "send-bulk-email", label: "Send bulk email", description: "Send an email campaign to a list of recipients." },
-  { slug: "marketing-generate", label: "Generate marketing content", description: "Draft marketing copy/visuals with the marketing engine." },
-  { slug: "marketing-publish", label: "Publish marketing post", description: "Publish a post through the connected marketing channels." },
   { slug: "run-workflow", label: "Run ops workflow", description: "Trigger an automation workflow." },
   { slug: "analytics-query", label: "Analytics query", description: "Run a product-analytics query on tracked events." },
   { slug: "calculate-metrics", label: "Recompute metrics", description: "Recalculate the project metrics snapshot." },

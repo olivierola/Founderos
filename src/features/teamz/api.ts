@@ -9,13 +9,13 @@ import { supabase } from "@/lib/supabase";
 import type { AgentTeam } from "@/features/service-dashboards/model";
 import {
   timeSaved, type BlueprintLint, type TeamBlueprint, type TimeSaved,
-} from "../../../supabase/functions/_shared/teamz";
+} from "../../../backend/src/edge/_shared/teamz";
 
-export { TEAMZ_CATALOG, findTeamzTemplate } from "../../../supabase/functions/_shared/teamz-catalog";
+export { TEAMZ_CATALOG, findTeamzTemplate } from "../../../backend/src/edge/_shared/teamz-catalog";
 export {
   blueprintFromTemplate, composeMemberPrompt, describeCron, lintBlueprint, lintMember, timeSaved,
   type BlueprintLint, type MemberLint, type TeamBlueprint, type TeamzLink, type TeamzMember, type TeamzTemplate, type TimeSaved,
-} from "../../../supabase/functions/_shared/teamz";
+} from "../../../backend/src/edge/_shared/teamz";
 
 export interface DesignResponse {
   ok: true;

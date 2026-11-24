@@ -267,8 +267,8 @@ const TOOL_KIND_PURPOSE: Record<string, string> = {
 // Fonctions internes qu'on peut confier à un agent, miroir de
 // EDGE_FUNCTION_CATALOGUE (src/features/internal-agents/InternalAgentDetail.tsx).
 export const EDGE_FUNCTION_SLUGS = [
-  "send-notification", "send-email", "send-bulk-email", "marketing-generate",
-  "marketing-publish", "run-workflow", "analytics-query", "calculate-metrics", "daily-briefing",
+  "send-notification", "send-email", "send-bulk-email",
+  "run-workflow", "analytics-query", "calculate-metrics", "daily-briefing",
 ];
 
 export function describeAgentTool(t: OpsToolRow) {

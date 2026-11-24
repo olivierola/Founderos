@@ -58,7 +58,7 @@ function fmtElapsed(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
-// ── Loop engine (see supabase/functions/_shared/agent-loop.ts) ───────────────
+// ── Loop engine (see backend/src/edge/_shared/agent-loop.ts) ───────────────
 // The run's success contract (typed checks derived from the goal), the last
 // verification of it, and the controller's last decision.
 interface ContractCheck { label: string; kind: string; required: boolean }

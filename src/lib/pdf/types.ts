@@ -11,7 +11,7 @@
  * It is also what the `generate_pdf` agent tool stores: an agent never writes
  * PDF bytes, it writes this JSON, and the app renders it on open — so the
  * document can be re-themed or re-exported without asking the model again.
- * Keep `supabase/functions/_shared/pdf-spec.ts` in step with this file.
+ * Keep `backend/src/edge/_shared/pdf-spec.ts` in step with this file.
  */
 
 export const PDF_THEMES = [

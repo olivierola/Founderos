@@ -1,7 +1,7 @@
 // La grille LeadSense d'un projet (table leadsense_config).
 //
 // Copie VOLONTAIRE des types et des valeurs par défaut du runtime
-// (supabase/functions/_shared/leadsense.ts) : le navigateur ne peut pas
+// (backend/src/edge/_shared/leadsense.ts) : le navigateur ne peut pas
 // importer un module Deno. Le runtime reste la référence — une config vide ou
 // partielle y est complétée par SES défauts.
 

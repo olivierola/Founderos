@@ -2,7 +2,7 @@
 //
 // Not provider model ids any more: the platform's gateway (Runware, OpenRouter,
 // Azure…) and each agent's connector translate these into a real model per
-// request (supabase/functions/_shared/llm-upstream.ts, ModelRoutes). « Auto »
+// request (backend/src/edge/_shared/llm-upstream.ts, ModelRoutes). « Auto »
 // pins nothing — the request's tier and criterion (code, vision, long context)
 // choose. The others ask for a tier route: `@heavy`, `@light`.
 

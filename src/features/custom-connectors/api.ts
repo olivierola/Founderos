@@ -6,10 +6,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { callEdge } from "@/lib/edge";
-export * from "../../../supabase/functions/_shared/custom-connector-model";
+export * from "../../../backend/src/edge/_shared/custom-connector-model";
 import type {
   AuthScheme, ConnectorOperation, ConnectorPolicy, Transport,
-} from "../../../supabase/functions/_shared/custom-connector-model";
+} from "../../../backend/src/edge/_shared/custom-connector-model";
 
 export interface CustomConnector {
   id: string;

@@ -1,6 +1,6 @@
 // Frontend-safe mirror of the actions ("scopes") each connector exposes to
 // agents. The runtime source of truth is
-// supabase/functions/_shared/connector-actions.ts (CONNECTOR_ACTIONS) — that file
+// backend/src/edge/_shared/connector-actions.ts (CONNECTOR_ACTIONS) — that file
 // is Deno/edge-only (it ships the actual `run` implementations + secrets), so we
 // keep a lightweight name/description/write copy here to render in the UI.
 // Keep the action names in sync with the backend catalog.

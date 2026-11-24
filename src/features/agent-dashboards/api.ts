@@ -8,9 +8,9 @@ import { firstOccurrenceLocal, toAlignment, type Cadence } from "@/features/serv
 import {
   findDashboardTemplate, nextLayout, WIDGET_META,
   type DashboardParameter, type WidgetConfig, type WidgetKind, type WidgetLayout,
-} from "../../../supabase/functions/_shared/dashboard-spec";
+} from "../../../backend/src/edge/_shared/dashboard-spec";
 
-export * from "../../../supabase/functions/_shared/dashboard-spec";
+export * from "../../../backend/src/edge/_shared/dashboard-spec";
 
 export type Refresh = "manual" | Cadence;
 
