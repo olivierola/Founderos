@@ -107,7 +107,7 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
 
   const stats: StatisticsCardItem[] = [
     {
-      key: "pools", title: "Pools", subtitle: "Ce service et le projet", icon: StackIcon,
+      key: "pools", title: "Lots", subtitle: "Ce service et le projet", icon: StackIcon,
       value: String(visible.length),
       subtext: <span className="text-muted-foreground">{shared ? `dont ${shared} ouvert${shared > 1 ? "s" : ""} à tout le projet` : "aucun ouvert à tout le projet"}</span>,
       onClick: view === "pools" ? undefined : () => go("pools"),
@@ -137,9 +137,9 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
   return (
     <div className={PAGE_PAD}>
       <PageHeader
-        title="Pools"
+        title="Lots"
         description="Des lots de ressources à donner à vos agents en une fois."
-        actions={canEdit ? <Button size="sm" onClick={() => setCreating(true)}><PlusIcon className="h-3.5 w-3.5" /> Nouveau pool</Button> : undefined}
+        actions={canEdit ? <Button size="sm" onClick={() => setCreating(true)}><PlusIcon className="h-3.5 w-3.5" /> Nouveau lot</Button> : undefined}
       />
 
       <StatisticsCard7 size="compact" cards={stats} columnsClassName="sm:grid-cols-2 lg:grid-cols-4" />
@@ -149,7 +149,7 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
           value={view}
           onChange={go}
           options={[
-            { value: "pools", label: <Counted label="Pools" n={visible.length} /> },
+            { value: "pools", label: <Counted label="Lots" n={visible.length} /> },
             { value: "registre", label: <Counted label="Registre" n={scoped.length} /> },
             { value: "coherence", label: <Counted label="Cohérence" n={errors} alert /> },
           ]}
@@ -237,7 +237,7 @@ function PoolsList({ pools, registry, report, visuals, canEdit, onOpen, onCreate
           className="flex min-h-[236px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted"><PlusIcon className="h-4 w-4" /></span>
-          <span className="font-medium text-foreground">Nouveau pool</span>
+          <span className="font-medium text-foreground">Nouveau lot</span>
           <span className="max-w-[26ch] text-center text-xs">Un lot de ressources à donner à vos agents en une fois.</span>
         </button>
       )}

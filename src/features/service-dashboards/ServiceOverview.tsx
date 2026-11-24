@@ -121,9 +121,11 @@ function errorKey(msg: string) {
     .slice(0, 110);
 }
 
-export function ServiceOverview({ dashboardId, onOpenIssue }: {
+export function ServiceOverview({ dashboardId, onOpenIssue, withReminders = true }: {
   dashboardId: string;
   onOpenIssue?: (projectId: string, issueId: string) => void;
+  /** Les rappels vivent à l'accueil ; Suivi › Analyses montre l'activité seule. */
+  withReminders?: boolean;
 }) {
   const navigate = useNavigate();
   const base = useServiceBase(dashboardId);
@@ -234,7 +236,7 @@ export function ServiceOverview({ dashboardId, onOpenIssue }: {
     <div className="space-y-2">
       {/* Les filtres : une seule rangée, au-dessus de tout ce qu'ils pilotent. */}
       <div className="flex flex-wrap items-center gap-2 pb-1">
-        <h3 className="mr-1 text-[14px] font-semibold">Vue d'ensemble</h3>
+        <h3 className="mr-1 text-[14px] font-semibold">Activité des collaborateurs</h3>
         <Tabs
           value={period}
           onChange={(v) => setPeriod(v)}
@@ -303,7 +305,7 @@ export function ServiceOverview({ dashboardId, onOpenIssue }: {
           </div>
         </Panel>
 
-        <Reminders dashboardId={dashboardId} agents={agentById} onOpenIssue={onOpenIssue} onOpenAgent={(id) => navigate(`${base}/agent/${id}`)} />
+        {withReminders && <Reminders dashboardId={dashboardId} agents={agentById} onOpenIssue={onOpenIssue} onOpenAgent={(id) => navigate(`${base}/agent/${id}`)} />}
       </div>
 
       <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
@@ -454,13 +456,15 @@ function Kpi({ label, value, cur, prev, spark, goodWhenUp = true }: {
         <span className="text-[22px] font-semibold leading-none tabular-nums tracking-tight">{value}</span>
         {spark && <Sparkline values={spark} />}
       </div>
-      <span className={cn(
-        "mt-1.5 inline-flex items-center gap-0.5 text-11",
-        flat ? "text-muted-foreground" : good ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400",
-      )}>
+      <span
+        title="Par rapport à la période précédente"
+        className={cn(
+          "mt-1.5 inline-flex items-center gap-0.5 truncate text-11",
+          flat ? "text-muted-foreground" : good ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400",
+        )}
+      >
         {!flat && (up ? <ArrowUpRightIcon className="h-3 w-3" /> : <ArrowDownRightIcon className="h-3 w-3" />)}
-        {hasDelta ? `${flat ? "stable" : `${up ? "+" : ""}${Math.round(delta * 100)} %`}` : "pas de référence"}
-        <span className="ml-1 text-muted-foreground">vs période précédente</span>
+        {hasDelta ? `${flat ? "stable" : `${up ? "+" : ""}${Math.round(delta * 100)} %`}` : "première période"}
       </span>
     </div>
   );
@@ -609,7 +613,7 @@ function whenLabel(iso: string | null) {
   return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + (showTime ? ` ${time}` : "");
 }
 
-function Reminders({ dashboardId, agents, onOpenIssue, onOpenAgent }: {
+export function Reminders({ dashboardId, agents, onOpenIssue, onOpenAgent }: {
   dashboardId: string;
   agents: Map<string, LiteAgent>;
   onOpenIssue?: (projectId: string, issueId: string) => void;

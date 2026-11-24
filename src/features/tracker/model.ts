@@ -1145,7 +1145,10 @@ export const HOME_WIDGETS: { key: HomeWidget; label: string; hint: string }[] = 
   { key: "stickies", label: "Notes", hint: "Votre bloc-notes" },
 ];
 
-const DEFAULT_WIDGETS: HomeWidget[] = ["ai", "quicklinks", "recents", "stickies", "my_work"];
+// Trois blocs par défaut : demander, ce qui m'est confié, ce que j'ai ouvert.
+// Les liens rapides et les notes restent à un clic (Gérer les widgets, et les
+// Notes ont leur page).
+const DEFAULT_WIDGETS: HomeWidget[] = ["ai", "my_work", "recents"];
 
 export async function fetchHomeWidgets(dashboardId: string): Promise<HomeWidget[]> {
   const { data } = await supabase.from("pj_home_prefs")

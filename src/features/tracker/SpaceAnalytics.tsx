@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ServiceOverview } from "@/features/service-dashboards/ServiceOverview";
 import { useQuery } from "@tanstack/react-query";
 import { CaretDownIcon, ChartBarIcon, SuitcaseSimpleIcon } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -28,11 +29,14 @@ import {
  * chiffres ne rend aussi vite.
  */
 
-type Tab = "overview" | "projects" | "users" | "agents" | "issues";
+type Tab = "activity" | "overview" | "projects" | "users" | "agents" | "issues";
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "projects", label: "Projets" },
+  // L'activité des agents (runs, réussite, coût, durée) : ce qui était sur
+  // l'accueil, et répond à « est-ce que ça marche ? ».
+  { key: "activity", label: "Activité" },
+  { key: "overview", label: "Vue d'ensemble" },
+  { key: "projects", label: "Missions" },
   { key: "users", label: "Membres" },
   // Les agents JUSTE APRÈS les membres : ce sont les deux moitiés de « qui
   // travaille ici », et les éloigner l'une de l'autre ferait chercher la
@@ -44,7 +48,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 /** `switcher` : les onglets Analyses / Tableaux du suivi, posés dans l'en-tête. Analytics est calculé par la plateforme ; les Dashboards, eux, sont remplis par les collaborateurs. */
 export function SpaceAnalytics({ dashboardId, switcher }: { dashboardId: string; switcher?: ReactNode }) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("activity");
   const [scope, setScope] = useState<string | null>(null);
 
   const { data: projects } = useQuery({
@@ -79,7 +83,7 @@ export function SpaceAnalytics({ dashboardId, switcher }: { dashboardId: string;
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHeader icon={<ChartBarIcon className="h-4 w-4" />} title="Analytics" actions={switcher} />
+      <PageHeader icon={<ChartBarIcon className="h-4 w-4" />} title="Analyses" actions={switcher} />
 
       <div className="flex h-header shrink-0 items-center gap-2 border-b border-border px-4">
         {/* Onglets segmentés : ce sont sept DÉCOUPES du même jeu de données,
@@ -93,12 +97,12 @@ export function SpaceAnalytics({ dashboardId, switcher }: { dashboardId: string;
           <PopoverTrigger asChild>
             <button className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-12 hover:bg-muted">
               <SuitcaseSimpleIcon className="h-4 w-4 text-muted-foreground" />
-              {current?.name ?? "Tous les projets"}
+              {current?.name ?? "Toutes les missions"}
               <CaretDownIcon className="h-3 w-3" />
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-56 p-1" align="end">
-            <ScopeOption active={!scope} onSelect={() => setScope(null)} label="Tous les projets" />
+            <ScopeOption active={!scope} onSelect={() => setScope(null)} label="Toutes les missions" />
             {all.map((p) => (
               <ScopeOption
                 key={p.id} active={scope === p.id} onSelect={() => setScope(p.id)}
@@ -113,7 +117,9 @@ export function SpaceAnalytics({ dashboardId, switcher }: { dashboardId: string;
           jusqu'à dix colonnes, et les brider à une largeur de lecture les
           rendrait horizontalement défilantes sur un écran qui a la place. */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-        {!all.length ? (
+        {tab === "activity" ? (
+          <ServiceOverview dashboardId={dashboardId} withReminders={false} />
+        ) : !all.length ? (
           <EmptyState
             illustration={<DashboardIllustration className="w-full" />}
             title="Aucun projet à analyser"

@@ -25,6 +25,11 @@ import {
  *
  * Les adresses ne changent pas : chaque page reste à son URL d'origine, c'est
  * sa section qui s'allume.
+ *
+ * Simplification du 24/11/2026 : le rail porte le NOM de chaque section sous
+ * son icône (une icône seule ne disait pas ce qu'il y avait derrière), et
+ * chaque ligne porte le nom de la page qu'elle ouvre. « Ressources » devient
+ * « Outils », le Suivi parle français.
  */
 export type SectionKey = "accueil" | "equipe" | "travail" | "pilotage" | "ressources" | "machines" | "parametres";
 
@@ -65,7 +70,7 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    key: "ressources", label: "Ressources", question: "Avec quoi", icon: PlugIcon,
+    key: "ressources", label: "Outils", question: "Avec quoi", icon: PlugIcon,
     items: [
       { label: "Connexions", icon: PlugsConnectedIcon, path: "connectors" },
       { label: "Lots", icon: StackIcon, path: "pools" },
@@ -87,13 +92,13 @@ export const SECTIONS: Section[] = [
   {
     key: "pilotage", label: "Suivi", question: "Est-ce que ça marche", icon: GaugeIcon,
     items: [
-      { label: "Dashboards", icon: SquaresFourIcon, path: "dashboards" },
-      { label: "Analytics", icon: ChartBarIcon, path: "projects/analytics" },
-      { label: "Workgraph", icon: GraphIcon, path: "projects/workgraph" },
+      { label: "Tableaux de bord", icon: SquaresFourIcon, path: "dashboards" },
+      { label: "Analyses", icon: ChartBarIcon, path: "projects/analytics" },
+      { label: "Graphe du travail", icon: GraphIcon, path: "projects/workgraph" },
     ],
   },
   {
-    key: "parametres", label: "Paramètres", question: "Les réglages du service", icon: GearSixIcon,
+    key: "parametres", label: "Réglages", question: "Les réglages du service", icon: GearSixIcon,
     items: [
       { label: "Général", icon: SlidersIcon, path: "settings/general" },
       { label: "Navigation", icon: SquaresFourIcon, path: "settings/navigation" },

@@ -7,6 +7,7 @@ import {
 } from "@phosphor-icons/react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { Reminders } from "./ServiceOverview";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { formatRelative } from "@/features/tracker/pickers";
 import {
@@ -15,7 +16,6 @@ import {
 import { STATUS_META, WidgetBody } from "@/features/agent-dashboards/widgets";
 import { InboxCard, KIND_ORDER, inboxKey, useCollaboratorInbox, useInboxActions, type InboxItem } from "./CollaboratorInbox";
 import { useLiteAgents, type LiteAgent } from "./live/teams";
-import { ServiceOverview } from "./ServiceOverview";
 
 /**
  * L'accueil du tableau de service : le cockpit.
@@ -129,7 +129,7 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
       if (!d.last_filled_at || Date.parse(d.last_filled_at) < since) continue;
       items.push({
         key: `d-${d.id}`, at: d.last_filled_at, icon: SquaresFourIcon, tone: "text-primary",
-        text: applyParameters(d.name, d.parameters), sub: d.last_summary || "Dashboard mis à jour.",
+        text: applyParameters(d.name, d.parameters), sub: d.last_summary || "Tableau de bord mis à jour.",
         onClick: () => go(`dashboards/${d.id}`),
       });
     }
@@ -184,7 +184,9 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
         )}
       </section>
 
-      <ServiceOverview dashboardId={dashboardId} onOpenIssue={onOpenIssue} />
+      {/* Les métriques des runs (taux, coût, tokens, durée) vivent dans
+          Suivi › Analyses, onglet Activité : l'accueil dit ce qui attend et ce
+          qui se passe, pas comment tourne la machine. */}
 
       <div className="grid gap-x-2 gap-y-6 lg:grid-cols-2">
         <Block title="En ce moment" action={{ label: "L'équipe", onClick: () => go("agents") }}>
@@ -222,8 +224,11 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
         </Block>
       </div>
 
+      {/* Les rappels : ce qui arrive dans les sept prochains jours. */}
+      <Reminders dashboardId={dashboardId} agents={agents} onOpenIssue={onOpenIssue} onOpenAgent={(id) => go(`agent/${id}`)} />
+
       {(alerts?.length ?? 0) > 0 && (
-        <Block title="Composants en alerte" action={{ label: "Dashboards", onClick: () => go("dashboards") }}>
+        <Block title="Composants en alerte" action={{ label: "Tableaux de bord", onClick: () => go("dashboards") }}>
           <ul className="divide-y divide-border/60">
             {alerts!.slice(0, 6).map((w) => {
               const d = byDash.get(w.dashboard_id);
@@ -244,11 +249,11 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
       )}
 
       <section>
-        <SectionHead title="Mes dashboards" action={{ label: "Tous les dashboards", onClick: () => go("dashboards") }} />
+        <SectionHead title="Mes tableaux de bord" action={{ label: "Tous", onClick: () => go("dashboards") }} />
         {pinned.length === 0 ? (
           <div className="flex items-center gap-2 rounded-md border border-dashed border-border px-4 py-4 text-[13px] text-muted-foreground">
             <PushPinIcon className="h-4 w-4 shrink-0" />
-            Épinglez un dashboard depuis son menu pour le suivre ici.
+            Épinglez un tableau de bord depuis son menu pour le suivre ici.
           </div>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-2">

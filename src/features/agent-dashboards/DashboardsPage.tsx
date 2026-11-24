@@ -80,13 +80,13 @@ export function DashboardsPage({ serviceId, workspaceId, projectId, sbase, agent
               <ArrowLeftIcon className="h-4 w-4" />
             </button>
           )}
-          <h1 className={PAGE_TITLE}>{agent ? `Dashboards de ${agent.name}` : "Dashboards"}</h1>
+          <h1 className={PAGE_TITLE}>{agent ? `Tableaux de bord de ${agent.name}` : "Tableaux de bord"}</h1>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" className="rounded-md" onClick={() => assistant.ask({ prompt: agent ? `Crée un dashboard rempli par ${agent.name} pour ` : "Crée-moi un dashboard pour ", newChat: true, agent: null })}>
               <SparkleIcon weight="duotone" className="mr-1.5 h-4 w-4" /> Demander à l'assistant
             </Button>
             <Button className="rounded-md" onClick={() => setCreating({})}>
-              <PlusIcon className="mr-1.5 h-4 w-4" /> Nouveau dashboard
+              <PlusIcon className="mr-1.5 h-4 w-4" /> Nouveau tableau de bord
             </Button>
           </div>
         </div>
@@ -243,7 +243,7 @@ function CreateDialog({ open, onClose, preset, saved, agents, scope, onCreated, 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg overflow-x-hidden scrollbar-hide">
-        <DialogHeader><DialogTitle>Nouveau dashboard</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Nouveau tableau de bord</DialogTitle></DialogHeader>
         <div className="min-w-0 space-y-4">
           <div>
             <div className="mb-1.5 text-[12px] font-medium">Départ</div>

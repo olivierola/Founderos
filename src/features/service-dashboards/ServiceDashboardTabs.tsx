@@ -456,7 +456,10 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
             <div className="space-y-12">
               {/* Folders first: with a dozen agents a flat grid stops being
                   readable. "Unfiled" only appears when something is unfiled. */}
-              {(folders ?? []).map((f) => (
+              {/* Les dossiers remplis d'abord ; un dossier vide tient en une ligne. */}
+              {[...(folders ?? [])]
+                .sort((x, y) => Number((agents ?? []).some((a) => a.folder_id === y.id)) - Number((agents ?? []).some((a) => a.folder_id === x.id)))
+                .map((f) => (
                 <AgentGallery
                   key={f.id}
                   title={f.name}
@@ -471,7 +474,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                   onOpen={(id) => navigate(`${sbase}/agent/${id}`)}
                   onMove={move}
                   onEditFolder={() => setEditing(f)}
-                  emptyHint="Glissez des collaborateurs ici depuis le menu ⋯ d'une carte."
+                  emptyHint="Vide. Rangez-y un collaborateur depuis le menu ⋯ de sa carte."
                 />
               ))}
               {unfiled.length > 0 && (
@@ -542,7 +545,7 @@ function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activi
 }) {
   return (
     <section>
-      <h2 className="mb-5 flex items-center gap-2 text-[19px] font-semibold tracking-tight">
+      <h2 className={cn("flex items-center gap-2 font-semibold tracking-tight", agents.length === 0 ? "mb-1 text-[15px]" : "mb-5 text-[19px]")}>
         {dot && <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", dot)} />}
         {title}
         <span className="text-[15px] font-normal text-muted-foreground">{agents.length}</span>
@@ -553,7 +556,7 @@ function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activi
         ) : <CaretRightIcon className="h-4 w-4 text-muted-foreground" />}
       </h2>
       {agents.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground">{emptyHint ?? "Vide."}</p>
+        <p className="text-xs text-muted-foreground">{emptyHint ?? "Vide."}</p>
       ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {agents.map((a) => {

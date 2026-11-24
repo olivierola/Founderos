@@ -11,7 +11,7 @@ import {
   DotsThreeIcon, PencilSimpleIcon, TrashIcon, HashIcon, SidebarSimpleIcon, UsersThreeIcon,
   TargetIcon, GlobeIcon, FlowArrowIcon, KanbanIcon, FlagIcon,
   NotePencilIcon, PushPinIcon, PackageIcon, CaretUpDownIcon, CubeIcon,
-  PushPinSlashIcon, BookOpenIcon, TrayIcon, WrenchIcon, RocketLaunchIcon, PlugsConnectedIcon, StackIcon,
+  PushPinSlashIcon, BookOpenIcon, TrayIcon, WrenchIcon, StackIcon,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -1020,7 +1020,7 @@ function SectionRail({ dashboardId, base, active, panelOpen, onTogglePanel }: {
   const inboxCount = useCollaboratorInbox(dashboardId).data?.length ?? 0;
   const go = (s: Section) => navigate(`${base}/${lastInSection(dashboardId, s.key) ?? s.items[0].path}`);
   return (
-    <div className="flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 pb-3 pt-1">
+    <div className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 pb-3 pt-1">
       <button
         onClick={onTogglePanel}
         title={panelOpen ? "Replier le panneau" : "Déployer le panneau"}
@@ -1052,30 +1052,25 @@ function SectionRail({ dashboardId, base, active, panelOpen, onTogglePanel }: {
   );
 }
 
+/** Une section du rail : son icône ET son nom. L'icône seule obligeait à
+ *  survoler pour savoir où l'on allait. */
 function RailButton({ section: s, on, onClick, dot }: { section: Section; on: boolean; onClick: () => void; dot?: string }) {
   return (
     <button
       onClick={onClick}
-      title={`${s.label} · ${s.question}`}
-      aria-label={s.label}
+      title={s.label}
       aria-current={on ? "page" : undefined}
       className={cn(
-        "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
+        "relative flex w-[60px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 pb-1.5 pt-2 transition-colors",
         on ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
       )}
     >
       <s.icon weight={on ? "duotone" : "regular"} className={cn("h-[19px] w-[19px]", on && "text-primary")} />
-      {dot && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" title={dot} />}
+      <span className="w-full truncate text-center text-[10.5px] leading-tight">{s.label}</span>
+      {dot && <span className="absolute right-2.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" title={dot} />}
     </button>
   );
 }
-
-const SECTION_ACTION: Partial<Record<SectionKey, { label: string; icon: PhosphorIcon; path: string }>> = {
-  equipe: { label: "Déployer un collaborateur", icon: RocketLaunchIcon, path: "agents/new" },
-  pilotage: { label: "Nouveau dashboard", icon: PlusIcon, path: "dashboards?new=1" },
-  ressources: { label: "Connecter un outil", icon: PlugsConnectedIcon, path: "connectors" },
-  machines: { label: "Ajouter une machine", icon: PlusIcon, path: "machines?new=1" },
-};
 
 function SectionPanel({ section, base, dashboardId, tab, sub, leaf, onCollapse, dashboardName, workspaceId, projectId }: {
   section: SectionKey; base: string; dashboardId: string; tab: string; sub?: string; leaf?: string;
@@ -1084,27 +1079,15 @@ function SectionPanel({ section, base, dashboardId, tab, sub, leaf, onCollapse, 
   const navigate = useNavigate();
   const s = SECTIONS.find((x) => x.key === section) ?? SECTIONS[0];
   const inboxCount = useCollaboratorInbox(dashboardId).data?.length ?? 0;
-  const action = SECTION_ACTION[s.key];
 
+  // Le nom de la section, sans sous-titre ni bouton : le bouton principal de
+  // chaque page est dans son en-tête, le répéter ici le doublait.
   return (
     <div className="flex h-full w-[244px] flex-col pt-1">
       <PanelHeader dashboardId={dashboardId} base={base} onCollapse={onCollapse} />
       <div className="px-4 pb-2 pt-1">
         <div className="text-[15px] font-semibold tracking-tight">{s.label}</div>
-        <div className="text-[12px] text-muted-foreground">{s.question}{s.key === "parametres" ? "" : " ?"}</div>
       </div>
-      {action && (
-        <div className="px-2.5 pb-1.5">
-          <button
-            type="button"
-            onClick={() => navigate(`${base}/${action.path}`)}
-            className="flex h-9 w-full items-center gap-2 rounded-lg bg-primary px-3 text-[13.5px] font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-          >
-            <action.icon weight="bold" className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-left">{action.label}</span>
-          </button>
-        </div>
-      )}
       <div className="min-h-0 flex-1 overflow-y-auto pb-2 scrollbar-hide">
         <nav className="space-y-0.5 px-2.5 pt-1">
           {s.items.map((it) => (
@@ -1138,7 +1121,8 @@ function SectionPanel({ section, base, dashboardId, tab, sub, leaf, onCollapse, 
         )}
         {s.key === "pilotage" && <PanelDashboards base={base} dashboardId={dashboardId} activeId={tab === "dashboards" ? sub : undefined} />}
       </div>
-      <SidebarGetStarted dashboardId={dashboardId} />
+      {/* Les premiers pas : sur l'Accueil seulement, et plus du tout une fois faits. */}
+      {s.key === "accueil" && <SidebarGetStarted dashboardId={dashboardId} />}
     </div>
   );
 }

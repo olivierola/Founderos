@@ -84,11 +84,15 @@ function AnalyticsHub({ initial, dashboardId, workspaceId }: {
   initial: "analytics" | "boards"; dashboardId: string; workspaceId: string | null;
 }) {
   const [tab, setTab] = useState<"analytics" | "boards">(initial);
-  const switcher = (
-    <Tabs value={tab} onChange={setTab} options={[{ key: "analytics", label: "Analyses" }, { key: "boards", label: "Tableaux du suivi" }]} />
-  );
+  // Plus de commutateur Analyses / Tableaux du suivi dans l'en-tête (24/11/2026) :
+  // les « Tableaux de bord » du menu sont ceux des collaborateurs, et deux sortes
+  // de tableaux à un clic l'une de l'autre se confondaient. Les tableaux du
+  // suivi restent à leur adresse (/projects/boards).
+  const switcher = tab === "boards"
+    ? <Tabs value={tab} onChange={setTab} options={[{ key: "analytics", label: "Analyses" }, { key: "boards", label: "Tableaux du suivi" }]} />
+    : undefined;
   return tab === "analytics"
-    ? <SpaceAnalytics dashboardId={dashboardId} switcher={switcher} />
+    ? <SpaceAnalytics dashboardId={dashboardId} />
     : <DashboardsPage dashboardId={dashboardId} workspaceId={workspaceId} switcher={switcher} />;
 }
 
@@ -290,9 +294,9 @@ export function TrackerTab({
       {palette}
       <header className={cn("flex shrink-0 flex-wrap items-start justify-between gap-4 pb-2 pt-7", PAGE_PAD_X)}>
         <div className="min-w-0 flex-1">
-          <h1 className={PAGE_TITLE}>Projets</h1>
+          <h1 className={PAGE_TITLE}>Missions</h1>
           <p className={PAGE_SUB}>
-            Tâches, cycles, modules, le suivi du travail de ce service.
+            Ce que ce service doit accomplir, découpé en tâches.
           </p>
         </div>
         <Button
@@ -300,7 +304,7 @@ export function TrackerTab({
           onClick={() => setCreating(true)}
           disabled={!workspaceId || !projectId}
         >
-          <PlusIcon className="mr-1 h-4 w-4" /> Nouveau projet
+          <PlusIcon className="mr-1 h-4 w-4" /> Nouvelle mission
         </Button>
       </header>
 

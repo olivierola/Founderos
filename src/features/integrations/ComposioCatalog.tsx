@@ -188,7 +188,7 @@ export function ComposioCatalog({ serviceDashboardId, scope: scopeProp }: {
       {/* The scope is already named by the section's own navigation — one line
           of context here, not a paragraph repeating it. */}
       <PageHeader
-        title={scope === "personal" ? "Mes connexions" : "Connecteurs"}
+        title={scope === "personal" ? "Mes connexions" : "Connexions"}
         description={
           scope === "personal"
             ? "Vos comptes. Un agent ne s'en sert que sur demande explicite."
