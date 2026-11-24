@@ -321,14 +321,9 @@ export function newInstructionBlock(kind: InstructionBlockKind): InstructionBloc
 export async function loadWorkspaceMembers(
   workspaceId: string,
 ): Promise<WorkspaceMemberRow[]> {
-  const { data } = await supabase
-    .from("workspace_members")
-    .select("user_id, profiles:profiles!workspace_members_user_id_fkey(email, full_name)")
-    .eq("workspace_id", workspaceId);
-  return (data ?? []).map((m: any) => ({
-    user_id: m.user_id,
-    email: m.profiles?.email ?? null,
-    full_name: m.profiles?.full_name ?? null,
+  const { fetchMemberDirectory } = await import("@/lib/members");
+  return (await fetchMemberDirectory(workspaceId)).map((m) => ({
+    user_id: m.user_id, email: m.email, full_name: m.full_name,
   }));
 }
 

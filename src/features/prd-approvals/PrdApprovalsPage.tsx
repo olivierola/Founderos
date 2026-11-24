@@ -108,11 +108,12 @@ async function fetchApprovals(workspaceId: string) {
   ].filter((v): v is string => !!v))];
   const [{ data: agents }, { data: people }] = await Promise.all([
     agentIds.length ? supabase.from("internal_agents").select("id, name").in("id", agentIds) : Promise.resolve({ data: [] }),
-    userIds.length ? supabase.from("profiles").select("id, full_name, email").in("id", userIds) : Promise.resolve({ data: [] }),
+    // profiles n'a pas d'e-mail (il est dans auth.users) : le nom, sinon l'identifiant.
+    userIds.length ? supabase.from("profiles").select("id, full_name").in("id", userIds) : Promise.resolve({ data: [] }),
   ]);
   const agentName = new Map(((agents ?? []) as { id: string; name: string }[]).map((a) => [a.id, a.name]));
-  const personName = new Map(((people ?? []) as { id: string; full_name: string | null; email: string | null }[])
-    .map((p) => [p.id, p.full_name || p.email || p.id.slice(0, 8)]));
+  const personName = new Map(((people ?? []) as { id: string; full_name: string | null }[])
+    .map((p) => [p.id, p.full_name || p.id.slice(0, 8)]));
   return { rows, agentName, personName, votes };
 }
 

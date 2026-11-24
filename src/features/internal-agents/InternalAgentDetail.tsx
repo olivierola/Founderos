@@ -3461,18 +3461,12 @@ function MembersTab({ agent }: { agent: InternalAgent }) {
     queryKey: ["internal_agent_candidates", agent.id, agent.workspace_id, (members ?? []).length],
     enabled: !!agent.workspace_id,
     queryFn: async () => {
-      const { data: wm } = await supabase
-        .from("workspace_members")
-        .select("user_id, profiles:profiles!workspace_members_user_id_fkey(email, full_name)")
-        .eq("workspace_id", agent.workspace_id);
+      const { fetchMemberDirectory } = await import("@/lib/members");
+      const wm = await fetchMemberDirectory(agent.workspace_id);
       const taken = new Set([agent.created_by, ...(members ?? []).map((m) => m.user_id)]);
-      return (wm ?? [])
-        .filter((m: any) => !taken.has(m.user_id))
-        .map((m: any) => ({
-          user_id: m.user_id,
-          email: m.profiles?.email ?? null,
-          full_name: m.profiles?.full_name ?? null,
-        })) as WorkspaceMemberRow[];
+      return wm
+        .filter((m) => !taken.has(m.user_id))
+        .map((m) => ({ user_id: m.user_id, email: m.email, full_name: m.full_name })) as WorkspaceMemberRow[];
     },
   });
 

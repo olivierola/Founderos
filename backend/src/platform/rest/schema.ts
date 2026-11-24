@@ -132,8 +132,12 @@ export async function loadSchema(q: Query, schemas: string[]): Promise<SchemaCac
       isJson: type === "json" || type === "jsonb",
       hasDefault: i >= firstDefault,
     }));
+    // RETURNS TABLE (x text) ou un seul OUT : PostgreSQL enregistre alors le
+    // type de cette colonne (text), pas « record ». PostgREST rend quand même
+    // des objets ([{x}]) : ce sont les colonnes de sortie qui décident.
+    const outCols = (p.argmodes ?? []).some((m) => m === "t" || m === "o");
     const returns: Fn["returns"] = p.rettype === "void" ? "void"
-      : p.rettyptype === "c" || p.rettype === "record" ? "composite" : "scalar";
+      : p.rettyptype === "c" || p.rettype === "record" || outCols ? "composite" : "scalar";
     const fn: Fn = {
       schema: p.schema, name: p.name, args, returnsSet: p.retset, returns, returnType: p.rettype,
       volatile: p.volatile !== "i" && p.volatile !== "s",

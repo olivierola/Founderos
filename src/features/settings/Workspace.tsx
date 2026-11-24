@@ -36,14 +36,10 @@ export function SettingsWorkspacePage() {
     queryKey: ["workspace_members", workspaceId],
     enabled: !!workspaceId,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("workspace_members")
-        .select("role, user_id, created_at, profiles:profiles!workspace_members_user_id_fkey(email, full_name)")
-        .eq("workspace_id", workspaceId!);
-      // Un nom, pas un identifiant : la personne d'abord, son e-mail sinon.
-      return (data ?? []).map((m: any) => ({
-        role: m.role as string, user_id: m.user_id as string,
-        email: (m.profiles?.email ?? null) as string | null, full_name: (m.profiles?.full_name ?? null) as string | null,
+      // Un nom, pas un identifiant : la personne d'abord, son e-mail sinon (0327).
+      const { fetchMemberDirectory } = await import("@/lib/members");
+      return (await fetchMemberDirectory(workspaceId!)).map((m) => ({
+        role: m.role, user_id: m.user_id, email: m.email, full_name: m.full_name,
       }));
     },
   });
