@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { CircleNotchIcon as Loader2 } from "@phosphor-icons/react";
+import { BuildingsIcon, CircleNotchIcon as Loader2 } from "@phosphor-icons/react";
 // Phosphor everywhere in this dashboard — one icon family, consistent weights
 // (the app's Admin nav already uses it).
 import {
@@ -1039,6 +1039,16 @@ function SectionRail({ dashboardId, base, active, panelOpen, onTogglePanel }: {
           dot={s.key === "accueil" && inboxCount > 0 ? `${inboxCount} en attente` : undefined} />
       ))}
       <div className="flex-1" />
+      {/* Ce que toute l'organisation partage (compétences, modèles, membres,
+          gouvernance) : l'autre coquille, à un clic. */}
+      <button
+        onClick={() => navigate(`${base.replace(/\/service\/[^/]+$/, "")}/hq/dashboard`)}
+        title="Organisation · réglages partagés, gouvernance et administration"
+        aria-label="Organisation"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+      >
+        <BuildingsIcon className="h-[19px] w-[19px]" />
+      </button>
       <RailButton section={SETTINGS_SECTION} on={active === "parametres"} onClick={() => go(SETTINGS_SECTION)} />
       <ThemeMenu align="start" className="h-9 w-9 hover:bg-sidebar-accent/60" />
       <SidebarProfileFooter compact />

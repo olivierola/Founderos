@@ -4512,7 +4512,7 @@ type SkillRow = { id: string; name: string; slug: string; description: string | 
 
 const SKILL_FILTERS: { key: "all" | "mine" | "examples"; label: string }[] = [
   { key: "all", label: "Tous" },
-  { key: "mine", label: "Custom Skills" },
+  { key: "mine", label: "Les vôtres" },
   // Was "Exemples de Skills" — it holds the imported catalogue (900+ system
   // skills across cybersecurity / data / engineering / productivity), not a
   // handful of examples.
@@ -4751,7 +4751,7 @@ export function SkillsTab({ agentId, customOnly }: { agentId?: string; customOnl
           it there); search on the right. */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          {customOnly && <h2 className="text-2xl font-semibold tracking-tight">Skills</h2>}
+          {customOnly && <h2 className="text-2xl font-semibold tracking-tight">Compétences</h2>}
         </div>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -4770,7 +4770,7 @@ export function SkillsTab({ agentId, customOnly }: { agentId?: string; customOnl
             <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-lg border border-border bg-card shadow-lg">
               {suggestions.skills.length > 0 && (
                 <div className="py-1">
-                  <div className="px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Skills</div>
+                  <div className="px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Compétences</div>
                   {suggestions.skills.map((s) => (
                     <button
                       key={s.id}
@@ -4837,7 +4837,7 @@ export function SkillsTab({ agentId, customOnly }: { agentId?: string; customOnl
             <Clapperboard className="mr-1 h-4 w-4" /> Enregistrer une démonstration
           </Button>
           <Button variant="outline" size="sm" className="rounded-md" onClick={() => navigate(`${skillsBase}/new`)}>
-            <Plus className="mr-1 h-4 w-4" /> Créer un Skill
+            <Plus className="mr-1 h-4 w-4" /> Créer une compétence
           </Button>
         </div>
       </div>

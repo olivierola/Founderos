@@ -621,7 +621,7 @@ function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activi
                   : []),
                 ...(c?.work
                   ? [{
-                    label: `${c.work} work item${c.work > 1 ? "s" : ""}`,
+                    label: `${c.work} mission${c.work > 1 ? "s" : ""}`,
                     tone: "auth" as const,
                     title: "Travail assigné dans le suivi",
                   }]

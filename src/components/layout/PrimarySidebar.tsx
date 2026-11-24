@@ -1,5 +1,5 @@
 import { NavLink, useParams, useLocation } from "react-router-dom";
-import { CaretRightIcon as ChevronRight, QuestionIcon as HelpCircle } from "@phosphor-icons/react";
+import { ArrowUUpLeftIcon, CaretRightIcon as ChevronRight, QuestionIcon as HelpCircle } from "@phosphor-icons/react";
 import { ZONES, modulesInZone, type ModuleNavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -75,6 +75,27 @@ export function PrimarySidebar() {
         {/* Nav — les zones, titrées en gris sans filet. Le dépliage vit sur la
             marque (survol), dans la barre du haut. */}
         <nav className={cn("scrollbar-hide flex-1 overflow-y-auto pb-2", expanded ? "px-2 pt-1" : "flex flex-col items-center pt-1")}>
+          {/* Le travail quotidien vit dans les espaces : ici, on règle ce que
+              toute l'organisation partage. Le retour est la première entrée
+              (l'accueil du projet rouvre le dernier espace ouvert). */}
+          {expanded ? (
+            <NavLink to={`/app/${workspaceSlug}/${projectSlug}`} end className={navItem(false, "mb-2")}>
+              <ArrowUUpLeftIcon className={navIcon(false)} />
+              <span className="min-w-0 flex-1 truncate">Retour à l'espace</span>
+            </NavLink>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <NavLink
+                  to={`/app/${workspaceSlug}/${projectSlug}`} end aria-label="Retour à l'espace"
+                  className="mb-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+                >
+                  <ArrowUUpLeftIcon className="h-[18px] w-[18px]" />
+                </NavLink>
+              </TooltipTrigger>
+              <TooltipContent side="right">Retour à l'espace</TooltipContent>
+            </Tooltip>
+          )}
           {ZONES.map((zone, zi) => {
             const mods = modulesInZone(zone.id, activeDashboard);
             if (mods.length === 0) return null;

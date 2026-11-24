@@ -383,6 +383,9 @@ function WideCard({
                     "max-w-[160px] truncate rounded-full px-2.5 py-1 font-mono text-[11.5px]",
                     b.tone === "key"
                       ? "bg-emerald-500/15 text-emerald-300"
+                      // Ce qui manque pour travailler ne se tronque jamais.
+                      : b.tone === "warn"
+                      ? "shrink-0 bg-amber-500/20 text-amber-200"
                       : "bg-[hsl(var(--primary)/0.28)] text-white",
                   )}
                 >
