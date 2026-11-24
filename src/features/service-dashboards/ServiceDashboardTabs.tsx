@@ -58,6 +58,7 @@ import { AssetsHub } from "./AssetsHub";
 import { useWorkbench } from "./workbench";
 import { MemoryGraph } from "./MemoryGraph";
 import { KnowledgeGraph } from "./KnowledgeGraph";
+import { MemoryList } from "./MemoryList";
 import { CatalogCard, type CatalogStatus } from "./CatalogCard";
 import { useCollaboratorInbox, type InboxItem } from "./CollaboratorInbox";
 import { GetStartedCard } from "./GetStarted";
@@ -1753,13 +1754,14 @@ export function WorkspaceMemoryTab({ workspaceId, dashboardId, projectId, view =
     );
   }
 
-  // Graph & RAG : la mémoire des agents (graphe de connaissances, souvenirs,
-  // livrables et éléments, en un seul canevas) et les collections du RAG.
-  const tab: "memory" | "rag" = part === "rag" ? "rag" : "memory";
+  // Connaissances : ce que savent les agents, en liste (par défaut : on y
+  // cherche, on épingle, on retire ce qui est faux), sur une carte (le graphe
+  // des souvenirs, livrables et éléments), et les documents du RAG.
+  const tab: "list" | "map" | "rag" = part === "rag" ? "rag" : part === "carte" ? "map" : "list";
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex shrink-0 gap-1 border-b border-border/60 pt-3", PAGE_PAD_X)}>
-        {([["memory", "Mémoire des agents", null], ["rag", "RAG", "rag"]] as const).map(([k, label, p]) => (
+        {([["list", "Ce que savent les agents", null], ["map", "Carte", "carte"], ["rag", "Documents (RAG)", "rag"]] as const).map(([k, label, p]) => (
           <button
             key={k} onClick={() => onPart?.(p)}
             className={cn(
@@ -1774,6 +1776,10 @@ export function WorkspaceMemoryTab({ workspaceId, dashboardId, projectId, view =
       {tab === "rag" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <RagSourcesPanel workspaceId={workspaceId} projectId={projectId} />
+        </div>
+      ) : tab === "list" ? (
+        <div className="min-h-0 flex-1">
+          <MemoryList workspaceId={workspaceId} agents={(agents ?? []).map((a) => ({ id: a.id, name: a.name }))} />
         </div>
       ) : isLoading ? (
         <Centered />

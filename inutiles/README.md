@@ -15,11 +15,12 @@ Aucun outil ne lit ce dossier. Il est hors du typecheck du front (`src`) et du b
 | `projets/` | `mobile`, `runner`, `runner-vercel`, `ops-runner`, `sdk` | Inactifs depuis des mois, ou remplacés : plus de mode runner ni sandbox depuis 0315 (machines d'équipe), plus de DevOps. `runner/src/voice.js` peut servir aux agents de réunion |
 | `racine/` | fichiers épars de la racine | Spécifications et documentation du produit d'origine (cockpit SaaS), un fichier vide, une page de test du widget, le paquet `report-artisan.skill` (sa source reste dans `report-artisan-src/`) |
 | `scripts/` | `redeploy-all-functions.ps1` | Déployait `supabase/functions` vers l'ancien cloud |
+| `migrations-a-valider/` | `0322_archive_unused_tables.sql` | 51 tables des modules retirés, à passer dans un schéma `inutiles` (pas supprimées). Vérifiée sur une base neuve, **pas appliquée** : à copier dans `supabase/migrations` quand le recentrage est validé |
 
 ## Ce qui reste volontairement en place
 
 - Les fonctions qu'un agent appelle encore : `vibe-code`, `simulation-prepare`, `test-run-orchestrate`, `armada-generate-tests`, `office-ai`, `aiops-infra` (modèles), `crm-action` (outil CRM, éteint sans `CRM_ENABLED=1`).
-- Les tables en base. Supprimer une table est irréversible : une migration de suppression (familles `hr_`, `fin_`, `sc_`, `psa_`, `pm_`) viendra quand le recentrage sera validé.
+- Les tables en base : voir `migrations-a-valider/`. La synchronisation du CRM, elle, est éteinte dès maintenant (migration 0321, `crm_sync_set`), sans rien supprimer.
 - Les migrations de skills (0165–0176) : elles font partie de l'historique des migrations.
 - `mcp-context-forge/`, clone de référence du POC ContextForge, laissé à sa place.
 

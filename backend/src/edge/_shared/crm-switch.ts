@@ -9,8 +9,10 @@ import { Deno } from "../../compat/index.ts";
 // crm_write, les recherches de LeadSense dans les fiches, les lectures de
 // tables crm_* par query_table.
 //
-// Pour le rallumer : CRM_ENABLED=1 côté serveur, et remettre le module dans la
-// navigation (src/lib/navigation.ts, DISABLED_MODULES).
+// Sa synchronisation en base est éteinte aussi (0321) : la rallumer avec
+// `select public.crm_sync_set(true)`, puis resynchroniser ses objets.
+// Pour le rallumer : CRM_ENABLED=1 côté serveur, et remettre ses pages
+// (inutiles/front/src/features/crm, voir inutiles/README.md) et sa route.
 
 export function crmEnabled(): boolean {
   return (Deno.env.get("CRM_ENABLED") ?? "").trim() === "1";
