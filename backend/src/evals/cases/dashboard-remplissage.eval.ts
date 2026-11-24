@@ -3,7 +3,10 @@
 // donnée qu'il n'a pas, puis publie sa synthèse. Le moteur valide les
 // formats : une donnée mal formée est renvoyée à l'agent, pas enregistrée.
 
-import { callTool, defineEval, say, type ModelReply } from "../harness.ts";
+// Sur le moteur OpenCode, dashboard est une application : lot « applications »,
+// puis apps (action=call, app=dashboard).
+
+import { callApp, callAppMany, defineEval, say, type ModelReply } from "../harness.ts";
 
 const ids = { dashboard: "", cpu: "", alerts: "", disk: "" };
 
@@ -13,22 +16,20 @@ export default defineEval({
   only: "mock",
   model: (req): ModelReply => {
     const calls = req.toolResults.filter((r) => r.name === "dashboard");
-    if (calls.length === 0) return callTool("dashboard", { action: "brief", dashboard_id: ids.dashboard });
+    if (calls.length === 0) return callApp(req, "dashboard", { action: "brief", dashboard_id: ids.dashboard });
     if (calls.length === 1) {
       // Une première tentative mal formée : le moteur doit la refuser.
-      return callTool("dashboard", { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.cpu, data: { unit: "%" } });
+      return callApp(req, "dashboard", { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.cpu, data: { unit: "%" } });
     }
     if (calls.length === 2) {
-      return {
-        toolCalls: [
-          { name: "dashboard", args: { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.cpu, data: { value: 72, unit: "%", trend: [60, 65, 72] }, note: "Prometheus, moyenne 5 min." } },
-          { name: "dashboard", args: { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.alerts, data: { items: [{ title: "PodCrashLooping api-7", severity: "critical" }] }, note: "Alertmanager." } },
-          { name: "dashboard", args: { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.disk, status: "no_data", note: "Aucun accès aux volumes depuis ce collaborateur." } },
-        ],
-      };
+      return callAppMany(req, "dashboard", [
+        { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.cpu, data: { value: 72, unit: "%", trend: [60, 65, 72] }, note: "Prometheus, moyenne 5 min." },
+        { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.alerts, data: { items: [{ title: "PodCrashLooping api-7", severity: "critical" }] }, note: "Alertmanager." },
+        { action: "fill", dashboard_id: ids.dashboard, widget_id: ids.disk, status: "no_data", note: "Aucun accès aux volumes depuis ce collaborateur." },
+      ]);
     }
     if (calls.length === 5) {
-      return callTool("dashboard", { action: "publish", dashboard_id: ids.dashboard, summary: "CPU à 72 %, une alerte critique sur api-7. Disque non mesuré (accès manquant)." });
+      return callApp(req, "dashboard", { action: "publish", dashboard_id: ids.dashboard, summary: "CPU à 72 %, une alerte critique sur api-7. Disque non mesuré (accès manquant)." });
     }
     return say("Le dashboard est à jour : CPU à 72 %, une alerte critique, le disque n'a pas pu être mesuré.");
   },

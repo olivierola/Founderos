@@ -309,7 +309,7 @@ function RunFeed({ runId, live }: { runId: string; live: boolean }) {
       <ol className="space-y-1">
         {rows.map((e) => {
           const p = e.payload ?? {};
-          const tool = String(p.tool ?? p.name ?? "");
+          const tool = String(p.as ?? p.tool ?? p.name ?? "");
           const text = String(p.message ?? p.preview ?? p.error ?? tool ?? e.kind);
           const Icon = e.kind === "tool_call" || e.kind === "tool_result" ? Wrench
             : e.kind === "error" ? XCircle

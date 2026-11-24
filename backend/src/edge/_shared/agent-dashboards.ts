@@ -183,15 +183,40 @@ export async function runDashboardTool(
   if (d.agent_id !== ctx.agentId) return `ERROR: le dashboard « ${d.name} » n'est pas confié à ce collaborateur.`;
 
   // L'instantané de ce remplissage : un par run, créé à la première action.
-  const snapshot = async (): Promise<{ id: string; data: Record<string, unknown> } | null> => {
+  type Snap = { id: string; data: Record<string, unknown>; started_at: string };
+  const findSnapshot = async (): Promise<Snap | null> => {
+    const { data } = await ctx.admin.from("agent_dashboard_snapshots").select("id, data, started_at")
+      .eq("dashboard_id", d.id).eq("run_id", ctx.runId!).maybeSingle();
+    return (data as Snap | null) ?? null;
+  };
+  const snapshot = async (): Promise<Snap | null> => {
     if (!ctx.runId) return null;
-    const { data: found } = await ctx.admin.from("agent_dashboard_snapshots").select("id, data")
-      .eq("dashboard_id", d.id).eq("run_id", ctx.runId).maybeSingle();
-    if (found) return found as { id: string; data: Record<string, unknown> };
+    const found = await findSnapshot();
+    if (found) return found;
     const { data: made } = await ctx.admin.from("agent_dashboard_snapshots")
       .insert({ dashboard_id: d.id, workspace_id: d.workspace_id, run_id: ctx.runId, status: "running" })
-      .select("id, data").single();
-    return (made as { id: string; data: Record<string, unknown> } | null);
+      .select("id, data, started_at").single();
+    // Deux appels en parallèle créent le même instantané : l'index unique
+    // (dashboard, run) en garde un, l'autre le relit.
+    return (made as Snap | null) ?? await findSnapshot();
+  };
+  /**
+   * Ce que ce run a rempli, relu sur les composants eux-mêmes. Le moteur
+   * OpenCode exécute en parallèle les appels d'un même tour : compléter
+   * l'instantané par lecture puis écriture perdait des composants (trois
+   * remplissages simultanés lisaient le même instantané vide, le dernier
+   * écrasait les deux autres). Les composants, eux, sont écrits chacun sur sa
+   * ligne : c'est la source.
+   */
+  const filledThisRun = async (snap: Snap): Promise<Record<string, unknown>> => {
+    const { data } = await ctx.admin.from("agent_dashboard_widgets").select("id, data, note, fill_status")
+      .eq("dashboard_id", d.id).gte("filled_at", snap.started_at);
+    const out: Record<string, unknown> = {};
+    for (const w of (data ?? []) as Array<{ id: string; data: unknown; note: string | null; fill_status: string | null }>) {
+      const status = w.fill_status ?? "ok";
+      out[w.id] = { data: status === "ok" ? w.data ?? null : null, note: w.note ?? null, status };
+    }
+    return out;
   };
 
   if (action === "brief") {
@@ -228,12 +253,11 @@ export async function runDashboardTool(
     if (error && /alert_/i.test(error.message)) ({ error } = await ctx.admin.from("agent_dashboard_widgets").update(patch).eq("id", w.id));
     if (error) return `ERROR: ${error.message}`;
     const snap = await snapshot();
+    const filled = snap ? await filledThisRun(snap) : { [w.id]: true };
     if (snap) {
-      await ctx.admin.from("agent_dashboard_snapshots")
-        .update({ data: { ...(snap.data ?? {}), [w.id]: { data: data ?? null, note, status: st } } })
-        .eq("id", snap.id).then(() => {}, () => {});
+      await ctx.admin.from("agent_dashboard_snapshots").update({ data: filled }).eq("id", snap.id).then(() => {}, () => {});
     }
-    const left = widgets.filter((x) => x.id !== w.id && !(snap?.data ?? {})[x.id]).map((x) => x.title);
+    const left = widgets.filter((x) => x.id !== w.id && !filled[x.id]).map((x) => x.title);
     return `« ${w.title} » ${st === "ok" ? "rempli" : "marqué sans donnée"}.${left.length ? ` Reste : ${left.slice(0, 12).join(", ")}.` : " Tous les composants sont remplis : publie la synthèse."}`;
   }
 
@@ -241,13 +265,16 @@ export async function runDashboardTool(
     const summary = String(args.summary ?? "").trim().slice(0, 3000);
     const snap = await snapshot();
     const now = new Date().toISOString();
+    // L'instantané publié est recalculé depuis les composants : il contient
+    // tout ce que ce run a rempli, même en parallèle.
+    const content = snap ? await filledThisRun(snap) : {};
     if (snap) {
       await ctx.admin.from("agent_dashboard_snapshots")
-        .update({ status: "done", summary: summary || null, finished_at: now }).eq("id", snap.id);
+        .update({ status: "done", summary: summary || null, finished_at: now, data: content }).eq("id", snap.id);
     }
     await ctx.admin.from("agent_dashboards")
       .update({ last_filled_at: now, last_summary: summary || null, updated_at: now }).eq("id", d.id);
-    const filled = Object.keys(snap?.data ?? {}).length;
+    const filled = Object.keys(content).length;
     return `Dashboard « ${d.name} » publié : ${filled}/${widgets.length} composants remplis pendant ce run.`;
   }
 

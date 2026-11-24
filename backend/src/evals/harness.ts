@@ -118,6 +118,33 @@ export interface EvalDefinition {
   test(t: EvalContext): Promise<void>;
 }
 
+/**
+ * Ouvrir un lot d'outils. Sur le moteur OpenCode, les outils d'un agent sont
+ * rangés en lots fermés (harness/toolkit) : le modèle en ouvre un, et ses outils
+ * sont proposés au tour suivant.
+ */
+export function openLot(lot: string): ModelReply {
+  return { toolCalls: [{ name: "open_lot", args: { lot } }] };
+}
+
+/**
+ * Appeler une application connectée (send_email, dashboard, crm…) comme le
+ * moteur l'attend : ouvrir le lot « applications », puis `apps` (action=call).
+ * Dans `toolResults`, le résultat porte le nom de l'application.
+ */
+export function callApp(req: ModelRequest, app: string, params: Record<string, unknown>): ModelReply {
+  return req.tools.includes("apps")
+    ? { toolCalls: [{ name: "apps", args: { action: "call", app, params } }] }
+    : openLot("applications");
+}
+
+/** Plusieurs appels d'une application dans le même tour (le lot doit être ouvert). */
+export function callAppMany(req: ModelRequest, app: string, many: Array<Record<string, unknown>>): ModelReply {
+  return req.tools.includes("apps")
+    ? { toolCalls: many.map((params) => ({ name: "apps", args: { action: "call", app, params } })) }
+    : openLot("applications");
+}
+
 export function defineEval(def: EvalDefinition): EvalDefinition {
   return def;
 }

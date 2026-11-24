@@ -30,10 +30,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # Mode simulé : la connexion de la plateforme pointe sur une passerelle
-      # locale, aucun appel ne part vers un vrai fournisseur. Indicatif tant que
-      # les scénarios ne sont pas repris pour l'outillage par lots d'OpenCode.
+      # locale, aucun appel ne part vers un vrai fournisseur. Bloquant.
       - run: npm run eval
-        continue-on-error: true
 
   front:
     runs-on: ubuntu-latest

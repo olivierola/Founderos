@@ -127,16 +127,16 @@ export function AgentTerminalPanel({
       for (let i = 0; i < evs.length; i++) {
         const ev = evs[i];
         if (ev.kind !== "tool_call") continue;
-        const tool = String(ev.payload?.tool ?? ev.payload?.name ?? "");
+        const tool = String(ev.payload?.as ?? ev.payload?.tool ?? ev.payload?.name ?? "");
         const render = COMMAND_TOOLS[baseTool(tool)];
         if (!render) continue;
-        const args = (ev.payload?.args ?? ev.payload?.arguments ?? {}) as Record<string, any>;
+        const args = (ev.payload?.as_args ?? ev.payload?.args ?? ev.payload?.arguments ?? {}) as Record<string, any>;
 
         let output: string | undefined;
         let ok: boolean | undefined;
         for (let j = i + 1; j < evs.length; j++) {
           if (evs[j].kind === "tool_call") break;
-          if (evs[j].kind === "tool_result" && String(evs[j].payload?.tool ?? "") === tool) {
+          if (evs[j].kind === "tool_result" && String(evs[j].payload?.as ?? evs[j].payload?.tool ?? "") === tool) {
             output = String(evs[j].payload?.preview ?? "");
             ok = evs[j].payload?.ok !== false && !output.startsWith("ERROR");
             break;

@@ -53,7 +53,16 @@ let currentModel: EvalDefinition["model"] | null = null;
 let callIndex = 0;
 const LLM_HOSTS = ["https://api.deepseek.com", "https://api.groq.com"];
 
-type WireMessage = { role: string; content?: unknown; tool_calls?: Array<{ id: string; function: { name: string } }>; tool_call_id?: string };
+type WireMessage = { role: string; content?: unknown; tool_calls?: Array<{ id: string; function: { name: string; arguments?: string } }>; tool_call_id?: string };
+
+/** Le nom réel d'un appel : une application appelée par `apps` (action=call) porte le sien. */
+function wireName(fn: { name: string; arguments?: string }): string {
+  if (fn.name !== "apps") return fn.name;
+  try {
+    const a = JSON.parse(fn.arguments ?? "{}") as { action?: string; app?: string };
+    return a.action === "call" && a.app ? a.app : fn.name;
+  } catch { return fn.name; }
+}
 
 /** Ce que la boucle injecte elle-même en rôle utilisateur : pas la personne. */
 const INJECTED = /^\s*(\[(Segment|The user sent|Décision|Summary)|STOP\b|#|FOCUS|Ta réponse affirme|<)/;
@@ -65,7 +74,7 @@ function modelRequest(body: { messages?: WireMessage[]; tools?: Array<{ function
   let lastUser = -1;
   msgs.forEach((m, i) => { if (m.role === "user" && !INJECTED.test(text(m.content))) lastUser = i; });
   const names = new Map<string, string>();
-  for (const m of msgs) for (const c of m.tool_calls ?? []) names.set(c.id, c.function.name);
+  for (const m of msgs) for (const c of m.tool_calls ?? []) names.set(c.id, wireName(c.function));
   const toolResults = msgs.slice(lastUser + 1).filter((m) => m.role === "tool")
     .map((m) => ({ name: names.get(m.tool_call_id ?? "") ?? "?", content: text(m.content) }));
   return {
@@ -254,9 +263,15 @@ async function main(): Promise<number> {
         const turnCalls: ToolCallRecord[] = [];
         for (const e of (events ?? []) as Array<{ kind: string; payload: Record<string, unknown> }>) {
           if (e.kind === "tool_call") {
-            turnCalls.push({ name: String(e.payload.tool ?? ""), args: (e.payload.args ?? {}) as Record<string, unknown>, ok: true, stubbed: false, preview: "" });
+            // L'outil réel derrière un outil regroupé (bridge.ts, realCall) : send_email, pas apps.
+            turnCalls.push({
+              name: String(e.payload.as ?? e.payload.tool ?? ""),
+              args: (e.payload.as_args ?? e.payload.args ?? {}) as Record<string, unknown>,
+              ok: true, stubbed: false, preview: "",
+            });
           } else {
-            const open = [...turnCalls].reverse().find((c) => c.name === e.payload.tool && !c.preview);
+            const name = e.payload.as ?? e.payload.tool;
+            const open = [...turnCalls].reverse().find((c) => c.name === name && !c.preview);
             if (open) { open.ok = e.payload.ok !== false; open.preview = String(e.payload.preview ?? "") || " "; }
           }
         }

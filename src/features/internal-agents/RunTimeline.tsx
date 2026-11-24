@@ -187,12 +187,13 @@ export function RunTimeline({
         const active = Array.isArray(p.todos) ? p.todos.find((t: RunTodo) => t.status === "active") : null;
         currentTodo = active?.id ?? currentTodo;
       } else if (ev.kind === "tool_call") {
-        const tool = String(p.tool ?? p.name ?? "tool");
+        // L'outil réel derrière un outil regroupé (apps → send_email), s'il y en a un.
+        const tool = String(p.as ?? p.tool ?? p.name ?? "tool");
         // Find the matching result before the next tool_call.
         let result: string | undefined; let ok: boolean | undefined;
         for (let j = i + 1; j < evs.length; j++) {
           if (evs[j].kind === "tool_call") break;
-          if (evs[j].kind === "tool_result" && (evs[j].payload?.tool ?? "") === tool) {
+          if (evs[j].kind === "tool_result" && (evs[j].payload?.as ?? evs[j].payload?.tool ?? "") === tool) {
             result = String(evs[j].payload?.preview ?? "");
             ok = evs[j].payload?.ok !== false && !result.startsWith("ERROR");
             break;

@@ -21,6 +21,7 @@
 import type { OpenCodeHost } from "./host.ts";
 import type { BoundRun, HarnessStore } from "./store.ts";
 import { quiet, quietAs } from "./quiet.ts";
+import { legacyNameFor } from "./toolkit/catalogue.ts";
 
 type Ev = { type: string; data?: Record<string, any> };
 
@@ -106,6 +107,19 @@ export interface BridgeOptions {
 }
 
 /** Les arguments longs raccourcis pour la timeline (comme l'ancien moteur). */
+/**
+ * L'outil réel derrière un outil regroupé : `apps` (action=call, app=send_email)
+ * → send_email et ses paramètres ; `web` (action=search) → web_search. La
+ * timeline le montre aux humains, et les évals le reconnaissent.
+ */
+function realCall(tool: string, args: Record<string, unknown>): { as?: string; as_args?: unknown } {
+  if (tool === "apps" && args.action !== "call") return {};
+  const as = legacyNameFor(tool, args);
+  if (!as || as === tool) return {};
+  const inner = tool === "apps" && args.params && typeof args.params === "object" ? args.params : undefined;
+  return { as, ...(inner ? { as_args: compactArgs(inner) } : {}) };
+}
+
 function compactArgs(a: unknown): unknown {
   if (!a || typeof a !== "object") return a;
   return Object.fromEntries(Object.entries(a as Record<string, unknown>).map(([k, v]) => [
@@ -310,7 +324,7 @@ export function startBridge(opencode: OpenCodeHost, store: HarnessStore, options
         const tool = s.toolNames.get(key) ?? "outil";
         const args = (d.input && typeof d.input === "object" ? d.input : {}) as Record<string, unknown>;
         s.toolArgs.set(key, args);
-        enqueue(s, () => store.insertEvent(runId, agentId, "tool_call", { tool, args: compactArgs(args), ...(own ? {} : { subagent: true }) }));
+        enqueue(s, () => store.insertEvent(runId, agentId, "tool_call", { tool, args: compactArgs(args), ...realCall(tool, args), ...(own ? {} : { subagent: true }) }));
         if (tool === "todowrite" && own) {
           const todos = todosFromTodowrite(args);
           if (todos) {
@@ -326,11 +340,14 @@ export function startBridge(opencode: OpenCodeHost, store: HarnessStore, options
       case "session.tool.failed": {
         const key = `${d.sessionID}:${d.assistantMessageID}:${d.id}`;
         const tool = s.toolNames.get(key) ?? "outil";
-        const ok = ev.type === "session.tool.success";
-        const preview = ok ? contentText(d.content) : `ERROR: ${String(d.error?.message ?? "échec")}`;
-        s.trail.push({ name: tool, args: s.toolArgs.get(key) ?? {}, ok: ok && !preview.startsWith("ERROR"), result: preview.slice(0, 2000) });
+        const preview = ev.type === "session.tool.success" ? contentText(d.content) : `ERROR: ${String(d.error?.message ?? "échec")}`;
+        // Un outil de l'ancien jeu rend « ERROR: … » au lieu de lever : pour la
+        // timeline comme pour le contrat, c'est un échec.
+        const ok = ev.type === "session.tool.success" && !preview.startsWith("ERROR");
+        s.trail.push({ name: tool, args: s.toolArgs.get(key) ?? {}, ok, result: preview.slice(0, 2000) });
         if (s.trail.length > 400) s.trail.splice(0, s.trail.length - 400);
-        enqueue(s, () => store.insertEvent(runId, agentId, "tool_result", { tool, preview: preview.slice(0, 1000), ok, ...(own ? {} : { subagent: true }) }));
+        const real = realCall(tool, s.toolArgs.get(key) ?? {});
+        enqueue(s, () => store.insertEvent(runId, agentId, "tool_result", { tool, ...(real.as ? { as: real.as } : {}), preview: preview.slice(0, 1000), ok, ...(own ? {} : { subagent: true }) }));
         return;
       }
       default:

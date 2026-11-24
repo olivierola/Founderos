@@ -683,9 +683,9 @@ function ActivityCard({ history }: { history: RunRow[] }) {
         ) : (
           <ul className="divide-y divide-border/70">
             {shown.map((e) => {
-              const tool = typeof e.payload?.tool === "string" ? e.payload.tool : null;
+              const tool = typeof e.payload?.as === "string" ? e.payload.as : typeof e.payload?.tool === "string" ? e.payload.tool : null;
               const error = e.kind === "error";
-              const detail = error ? String(e.payload?.error ?? e.payload?.message ?? "").split("\n")[0] : tool ? toolSummary(tool, e.payload?.args) : "";
+              const detail = error ? String(e.payload?.error ?? e.payload?.message ?? "").split("\n")[0] : tool ? toolSummary(tool, e.payload?.as_args ?? e.payload?.args) : "";
               return (
                 <li key={e.id} className="flex gap-3.5 py-3.5">
                   <span className={cn(
