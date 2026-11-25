@@ -160,7 +160,7 @@ function splitBrief(brief: string | null): { text: string; value: string | null 
 
 function sourceOf(item: InboxItem, sbase: string): { label: string; href?: string } {
   const via = String(item.meta?.triggered_via ?? "");
-  if (item.room_id) return { label: "Dans une room", href: `${sbase}/room/${item.room_id}` };
+  if (item.room_id) return { label: "Dans une discussion", href: `${sbase}/room/${item.room_id}` };
   if (item.conversation_id) return { label: "Dans une conversation", href: `${sbase}/agent/${item.agent_id}?c=${item.conversation_id}` };
   if (via === "schedule") return { label: "Mission planifiée" };
   if (item.mission_id) return { label: "Pendant une mission" };

@@ -25,8 +25,8 @@ export interface ThemeDef {
 
 export const THEMES: ThemeDef[] = [
   { key: "system", label: "Système", base: null, swatch: "linear-gradient(135deg,#ffffff 50%,#08090a 50%)" },
-  { key: "light", label: "Light", base: "light", swatch: "#ffffff" },
-  { key: "dark", label: "Dark", base: "dark", swatch: "#08090a" },
+  { key: "light", label: "Clair", base: "light", swatch: "#ffffff" },
+  { key: "dark", label: "Sombre", base: "dark", swatch: "#08090a" },
   { key: "carbon", label: "Carbon", base: "dark", swatch: "#121212" },
   { key: "purple", label: "Purple", base: "dark", swatch: "#231a3d" },
   { key: "plum", label: "Plum", base: "dark", swatch: "#271a26" },
@@ -46,6 +46,11 @@ export const THEMES: ThemeDef[] = [
   { key: "jet", label: "Jet", base: "light", swatch: "linear-gradient(135deg,#edeef2 55%,#4b5ce0 55%)" },
   { key: "jet-dark", label: "Jet Dark", base: "dark", swatch: "linear-gradient(135deg,#141414 55%,#4b5ce0 55%)" },
 ];
+
+/** Les thèmes de la marque (violet adouci, gris charbon) : proposés d'abord.
+ *  Les autres, colorés, restent à un clic sous « Autres thèmes ». */
+export const BRAND_THEMES: ThemeDef[] = THEMES.filter((t) => t.key === "system" || t.key === "light" || t.key === "dark");
+export const OTHER_THEMES: ThemeDef[] = THEMES.filter((t) => !BRAND_THEMES.includes(t));
 
 export const themeDef = (key: ThemeKey): ThemeDef => THEMES.find((t) => t.key === key) ?? THEMES[0];
 

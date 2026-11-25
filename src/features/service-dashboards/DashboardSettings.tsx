@@ -25,7 +25,7 @@ import {
   type CollaborationPolicy,
 } from "./model";
 import { DASHBOARD_ICONS, DASHBOARD_COLORS, DashboardTile } from "./dashboardIcons";
-import { THEMES } from "@/lib/themes";
+import { BRAND_THEMES, OTHER_THEMES, THEMES } from "@/lib/themes";
 import { useTheme } from "@/lib/theme-context";
 import { useConfirm } from "@/components/ConfirmProvider";
 import { TeamsManager } from "./live/TeamsManager";
@@ -127,6 +127,8 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
 
   // One theme per person, app-wide.
   const { theme: appTheme, setTheme } = useTheme();
+  // Les thèmes colorés restent repliés tant qu'on ne les demande pas.
+  const [moreThemes, setMoreThemes] = useState(false);
 
   const { data: rooms } = useQuery({
     queryKey: ["service_rooms", dashboard.id],
@@ -271,7 +273,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
               </Field>
               <Field label="Votre thème" hint="Personnel, et appliqué à toute l'app, vos coéquipiers gardent le leur.">
                 <div className="flex flex-wrap gap-2">
-                  {THEMES.map((t) => (
+                  {(moreThemes || OTHER_THEMES.some((t) => t.key === appTheme) ? THEMES : BRAND_THEMES).map((t) => (
                     <button
                       key={t.key} type="button"
                       // A switcher, not a form field: it lands right away rather
@@ -287,6 +289,12 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                       {t.label}
                     </button>
                   ))}
+                  {!moreThemes && !OTHER_THEMES.some((t) => t.key === appTheme) && (
+                    <button type="button" onClick={() => setMoreThemes(true)}
+                      className="rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+                      Autres thèmes…
+                    </button>
+                  )}
                 </div>
               </Field>
 

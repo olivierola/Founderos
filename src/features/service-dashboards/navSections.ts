@@ -105,7 +105,7 @@ export const SECTIONS: Section[] = [
       { label: "Assistant", icon: SparkleIcon, path: "settings/assistant" },
       { label: "Collaborateurs", icon: RobotIcon, path: "settings/agents" },
       { label: "Équipes", icon: UsersThreeIcon, path: "settings/teams" },
-      { label: "Rooms", icon: ChatsCircleIcon, path: "settings/rooms" },
+      { label: "Discussions", icon: ChatsCircleIcon, path: "settings/rooms" },
       { label: "Zone de danger", icon: WarningIcon, path: "settings/danger" },
     ],
   },

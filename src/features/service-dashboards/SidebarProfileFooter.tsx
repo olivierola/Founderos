@@ -20,7 +20,8 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { useWorkspaces } from "@/hooks/useWorkspace";
 import { useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
-import { THEMES } from "@/lib/themes";
+import { BRAND_THEMES, OTHER_THEMES } from "@/lib/themes";
+import { Fragment } from "react";
 import { useSkin } from "@/lib/useSkin";
 
 function Avatar({ name, url, size, rounded = "rounded-full" }: { name: string; url?: string; size: number; rounded?: string }) {
@@ -166,13 +167,16 @@ export function SidebarProfileFooter({ compact }: { compact?: boolean } = {}) {
               <span className="min-w-0 flex-1 truncate">Thème</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
-              <DropdownMenuSubContent className="w-52 rounded-2xl p-1.5">
-                {THEMES.map((t) => (
+              <DropdownMenuSubContent className="max-h-[70vh] w-52 overflow-y-auto rounded-2xl p-1.5 scrollbar-hide">
+                {[...BRAND_THEMES, ...OTHER_THEMES].map((t, i) => (
+                  <Fragment key={t.key}>
+                  {i === BRAND_THEMES.length && <div className="mx-2 my-1 border-t border-border/60" />}
                   <DropdownMenuItem key={t.key} className="rounded-xl" onSelect={() => setTheme(t.key)}>
                     <span className="mr-2 h-4 w-4 shrink-0 rounded-full border border-border" style={{ background: t.swatch }} />
                     <span className="min-w-0 flex-1 truncate">{t.label}</span>
                     {appTheme === t.key && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
                   </DropdownMenuItem>
+                  </Fragment>
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuPortal>

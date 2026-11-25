@@ -60,7 +60,6 @@ import { CreateAgentPage } from "./CreateAgent";
 import { PublicAgentInDashboard } from "./PublicAgentInDashboard";
 import { fetchAgentFolders } from "./agentFolders";
 import { DashboardTile } from "./dashboardIcons";
-import { ThemeMenu } from "@/components/ThemeMenu";
 import { MachinesTab } from "@/features/machines/MachinesTab";
 import { EmbeddedAgentsTab } from "@/features/embedded-agents/EmbeddedAgentsTab";
 import { AssistantProvider, useAssistant } from "@/lib/assistant-context";
@@ -1046,7 +1045,6 @@ function SectionRail({ dashboardId, base, active, panelOpen, onTogglePanel }: {
         <BuildingsIcon className="h-[19px] w-[19px]" />
       </button>
       <RailButton section={SETTINGS_SECTION} on={active === "parametres"} onClick={() => go(SETTINGS_SECTION)} />
-      <ThemeMenu align="start" className="h-9 w-9 hover:bg-sidebar-accent/60" />
       <SidebarProfileFooter compact />
     </div>
   );
