@@ -85,8 +85,8 @@ const FEATURES: Array<{
   {
     feature: "agent_choice",
     label: "Choix de l'agent",
-    effect: "Le routage d'une room tranche « je réponds / je passe à X » sans appel génératif quand il est sûr. Un doute repasse la main au routeur d'avant.",
-    where: "Rooms de service · Recherche d'équipier (list_team_agents)",
+    effect: "Le routage d'une discussion tranche « je réponds / je passe à X » sans appel génératif quand il est sûr. Un doute repasse la main au routeur d'avant.",
+    where: "Discussions de service · Recherche d'équipier (list_team_agents)",
     thresholdLabel: "Confiance minimale pour trancher seul",
     defaultThreshold: 0.8,
   },

@@ -502,7 +502,7 @@ function RoomsAndMessages({
     if (!user || !workspaceId || !projectId || creating) return;
     setCreating(true);
     try {
-      const id = await createRoom({ id: dashboardId, name: dashboardName }, workspaceId, projectId, user.id, "Nouvelle room");
+      const id = await createRoom({ id: dashboardId, name: dashboardName }, workspaceId, projectId, user.id, "Nouvelle discussion");
       queryClient.invalidateQueries({ queryKey: ["service_rooms", dashboardId] });
       if (id) navigate(`${base}/room/${id}`);
     } finally { setCreating(false); }
@@ -511,13 +511,13 @@ function RoomsAndMessages({
   return (
     <>
       <PanelSection
-        label="Rooms"
+        label="Discussions"
         open={roomsOpen}
         onToggle={toggleRooms}
         count={(rooms ?? []).length}
         onAdd={newRoom}
         menu={[
-          { label: "Nettoyer les rooms vides", onSelect: async () => {
+          { label: "Nettoyer les discussions vides", onSelect: async () => {
             await deleteEmptyRooms(dashboardId);
             queryClient.invalidateQueries({ queryKey: ["service_rooms", dashboardId] });
           } },
@@ -769,7 +769,7 @@ function RoomRow({ r, active, base, dashboardId }: { r: Room; active: boolean; b
     setRenaming(false);
   }
   async function doDelete() {
-    if (!(await confirm("Supprimer cette room et tous ses messages ?"))) return;
+    if (!(await confirm("Supprimer cette discussion et tous ses messages ?"))) return;
     await deleteRoom(r.id);
     queryClient.invalidateQueries({ queryKey: ["service_rooms", dashboardId] });
     if (active) navigate(`${base}/home`);
@@ -789,7 +789,7 @@ function RoomRow({ r, active, base, dashboardId }: { r: Room; active: boolean; b
           <button
             onClick={(e) => e.stopPropagation()}
             className={cn("shrink-0 rounded p-1 text-muted-foreground transition-opacity hover:bg-background/60 hover:text-foreground", menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
-            aria-label="Options de la room"
+            aria-label="Options de la discussion"
           >
             <DotsThreeIcon className="h-3.5 w-3.5" />
           </button>
@@ -802,9 +802,9 @@ function RoomRow({ r, active, base, dashboardId }: { r: Room; active: boolean; b
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Renommer la room</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Renommer la discussion</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doRename(); }} placeholder="Nom de la room" />
+            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") doRename(); }} placeholder="Nom de la discussion" />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setRenaming(false)}>Annuler</Button>
               <Button onClick={doRename} disabled={!name.trim()}>Enregistrer</Button>

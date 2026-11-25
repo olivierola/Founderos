@@ -56,7 +56,7 @@ const KIND: Record<GraphKind, { label: string; icon: LucideIcon; color: string }
   objective: { label: "Objectifs", icon: Target, color: "#f59e0b" },
   service: { label: "Services", icon: Boxes, color: "#0ea5e9" },
   agent: { label: "Collaborateurs", icon: Bot, color: "#d946ef" },
-  room: { label: "Rooms", icon: MessagesSquare, color: "#8b5cf6" },
+  room: { label: "Discussions", icon: MessagesSquare, color: "#8b5cf6" },
   mission: { label: "Missions", icon: ListChecks, color: "#3b82f6" },
   deliverable: { label: "Livrables", icon: FileText, color: "#10b981" },
   connector: { label: "Outils", icon: Plug, color: "#ec4899" },

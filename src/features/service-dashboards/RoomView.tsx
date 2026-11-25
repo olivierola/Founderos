@@ -190,7 +190,7 @@ export function RoomView({ dashboardId, roomId, workspaceId }: {
         <header className="flex h-14 items-center gap-2 border-b border-border/60 bg-background/70 px-4 backdrop-blur">
           <button onClick={() => navigate(`${base}/home`)} className="rounded-md p-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /></button>
           <span className="text-muted-foreground">#</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{room?.title ?? "Room"}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{room?.title ?? "Discussion"}</span>
           <div className="flex items-center rounded-full bg-muted/60 p-1">
             <ViewTab active={view === "thread"} onClick={() => { setView("thread"); setOpenMission(null); }} icon={MessageSquare} label="Fil" />
             <ViewTab active={view === "missions"} onClick={() => setView("missions")} icon={Target} label="Missions" badge={liveMissions || undefined} />
@@ -243,7 +243,7 @@ export function RoomView({ dashboardId, roomId, workspaceId }: {
                 </Fragment>
               );
             })}
-            {(messages ?? []).length === 0 && <p className="pt-16 text-center text-sm text-muted-foreground">Écrivez pour lancer la room. Taguez un collaborateur avec @ ou demandez-lui de créer un document, une image…</p>}
+            {(messages ?? []).length === 0 && <p className="pt-16 text-center text-sm text-muted-foreground">Écrivez pour lancer la discussion. Taguez un collaborateur avec @ ou demandez-lui de créer un document, une image…</p>}
           </div>
           </CodeArtifactContext.Provider>
         </div>

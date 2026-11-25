@@ -89,7 +89,7 @@ export function MissionsBoard({ roomId, dashboardId, onOpen }: {
       <div className="mx-auto max-w-md py-20 text-center">
         {dialog}
         <Target className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
-        <p className="text-sm font-medium">Aucune mission dans cette room</p>
+        <p className="text-sm font-medium">Aucune mission dans cette discussion</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Demandez à l'assistant un travail qui demande plusieurs compétences, il le découpe en jalons et tâches,
           les répartit entre les collaborateurs, et pilote l'exécution ici. Ou créez-en une directement.
@@ -171,7 +171,7 @@ export function NewMissionPanel({
         if (!workspaceId || !projectId) throw new Error("Espace de travail introuvable.");
         const { data: auth } = await supabase.auth.getUser();
         room = (await createRoom({ id: dashboardId, name: dashboardName }, workspaceId, projectId, auth.user?.id ?? null, title.trim().slice(0, 60))) ?? "";
-        if (!room) throw new Error("Impossible de créer une room pour cette mission.");
+        if (!room) throw new Error("Impossible de créer une discussion pour cette mission.");
       }
       const id = await createMissionFromForm({ roomId: room, title: title.trim(), objective: objective.trim(), mode });
       if (!id) throw new Error("La mission n'a pas pu être créée.");
@@ -240,7 +240,7 @@ export function NewMissionPanel({
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-border">
                     <Hash className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="max-w-[140px] truncate">{roomLabel ?? "Nouvelle room"}</span>
+                    <span className="max-w-[140px] truncate">{roomLabel ?? "Nouvelle discussion"}</span>
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </button>
                 </DropdownMenuTrigger>
@@ -256,7 +256,7 @@ export function NewMissionPanel({
                   {(rooms ?? []).length > 0 && <DropdownMenuSeparator />}
                   <DropdownMenuItem className="rounded-lg" onSelect={() => setRoomId("")}>
                     <Plus className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="min-w-0 flex-1">Créer une room dédiée</span>
+                    <span className="min-w-0 flex-1">Créer une discussion dédiée</span>
                     {targetRoom === "" && <Check className="ml-2 h-3.5 w-3.5 text-primary" />}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -392,7 +392,7 @@ export function DashboardMissionsTab({ dashboardId, dashboardName, workspaceId, 
           <Target className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
           <p className="text-sm font-medium">Aucune mission</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Créez-en une ici, ou demandez à l'assistant dans une room un travail qui demande plusieurs compétences :
+            Créez-en une ici, ou demandez à l'assistant dans une discussion un travail qui demande plusieurs compétences :
             il le découpe en jalons et tâches, les répartit entre les collaborateurs, et pilote l'exécution.
           </p>
           <Button className="mt-5" onClick={() => setCreating(true)}>

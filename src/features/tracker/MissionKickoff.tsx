@@ -254,7 +254,7 @@ export function MissionKickoff({ project: initial, dashboardId, onChanged }: {
             <RocketLaunchIcon className="h-5 w-5 shrink-0 text-emerald-600" />
             <p className="min-w-0 flex-1 text-13">
               <span className="font-medium">Le plan est prêt</span> — {leaves.length} tâche(s), {crewIds.size} agent(s) mobilisé(s).
-              Au lancement, la mission reçoit sa room : chaque agent y démarre dès que ses dépendances sont terminées, et le compte rendu y arrive.
+              Au lancement, la mission reçoit sa discussion : chaque agent y démarre dès que ses dépendances sont terminées, et le compte rendu y arrive.
             </p>
             <Button size="sm" disabled={!!busy} onClick={() => act("launch", () => missionAction(project.id, "mission_launch"))}>
               {busy === "launch" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <RocketLaunchIcon className="mr-1 h-3.5 w-3.5" />} Lancer l'exécution

@@ -28,19 +28,19 @@ export const WORK_SECTION: DocSection = {
           <H>Le composeur</H>
           <P>
             Le champ en haut n'est pas une barre de recherche. Vous y écrivez ce
-            qu'il y a à faire, et la conversation <strong>existe</strong> : une room
+            qu'il y a à faire, et la conversation <strong>existe</strong> : une discussion
             est créée, titrée d'après ce que vous avez écrit, et elle s'ouvre.
           </P>
 
           <Steps>
             <Step>Écrivez votre demande. <Key>Entrée</Key> envoie, <Key>Maj</Key>+<Key>Entrée</Key> passe à la ligne.</Step>
-            <Step>Mentionnez un collaborateur avec <Ui>@</Ui>, il est <strong>ajouté à la room</strong> et peut donc y répondre. Sans mention, la room reste entre humains.</Step>
+            <Step>Mentionnez un collaborateur avec <Ui>@</Ui>, il est <strong>ajouté à la discussion</strong> et peut donc y répondre. Sans mention, la discussion reste entre humains.</Step>
             <Step>Tapez <Ui>/</Ui> pour les commandes, joignez des fichiers, ou dictez au micro.</Step>
           </Steps>
 
-          <Callout kind="tip" title="Pourquoi une room, et pas l'assistant">
+          <Callout kind="tip" title="Pourquoi une discussion, et pas l'assistant">
             L'assistant répond dans un panneau latéral qui n'appartient à personne :
-            la réponse se lit et se perd. Une room est un <strong>objet du
+            la réponse se lit et se perd. Une discussion est un <strong>objet du
             service</strong>, elle a des participants, elle garde son historique,
             les collaborateurs y travaillent avec leurs outils, et on y revient. L'assistant
             reste à un clic, par le bouton d'agrandissement du bloc, pour ce qui n'a
@@ -50,7 +50,7 @@ export const WORK_SECTION: DocSection = {
           <Callout kind="warn">
             Si l'envoi échoue, votre texte n'est <strong>pas perdu</strong> : il
             s'affiche sous le champ avec un bouton <Ui>Réessayer</Ui>, qui réutilise
-            la room déjà créée au lieu d'en laisser une vide derrière elle.
+            la discussion déjà créée au lieu d'en laisser une vide derrière elle.
           </Callout>
 
           <H>Ce qu'on trouve en dessous</H>

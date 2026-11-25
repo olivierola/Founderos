@@ -67,7 +67,7 @@ export function useRoomLauncher({
     try {
       if (!roomId) {
         const title = expandSlash(raw).split("\n")[0]!.slice(0, 60)
-          || (files[0]?.name ?? "Nouvelle room");
+          || (files[0]?.name ?? "Nouvelle discussion");
         roomId = await createRoom(
           { id: dashboardId, name: dashboardName }, workspaceId, projectId, user.id, title,
         );
@@ -107,7 +107,7 @@ export function useRoomLauncher({
 export function RoomLauncher({
   dashboardId, dashboardName, workspaceId, projectId, agents,
   placeholder = "Demandez quelque chose à votre équipe…",
-  hint = "Une nouvelle room est créée pour cette conversation.",
+  hint = "Une nouvelle discussion est créée pour cette conversation.",
   className,
 }: {
   dashboardId: string; dashboardName: string;
@@ -134,7 +134,7 @@ export function RoomLauncher({
       />
 
       <p className="mt-2 px-1 text-xs text-muted-foreground">
-        {launcher.starting ? "Création de la room…" : hint}
+        {launcher.starting ? "Création de la discussion…" : hint}
       </p>
 
       {launcher.error && (

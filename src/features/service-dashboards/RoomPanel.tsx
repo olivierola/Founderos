@@ -136,7 +136,7 @@ export function RoomPanel({
                     <span className="rounded-full bg-primary/15 px-1.5 text-[9px] font-medium text-primary">chef</span>
                   ) : (
                     <button
-                      onClick={() => onRemove(a.id)} title="Retirer de la room"
+                      onClick={() => onRemove(a.id)} title="Retirer de la discussion"
                       className="-mr-1 rounded-full p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
                     ><X className="h-3 w-3" /></button>
                   )}
@@ -187,7 +187,7 @@ export function RoomPanel({
             <AgentTerminalPanel
               agents={participants.map((a) => ({ id: a.id, name: a.name }))}
               onCommand={async (command) => {
-                if (!lead || !projectId) return "Aucun collaborateur dans cette room.";
+                if (!lead || !projectId) return "Aucun collaborateur dans cette discussion.";
                 await sendToRoom(
                   { roomId, workspaceId, projectId, userId: user?.id ?? null },
                   `Exécute cette commande et rends-moi sa sortie : \`${command}\``,

@@ -133,7 +133,7 @@ export function AgentsAnalyticsTab({
             {scopeName && <> « {scopeName} »</>}
             {actorName && <> · {actorName}</>}.
             {scopeProjectId && attribution?.unattributedRuns
-              ? ` Dont ${attribution.unattributedRuns} sans mission : une conversation en room ne se rattache à aucun projet.`
+              ? ` Dont ${attribution.unattributedRuns} sans mission : un échange dans une discussion ne se rattache à aucune mission.`
               : ""}
           </span>
         </p>

@@ -514,7 +514,7 @@ export async function createRoom(
   dashboard: { id: string; name: string }, workspaceId: string, projectId: string, userId: string | null, title: string,
 ): Promise<string | null> {
   const { data, error } = await supabase.from("service_rooms")
-    .insert({ dashboard_id: dashboard.id, workspace_id: workspaceId, project_id: projectId, created_by: userId, title: title.trim().slice(0, 80) || "Nouvelle room" })
+    .insert({ dashboard_id: dashboard.id, workspace_id: workspaceId, project_id: projectId, created_by: userId, title: title.trim().slice(0, 80) || "Nouvelle discussion" })
     .select("id").single();
   if (error) throw new Error(error.message);
   const roomId = (data as { id: string } | null)?.id ?? null;

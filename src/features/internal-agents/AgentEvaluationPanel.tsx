@@ -156,7 +156,7 @@ export function AgentEvaluationPanel({ agentId, onOpenLearnings }: {
               {m.score ?? "–"}
             </div>
             <p className="text-xs text-muted-foreground">
-              Score sur {period} jours : fiabilité des runs, reprises par l'utilisateur et réactions dans les rooms.
+              Score sur {period} jours : fiabilité des runs, reprises par l'utilisateur et réactions dans les discussions.
             </p>
           </div>
 

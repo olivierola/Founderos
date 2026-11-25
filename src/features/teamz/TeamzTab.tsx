@@ -260,7 +260,7 @@ function InstalledTeam({ team, stats, agents, dashboardId, dashboardName }: {
           {members.length > 6 && <span className="ml-1.5 text-[11.5px] text-muted-foreground">+{members.length - 6}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy || !members.length} onClick={gather} title="Ouvrir une room avec toute l'équipe">
+          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy || !members.length} onClick={gather} title="Ouvrir une discussion avec toute l'équipe">
             <UsersThreeIcon className="h-3.5 w-3.5" /> Réunir
           </Button>
           <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" onClick={() => navigate(`${base}/live`)} title="Voir l'équipe dans l'espace 3D">

@@ -350,7 +350,7 @@ async function answerReaction(admin: Admin, msg: ReactedMessage, emoji: string, 
   const { data: room } = await admin.from("service_rooms").select("title").eq("id", msg.room_id).maybeSingle();
   const { data: who } = await admin.auth.admin.getUserById(userId);
   const meta = (who?.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
-  const person = meta.full_name || meta.name || who?.user?.email?.split("@")[0] || "Un membre de la room";
+  const person = meta.full_name || meta.name || who?.user?.email?.split("@")[0] || "Un membre de la discussion";
 
   // Le fil juste avant, pour que la réaction se lise dans son contexte.
   const { data: before } = await admin.from("service_room_messages")
@@ -370,7 +370,7 @@ async function answerReaction(admin: Admin, msg: ReactedMessage, emoji: string, 
     temperature: 0.5,
     maxTokens: 220,
     systemPrompt: [
-      `Tu es ${a.name}${a.persona ? ` — ${a.persona}` : ""}, un collaborateur IA dans la room « ${(room as { title?: string } | null)?.title ?? "room"} ».`,
+      `Tu es ${a.name}${a.persona ? ` — ${a.persona}` : ""}, un collaborateur IA dans la discussion « ${(room as { title?: string } | null)?.title ?? "discussion"} ».`,
       `${person} vient de réagir ${emoji} à l'un de tes messages.`,
       "Une réaction n'appelle pas toujours de réponse : dans une messagerie, on ne répond presque jamais à un 👍.",
       "Réponds seulement si c'est utile. Une réaction négative ou perplexe (👎, 😕, 🤔…) mérite une courte question ou une proposition de correction ; une réaction positive n'appelle le plus souvent rien.",
@@ -528,7 +528,7 @@ async function orchestrateTurn(admin: Admin, opts: {
     for (const [name, id] of created) idByName.set(name, id);
     if (created.size) {
       await postSystemMessage(admin, room, null,
-        `🤖 ${[...created.keys()].map((n) => `« ${n} »`).join(", ")} ${created.size > 1 ? "créés et ajoutés" : "créé et ajouté"} à la room par ${assistant.name}.`);
+        `🤖 ${[...created.keys()].map((n) => `« ${n} »`).join(", ")} ${created.size > 1 ? "créés et ajoutés" : "créé et ajouté"} à la discussion par ${assistant.name}.`);
     }
   }
 

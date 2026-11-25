@@ -132,7 +132,7 @@ export const RESOURCES_SECTION: DocSection = {
               [<>Navigation</>, <>Quelles destinations apparaissent dans le panneau, et sur quel écran le tableau s'ouvre.</>],
               [<>Assistant</>, <>Le comportement de l'assistant du produit dans ce tableau.</>],
               [<>Collaborateurs</>, <>Les réglages communs aux collaborateurs du service : modèle par défaut, budgets, approbations.</>],
-              [<>Rooms</>, <>La création et la visibilité des salons.</>],
+              [<>Discussions</>, <>La création et la visibilité des salons.</>],
               [<>Zone de danger</>, <>Suppression du tableau. Irréversible, et elle emporte les projets qu'il contient.</>],
             ]}
           />

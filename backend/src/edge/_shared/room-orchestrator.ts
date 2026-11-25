@@ -1303,7 +1303,7 @@ async function finishMission(
   await dispatch(admin, {
     room, agentId: mission.orchestrator_agent_id, missionId: mission.id, dashboardName,
     brief: [
-      `La mission « ${mission.title} » est terminée. Rédige le compte rendu final pour la room.`,
+      `La mission « ${mission.title} » est terminée. Rédige le compte rendu final pour la discussion.`,
       `Structure : ce qui a été accompli, les résultats clés (chiffres/faits concrets tirés des tâches), ce qui reste ouvert ou a échoué, et la prochaine action recommandée.`,
       `Sois factuel : n'invente rien qui ne soit pas dans les résultats ci-dessus.`,
       `RÈGLE STRICTE sur les livrables : la seule liste qui fait foi est « Livrables réellement enregistrés » ci-dessous.`,

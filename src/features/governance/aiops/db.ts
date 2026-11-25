@@ -1132,7 +1132,7 @@ export function useRunPrompt(runId: string | null) {
             .select("content, created_at").eq("room_id", h.room_id).eq("author_kind", "user")
             .order("created_at", { ascending: false }).limit(30);
           const text = triggeringMessage((data ?? []) as MsgLite[], h.created_at);
-          if (text) return { source: "room", sourceLabel: "Message envoyé dans une room de service", text };
+          if (text) return { source: "room", sourceLabel: "Message envoyé dans une discussion de service", text };
         }
         return { ...unknown, sourceLabel: `Aucun texte conservé (${requesterLabel(r.triggered_via, true)})` };
       };

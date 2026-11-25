@@ -161,14 +161,14 @@ export const SPACE_SECTION: DocSection = {
 
     {
       slug: "rooms",
-      title: "Rooms",
+      title: "Discussions",
       summary: "Les conversations d'équipe, dans le même panneau que le travail.",
       keywords: ["rooms", "chat", "conversation", "messages", "discussion", "agents"],
       body: () => (
         <>
           <Lede>
             Des salons de discussion rattachés au service. Ils sont sous les projets
-            dans le panneau, et non derrière un autre rail : une room est une
+            dans le panneau, et non derrière un autre rail : une discussion est une
             conversation <em>sur</em> du travail, et changer de section pour passer
             du board à ce qu'on en dit casse le fil.
           </Lede>
@@ -188,7 +188,7 @@ export const SPACE_SECTION: DocSection = {
               partout ailleurs dans le produit.
             </LI>
             <LI>
-              Le travail d'un collaborateur lancé depuis une room reste visible dans la
+              Le travail d'un collaborateur lancé depuis une discussion reste visible dans la
               room : ses étapes, ses appels d'outils, ses demandes d'autorisation.
             </LI>
           </UL>
@@ -202,7 +202,7 @@ export const SPACE_SECTION: DocSection = {
 
           <Shot
             file="docs/room.png"
-            alt="Une room avec une conversation mêlant personnes et collaborateurs, et une demande d'autorisation en attente dans le fil."
+            alt="Une discussion avec une conversation mêlant personnes et collaborateurs, et une demande d'autorisation en attente dans le fil."
           />
         </>
       ),

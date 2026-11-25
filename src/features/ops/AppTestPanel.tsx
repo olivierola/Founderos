@@ -191,7 +191,7 @@ export function AppTestPanel({
           .from("test_suites")
           .insert({
             workspace_id: workspaceId, project_id: projectId, name: AD_HOC_SUITE,
-            description: "Tests lancés depuis une room ou une conversation d'agent.",
+            description: "Tests lancés depuis une discussion ou une conversation d'agent.",
             app_url: url, created_by: user?.id ?? null,
           })
           .select("id").single();

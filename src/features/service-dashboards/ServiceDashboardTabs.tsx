@@ -1880,7 +1880,7 @@ export function MissionsList({ agentIds, nameOf }: { agentIds: string[]; nameOf:
     },
   });
   if (agentIds.length === 0 || (!isLoading && (missions ?? []).length === 0))
-    return <div className="p-6"><Empty icon={TargetIcon} title="Aucune tâche" hint="Les missions de cette room apparaîtront ici." /></div>;
+    return <div className="p-6"><Empty icon={TargetIcon} title="Aucune tâche" hint="Les missions de cette discussion apparaîtront ici." /></div>;
   if (isLoading) return <Centered />;
   return (
     <div className="space-y-2 p-4">

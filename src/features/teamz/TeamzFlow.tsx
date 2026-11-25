@@ -147,7 +147,7 @@ function TeamzFlowBody({ request, dashboardId, dashboardName, onClose }: {
           onRetry={deploy}
           actions={result ? (
             <>
-              <Button size="sm" onClick={gather}>Réunir l'équipe dans une room</Button>
+              <Button size="sm" onClick={gather}>Réunir l'équipe dans une discussion</Button>
               {result.url && <Button size="sm" variant="outline" onClick={() => { onClose(); navigate(result.url!.replace(/\/teamz$/, "/live")); }}>La voir au Live Space</Button>}
               <Button size="sm" variant="ghost" onClick={onClose}>Terminer</Button>
             </>

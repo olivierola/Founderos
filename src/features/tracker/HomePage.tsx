@@ -462,7 +462,7 @@ function AskTeam({
         projectId={projectId}
         agents={agents ?? []}
         placeholder="Décrivez ce qu'il y a à faire, ou mentionnez un collaborateur avec @…"
-        hint="Mentionnez un collaborateur avec @ pour qu'il rejoigne la conversation. Une nouvelle room est créée."
+        hint="Mentionnez un collaborateur avec @ pour qu'il rejoigne la conversation. Une nouvelle discussion est créée."
       />
     </section>
   );

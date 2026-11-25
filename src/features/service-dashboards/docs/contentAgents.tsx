@@ -331,7 +331,7 @@ export const AGENTS_SECTION: DocSection = {
             <LI><strong>Service</strong>, dans le dashboard général uniquement.</LI>
           </UL>
           <Callout title="Pourquoi un filtre peut écarter des exécutions">
-            Le projet se lit par la mission. Un collaborateur interrogé dans une room
+            Le projet se lit par la mission. Un collaborateur interrogé dans une discussion
             travaille sans mission, donc sans projet : filtrer par projet écarte ces
             exécutions. Un bandeau dit combien, et pourquoi.
           </Callout>

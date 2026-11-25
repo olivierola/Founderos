@@ -76,7 +76,7 @@ export function MissionFlow({ roomId, participants }: { roomId: string; particip
     return (
       <div className="px-4 py-6">
         <AiRoutingIndicatorEmpty>
-          Aucune mission dans cette room. Demandez à l'assistant un travail qui
+          Aucune mission dans cette discussion. Demandez à l'assistant un travail qui
           demande plusieurs compétences, le routage et l'exécution s'afficheront ici.
         </AiRoutingIndicatorEmpty>
       </div>

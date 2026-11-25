@@ -559,7 +559,7 @@ function ArtifactGallery({
     queryFn: async () => {
       const { data } = await supabase.from("service_rooms").select("id, title")
         .eq("project_id", projectId!).order("updated_at", { ascending: false }).limit(200);
-      return new Map((data ?? []).map((r) => [(r as { id: string }).id, (r as { title: string | null }).title || "Room sans titre"]));
+      return new Map((data ?? []).map((r) => [(r as { id: string }).id, (r as { title: string | null }).title || "Discussion sans titre"]));
     },
   });
   // Deux tables portent le mot « mission » : celles d'une room (l'onglet
@@ -819,7 +819,7 @@ function ArtifactGallery({
           </div>
           <FilterSelect icon={Bot} label="Collaborateur" empty="Aucun artifact rattaché à un collaborateur."
             options={agentOptions} value={agentFilter} onChange={setAgentFilter} />
-          <FilterSelect icon={Hash} label="Room" empty="Aucun artifact rattaché à une room."
+          <FilterSelect icon={Hash} label="Discussion" empty="Aucun artifact rattaché à une discussion."
             options={roomOptions} value={roomFilter} onChange={setRoomFilter} />
           <FilterSelect icon={Target} label="Mission" empty="Aucun artifact produit dans une mission."
             options={missionOptions} value={missionFilter} onChange={setMissionFilter} />

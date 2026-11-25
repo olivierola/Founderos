@@ -29,7 +29,7 @@ export function RoomMissionPanel({ projectId, roomId, dashboardId }: {
     queryKey: ["room_title", roomId],
     queryFn: async () => {
       const { data } = await supabase.from("service_rooms").select("title").eq("id", roomId).maybeSingle();
-      return (data as { title: string | null } | null)?.title || "Room sans titre";
+      return (data as { title: string | null } | null)?.title || "Discussion sans titre";
     },
   });
   const { data: events } = useQuery({
@@ -62,12 +62,12 @@ export function RoomMissionPanel({ projectId, roomId, dashboardId }: {
           <div className="flex flex-wrap items-center gap-3">
             <ChatsCircleIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
             <p className="min-w-0 flex-1 text-13">
-              Se joue dans la room <span className="font-medium">« {room ?? "…"} »</span>
+              Se joue dans la discussion <span className="font-medium">« {room ?? "…"} »</span>
             </p>
             {status && <span className={cn("rounded-full px-2 py-0.5 text-11 font-medium", status.tone)}>{status.label}</span>}
             <Button size="sm" variant="outline"
               onClick={() => navigate(`/app/${workspaceSlug}/${projectSlug}/service/${dashboardId}/room/${roomId}`)}>
-              Ouvrir la room
+              Ouvrir la discussion
             </Button>
           </div>
           <div className="mt-3 flex items-center gap-3">

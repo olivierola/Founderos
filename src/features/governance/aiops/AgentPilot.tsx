@@ -34,7 +34,7 @@ const SINCE_DAYS = 30;
 
 /** Les usages Jev qui pilotent un run, avec ce qu'ils décident. */
 const PILOT_FEATURES: Array<{ feature: string; label: string; decides: string }> = [
-  { feature: "agent_choice", label: "Routage entre agents", decides: "quel agent prend le message d'une room" },
+  { feature: "agent_choice", label: "Routage entre agents", decides: "quel agent prend le message d'une discussion" },
   { feature: "model_choice", label: "Choix du modèle", decides: "rapide ou raisonnement, selon la tâche" },
   { feature: "tool_ranking", label: "Choix des outils", decides: "quels outils passent devant, à chaque étape" },
   { feature: "tool_error_diagnosis", label: "Diagnostic des erreurs", decides: "pourquoi un outil échoue, et quoi changer" },

@@ -83,7 +83,7 @@ export function TeamsManager({
           <p className="mt-2 text-[13px] font-medium">Aucune équipe</p>
           <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-muted-foreground">
             Regroupez des agents autour d'un sujet : ils partagent un bureau dans le Live Space,
-            et une room où leur parler d'un coup.
+            et une discussion où leur parler d'un coup.
           </p>
         </div>
       )}
@@ -254,7 +254,7 @@ function TeamCard({
       />
 
       {/* Les membres : une pastille par agent. La couronne désigne l'animateur,
-          celui qui répond dans la room quand personne n'est nommé. */}
+          celui qui répond dans la discussion quand personne n'est nommé. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {members.map((a) => {
           const lead = team.lead_id === a.id;
@@ -328,7 +328,7 @@ function TeamCard({
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <button
           type="button" onClick={() => void gather()} disabled={!members.length || gathering}
-          title={members.length ? "Ouvrir une room avec toute l'équipe" : "Ajoutez d'abord des agents"}
+          title={members.length ? "Ouvrir une discussion avec toute l'équipe" : "Ajoutez d'abord des agents"}
           className="inline-flex items-center gap-1.5 rounded-lg bg-muted/70 px-2.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-muted disabled:opacity-50"
         >
           {gathering ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ChatsCircleIcon className="h-3.5 w-3.5" />}

@@ -43,7 +43,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: PhosphorIcon }[] = [
   { key: "assistant", label: "Assistant", icon: SparkleIcon },
   { key: "agents", label: "Collaborateurs", icon: RobotIcon },
   { key: "teams", label: "Équipes", icon: UsersThreeIcon },
-  { key: "rooms", label: "Rooms", icon: ChatsCircleIcon },
+  { key: "rooms", label: "Discussions", icon: ChatsCircleIcon },
   { key: "danger", label: "Zone de danger", icon: WarningIcon },
 ];
 
@@ -531,10 +531,10 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
 
           {section === "rooms" && (
             <>
-              <Card title="Nouvelles rooms">
+              <Card title="Nouvelles discussions">
                 <Row
                   icon={SparkleIcon} label="Ajouter l'assistant automatiquement"
-                  desc="Comme participant de chaque nouvelle room."
+                  desc="Comme participant de chaque nouvelle discussion."
                   checked={settings.rooms.auto_add_orchestrator}
                   onChange={(on) => patch({ rooms: { ...settings.rooms, auto_add_orchestrator: on } })}
                 />
@@ -558,9 +558,9 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
           {section === "danger" && (
             <Card title="Zone de danger" icon={WarningIcon} tone="danger">
               <DangerRow
-                title="Supprimer toutes les rooms"
+                title="Supprimer toutes les discussions"
                 desc="Les collaborateurs et leurs livrables restent."
-                action="Supprimer les rooms"
+                action="Supprimer les discussions"
                 onConfirm={async () => {
                   const list = await fetchRooms(dashboard.id);
                   for (const r of list) {
@@ -698,9 +698,9 @@ function CleanupEmptyRooms({ dashboardId }: { dashboardId: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
       <div className="min-w-0">
-        <div className="text-sm font-medium">Nettoyer les rooms vides</div>
+        <div className="text-sm font-medium">Nettoyer les discussions vides</div>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Rooms ouvertes sans aucun message.
+          Discussions ouvertes sans aucun message.
           {done !== null && <span className="ml-1 text-foreground">{done} supprimée(s).</span>}
         </p>
       </div>
