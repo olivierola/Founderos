@@ -118,13 +118,16 @@ export function ComposioCatalog({ serviceDashboardId, scope: scopeProp }: {
   const [details, setDetails] = useState<ComposioToolkit | null>(null);
   const [connecting, setConnecting] = useState<ComposioToolkit | null>(null);
 
-  const { data: toolkits, isLoading } = useQuery({
+  // `configured: false` : le serveur n'a pas la clé Composio, le catalogue est
+  // vide pour cette raison et pas parce que la recherche ne trouve rien.
+  const { data: catalog, isLoading } = useQuery({
     queryKey: ["composio_toolkits"],
     queryFn: async () => {
-      const res = await callEdge<{ toolkits: ComposioToolkit[] }>("composio-catalog", {});
-      return res.toolkits;
+      const res = await callEdge<{ toolkits: ComposioToolkit[]; configured?: boolean }>("composio-catalog", {});
+      return { toolkits: res.toolkits, configured: res.configured !== false };
     },
   });
+  const toolkits = catalog?.toolkits;
 
   // Only the connections of the scope on screen. RLS already hides other
   // people's personal rows, so "personal" here is always *yours*.
@@ -222,6 +225,8 @@ export function ComposioCatalog({ serviceDashboardId, scope: scopeProp }: {
       <div className="mt-8">
         {isLoading ? (
           <EmptyState icon={Loader2} title="Chargement du catalogue…" />
+        ) : catalog && !catalog.configured ? (
+          <EmptyState icon={Plug} title="Catalogue indisponible" description="Les applications passent par Composio, dont la clé n'est pas configurée sur ce serveur (COMPOSIO_API_KEY). Les outils sur mesure restent disponibles dans l'onglet voisin." />
         ) : groups.length === 0 ? (
           <EmptyState icon={Plug} title="Aucun connecteur trouvé" description="Essayez une autre recherche ou un autre filtre." />
         ) : (

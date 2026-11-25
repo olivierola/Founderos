@@ -130,7 +130,7 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
   return (
     <div className={cn(serviceDashboardId && PAGE_PAD)}>
       <PageHeader
-        title="Outils customisés"
+        title="Outils sur mesure"
         description="Vos propres outils pour vos collaborateurs : des API (Argo CD, Vault, Grafana, une API maison, une spec OpenAPI) et des serveurs MCP. Sur vos URL, avec vos accès ; chaque appel est borné, approuvé quand il le faut, et journalisé."
         actions={view === "connectors" && canEdit ? (
           <>

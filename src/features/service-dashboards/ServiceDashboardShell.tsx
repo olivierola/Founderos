@@ -388,7 +388,7 @@ export function ServiceDashboardPage() {
 function ToolsTabs({ active, onSelect }: { active: "space" | "internal"; onSelect: (t: "space" | "internal") => void }) {
   return (
     <div className={cn("sticky top-0 z-10 flex gap-1 border-b border-border/60 bg-background pt-3", PAGE_PAD_X)}>
-      {([["space", "Applications"], ["internal", "Outils customisés"]] as const).map(([k, label]) => (
+      {([["space", "Applications"], ["internal", "Outils sur mesure"]] as const).map(([k, label]) => (
         <button
           key={k} type="button" onClick={() => onSelect(k)}
           className={cn(

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ORGS_ALL, wantsList } from "./landing";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRightIcon, CircleNotchIcon as Loader2, DotsThreeIcon, FolderIcon, GitBranchIcon,
+  ArrowRightIcon, CircleNotchIcon as Loader2, DotsThreeIcon, FolderIcon, KanbanIcon,
   PencilSimpleIcon, PlusIcon, RobotIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -57,18 +57,20 @@ export function ProjectsPage() {
 
   const projectIds = useMemo(() => (projects ?? []).map((p: ProjectRow) => p.id), [projects]);
   const { data: counts } = useQuery({
-    queryKey: ["project-counts-v2", [...projectIds].sort()],
+    queryKey: ["project-counts-v3", [...projectIds].sort()],
     enabled: projectIds.length > 0,
     queryFn: async () => {
-      const out: Record<string, { repos: number; agents: number }> = {};
+      const out: Record<string, { missions: number; agents: number }> = {};
       await Promise.all(
         projectIds.map(async (id) => {
-          const [{ count: repos }, { count: agents }, { count: publicAgents }] = await Promise.all([
-            supabase.from("repositories").select("id", { count: "exact", head: true }).eq("project_id", id),
+          // Les missions plutôt que les dépôts GitHub : ce qu'un projet accomplit,
+          // pas un détail technique.
+          const [{ count: missions }, { count: agents }, { count: publicAgents }] = await Promise.all([
+            supabase.from("pj_projects").select("id", { count: "exact", head: true }).eq("project_id", id).is("archived_at", null),
             supabase.from("internal_agents").select("id", { count: "exact", head: true }).eq("project_id", id).eq("is_archived", false),
             supabase.from("rag_agents").select("id", { count: "exact", head: true }).eq("project_id", id),
           ]);
-          out[id] = { repos: repos ?? 0, agents: (agents ?? 0) + (publicAgents ?? 0) };
+          out[id] = { missions: missions ?? 0, agents: (agents ?? 0) + (publicAgents ?? 0) };
         }),
       );
       return out;
@@ -176,8 +178,8 @@ export function ProjectsPage() {
                           <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.agents ?? "–"}</div>
                         </div>
                         <div className="rounded-xl bg-muted/50 px-3 py-2.5">
-                          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><GitBranchIcon className="h-3.5 w-3.5" /> Dépôts</div>
-                          <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.repos ?? "–"}</div>
+                          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><KanbanIcon className="h-3.5 w-3.5" /> Missions</div>
+                          <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.missions ?? "–"}</div>
                         </div>
                       </div>
 
