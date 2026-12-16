@@ -55,7 +55,7 @@ const STATUS: Array<{ value: string; label: string }> = [
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
-  public_agent: "Collaborateur public", crm: "CRM", form: "Formulaire", email: "E-mail", agent: "Agent",
+  public_agent: "Agent public", crm: "CRM", form: "Formulaire", email: "E-mail", agent: "Agent",
 };
 
 export function LeadBoardView({ board }: { board: LeadBoardDoc }) {

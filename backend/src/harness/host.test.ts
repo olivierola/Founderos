@@ -1,268 +1,141 @@
-// Phase 0 du harnais OpenCode (docs/harness-opencode) : l'hôte embarqué fait
-// un vrai tour d'agent contre une fausse passerelle compatible OpenAI — le
-// modèle appelle un outil FounderOS déclaré par plugin, puis répond.
+// L'hôte du moteur d'agents (docs/harness-claude-sdk) : le vrai sous-processus
+// Claude Code, la passerelle des modèles et une fausse connexion compatible
+// OpenAI. Le dossier de travail d'un agent, ses outils de fichiers qui n'en
+// sortent pas, et la reprise d'un run après un arrêt du backend.
 
 import "../test-env.ts";
 
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
-import { Plugin } from "@opencode/plugin";
-import { Schema } from "effect";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { RESTART_TEXT, sessionEngine } from "./agent-session.ts";
+import { startBridge, type Bridge } from "./bridge.ts";
+import { startChatTurn } from "./chat.ts";
+import { engineLoad, insideRoot, isSdkSessionId } from "./engine.ts";
 import { createHarness, safeSegment, type Harness } from "./host.ts";
+import type { HarnessAgent } from "./store.ts";
+import { fakeSupport, memoryStore, startFakeLlm, until, type FakeLlm } from "./testing.ts";
+import type { Kit } from "./toolkit/mcp.ts";
 
-// ── Fausse passerelle : chaque requête de chat consomme la réponse suivante ──
-type Turn = { text?: string; tools?: Array<{ id: string; name: string; args: Record<string, unknown> }> };
-let script: Turn[] = [];
-const requests: Array<Record<string, any>> = [];
+const AGENT: HarnessAgent = { id: "agent-host", name: "Hôte", workspace_id: "ws", project_id: "pj", harness: "claude-sdk" };
 
-const sse = (res: import("node:http").ServerResponse, chunks: unknown[]) => {
-  res.setHeader("Content-Type", "text/event-stream");
-  for (const c of chunks) res.write(`data: ${JSON.stringify(c)}\n\n`);
-  res.write("data: [DONE]\n\n");
-  res.end();
-};
-
-const gateway: Server = createServer((req, res) => {
-  let raw = "";
-  req.on("data", (c) => { raw += c; });
-  req.on("end", () => {
-    const body = raw ? JSON.parse(raw) : {};
-    // Les requêtes annexes (titre de la session) ne portent pas d’outils :
-    // elles reçoivent un titre, sans consommer le script du tour d’agent.
-    const annex = !Array.isArray(body.tools) || body.tools.length === 0;
-    if (!annex) requests.push(body);
-    const turn = annex ? { text: "Titre" } : script.shift() ?? { text: "fin" };
-    const base = { id: "chatcmpl-test", object: "chat.completion.chunk", created: 0, model: body.model };
-    const chunks: unknown[] = [];
-    if (turn.text) chunks.push({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: turn.text }, finish_reason: null }] });
-    (turn.tools ?? []).forEach((t, index) => {
-      chunks.push({
-        ...base,
-        choices: [{ index: 0, delta: { tool_calls: [{ index, id: t.id, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) } }] }, finish_reason: null }],
-      });
-    });
-    chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: turn.tools?.length ? "tool_calls" : "stop" }] });
-    chunks.push({ ...base, choices: [], usage: { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110 } });
-    if (body.stream) return sse(res, chunks);
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({
-      ...base, object: "chat.completion",
-      choices: [{ index: 0, message: { role: "assistant", content: turn.text ?? null }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 100, completion_tokens: 10, total_tokens: 110 },
-    }));
-  });
-});
-
-let baseUrl = "";
-let dataDir = "";
+let llm: FakeLlm;
+let dataDir: string;
 let host: Harness;
-const lookups: string[] = [];
-const sent: string[] = [];
-
-const founderos = Plugin.define({
-  id: "founderos-test",
-  setup: async (ctx) => {
-    await ctx.tool.transform((tools) => {
-      // Un outil à effet : il demande la permission avant d'agir. Selon les
-      // règles de la session, OpenCode laisse passer, refuse, ou pose la
-      // question (« ask ») et attend la réponse (permission.reply).
-      tools.add({
-        name: "founderos_send_email",
-        options: { codemode: false },
-        description: "Send an email to a client.",
-        input: Schema.Struct({ to: Schema.String, body: Schema.String }),
-        execute: async ({ to }, context) => {
-          await ctx.permission.assert({
-            sessionID: context.sessionID,
-            agent: context.agent,
-            action: "founderos.send_email",
-            resources: [to],
-            source: { type: "tool", messageID: context.messageID, id: context.id },
-          });
-          sent.push(to);
-          return { content: `E-mail envoyé à ${to}` };
-        },
-      });
-      tools.add({
-        name: "founderos_lookup_client",
-        // Appel direct par le modèle (par défaut : seulement via Code Mode).
-        options: { codemode: false },
-        description: "Look up a FounderOS client record by name and return its account manager.",
-        input: Schema.Struct({ name: Schema.String }),
-        execute: async ({ name }) => {
-          lookups.push(name);
-          return { content: `Client ${name} : responsable de compte = Léa Martin` };
-        },
-      });
-    });
-  },
-});
-
-/** Attend la fin de l'exécution d'une session (idle, réussite ou échec). */
-async function settle(h: Harness, sessionID: string, timeoutMs = 20_000): Promise<string[]> {
-  const seen: string[] = [];
-  const done = (async () => {
-    for await (const ev of h.opencode.events.subscribe()) {
-      const sid = (ev as { properties?: { sessionID?: string } }).properties?.sessionID
-        ?? (ev as { data?: { sessionID?: string } }).data?.sessionID;
-      if (sid && sid !== sessionID) continue;
-      seen.push(ev.type);
-      if (ev.type === "session.execution.succeeded" || ev.type === "session.execution.failed") return;
-    }
-  })();
-  await Promise.race([done, new Promise((r) => setTimeout(r, timeoutMs))]);
-  return seen;
-}
 
 before(async () => {
-  await new Promise<void>((r) => gateway.listen(0, "127.0.0.1", () => r()));
-  baseUrl = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}/v1`;
+  llm = await startFakeLlm();
   dataDir = await mkdtemp(path.join(os.tmpdir(), "founderos-harness-"));
-  host = await createHarness({
-    dataDir,
-    plugins: [founderos],
-    config: {
-      model: "fake/test-model",
-      providers: {
-        fake: {
-          package: "@opencode/ai/providers/openai-compatible",
-          settings: { baseURL: baseUrl, apiKey: "test" },
-          models: { "test-model": {} },
-        },
-      },
-    },
-  });
+  host = await createHarness({ dataDir });
 });
-
 after(async () => {
   await host?.close();
-  gateway.closeAllConnections?.();
-  gateway.close();
+  await llm?.close();
   await rm(dataDir, { recursive: true, force: true }).catch(() => {});
 });
+beforeEach(() => { llm.requests.length = 0; llm.script = []; llm.responder = undefined; });
 
-describe("harnais OpenCode embarqué (phase 0)", () => {
+/** Un pont et un agent de test sur un hôte. */
+function wire(h: Harness, mem: ReturnType<typeof memoryStore>, kit?: Kit) {
+  const agents = fakeSupport(llm.baseUrl, { name: "Hôte", kit: kit ?? null });
+  let bridge!: Bridge;
+  const { engine } = sessionEngine(h, agents, () => bridge);
+  bridge = startBridge(engine, mem.store, { liveIntervalMs: 10, cancelPollMs: 100 });
+  return { bridge, deps: { harness: h, store: mem.store, bridge, agents } };
+}
+
+describe("l'hôte du moteur d'agents", () => {
   it("un dossier d'agent ne sort jamais de agents/", async () => {
-    assert.equal(safeSegment("../../etc"), "etc");
-    const dir = await host.agentDir("agent-123");
-    assert.ok(dir.startsWith(path.join(host.dataDir, "agents")));
+    assert.equal(safeSegment("../../etc/passwd"), "etc_passwd");
+    assert.throws(() => safeSegment("../.."));
+    const dir = await host.agentDir("agent/../x");
+    assert.equal(path.dirname(dir), path.join(dataDir, "agents"));
   });
 
-  it("le modèle appelle un outil FounderOS, reçoit son résultat, puis répond", async () => {
-    script = [
-      { tools: [{ id: "call_1", name: "founderos_lookup_client", args: { name: "Acme" } }] },
-      { text: "Le responsable de compte d'Acme est Léa Martin." },
+  it("un chemin est dans le dossier, ou non", () => {
+    const root = path.join(dataDir, "agents", "a");
+    assert.equal(insideRoot(root, root, "notes.txt"), true);
+    assert.equal(insideRoot(root, root, path.join(root, "sous", "x.md")), true);
+    assert.equal(insideRoot(root, root, "../b/secret.txt"), false);
+    assert.equal(insideRoot(root, root, path.parse(root).root), false);
+    assert.equal(isSdkSessionId("ses_01HXYZ"), false, "un identifiant OpenCode n'est pas une session du SDK");
+    assert.equal(isSdkSessionId("3f2b6d4e-1a2b-4c3d-9e8f-0123456789ab"), true);
+  });
+
+  it("les outils de fichiers écrivent dans le dossier de l'agent, et nulle part ailleurs", async () => {
+    const mem = memoryStore({ agents: [AGENT], conversations: [{ id: "conv-f", agentId: AGENT.id }], messages: [{ conversationId: "conv-f", role: "user", content: "Prends des notes." }] });
+    const { bridge, deps } = wire(host, mem);
+    const dir = await host.agentDir(AGENT.id);
+    const outside = path.join(dataDir, "dehors.txt");
+    llm.script = [
+      { tools: [{ id: "f0", name: "open_lot", args: { lot: "fichiers" } }] },
+      { tools: [{ id: "f1", name: "Write", args: { file_path: outside, content: "fuite" } }] },
+      { tools: [{ id: "f2", name: "Write", args: { file_path: path.join(dir, "notes.txt"), content: "Acme : Léa Martin" } }] },
+      { text: "Notes prises." },
     ];
-    const directory = await host.agentDir("agent-test");
-    const session = await host.opencode.sessions.create({
-      location: { directory },
-      model: { id: "test-model", providerID: "fake" },
-      metadata: { agent_id: "agent-test", workspace_id: "ws-test" },
-    });
-    const waiting = settle(host, session.id);
-    await host.opencode.sessions.prompt({ sessionID: session.id, text: "Qui gère le client Acme ?" });
-    const events = await waiting;
-
-    assert.deepEqual(lookups, ["Acme"]);
-    assert.ok(events.includes("session.execution.succeeded"), `événements : ${events.join(", ")}`);
-    // Le deuxième appel au modèle porte le résultat de l'outil.
-    assert.equal(requests.length >= 2, true);
-    const toolMessage = (requests[1].messages as Array<{ role: string; content: unknown }>).find((m) => m.role === "tool");
-    assert.match(JSON.stringify(toolMessage?.content), /Léa Martin/);
-    // L'outil FounderOS figure dans les schémas envoyés au modèle.
-    assert.ok((requests[0].tools as Array<{ function: { name: string } }>).some((t) => t.function.name === "founderos_lookup_client"));
+    const out = await startChatTurn(deps, { agent: AGENT, conversationId: "conv-f" });
+    await bridge.settled(mem.conversations[0].sessionId!);
+    await bridge.stop();
+    assert.equal(mem.runs.find((r) => r.id === out.run_id)?.status, "succeeded");
+    assert.equal(await readFile(path.join(dir, "notes.txt"), "utf8"), "Acme : Léa Martin");
+    await assert.rejects(readFile(outside, "utf8"), "rien n'est écrit hors du dossier de l'agent");
+    const refused = mem.events.find((e) => e.kind === "tool_result" && e.payload.tool === "Write" && e.payload.ok === false);
+    assert.match(String(refused?.payload.preview), /Hors de ton dossier de travail/);
   });
 
-  it("une action sous approbation est refusée avec une consigne : l'outil ne part pas, le modèle reçoit la consigne", async () => {
-    requests.length = 0;
-    script = [
-      { tools: [{ id: "call_2", name: "founderos_send_email", args: { to: "client@acme.fr", body: "Devis" } }] },
-      { text: "Compris, je mets Paul en copie." },
-    ];
-    const directory = await host.agentDir("agent-test");
-    const session = await host.opencode.sessions.create({
-      location: { directory },
-      model: { id: "test-model", providerID: "fake" },
-      // La règle de l'agent : un envoi d'e-mail demande l'approbation.
-      permissions: [{ action: "founderos.send_email", resource: "*", effect: "ask" }],
-    });
-    const asked: string[] = [];
-    const approver = (async () => {
-      for await (const ev of host.opencode.events.subscribe()) {
-        if (ev.type !== "permission.asked") continue;
-        const req = (ev as { data: { id: string; sessionID: string; action: string } }).data;
-        if (req.sessionID !== session.id) continue;
-        asked.push(req.action);
-        await host.opencode.permission.reply({
-          sessionID: session.id, requestID: req.id, decision: "reject",
-          message: "Mets Paul en copie avant d'envoyer.",
-        });
-        return;
-      }
-    })();
-    const waiting = settle(host, session.id);
-    await host.opencode.sessions.prompt({ sessionID: session.id, text: "Envoie le devis à Acme." });
-    await waiting;
-    await Promise.race([approver, new Promise((r) => setTimeout(r, 1000))]);
-
-    assert.deepEqual(asked, ["founderos.send_email"]);
-    assert.deepEqual(sent, []);
-    const toolMessage = (requests[1]?.messages as Array<{ role: string; content: unknown }> | undefined)?.find((m) => m.role === "tool");
-    assert.match(JSON.stringify(toolMessage?.content), /Mets Paul en copie/);
-  });
-
-  it("un arrêt du backend pendant un outil : au redémarrage, la session reprend seule", async () => {
-    requests.length = 0;
+  it("un arrêt du backend pendant un outil : au redémarrage, le run reprend sa session et finit", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "founderos-harness-restart-"));
-    const config = {
-      model: "fake/test-model",
-      providers: { fake: { package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: baseUrl, apiKey: "test" }, models: { "test-model": {} } } },
-    };
-    // Premier processus : l'outil ne rend jamais la main (le backend s'arrête pendant).
     let started!: () => void;
     const toolStarted = new Promise<void>((r) => { started = r; });
-    const slow = Plugin.define({
-      id: "founderos-slow",
-      setup: async (ctx) => {
-        await ctx.tool.transform((tools) => {
-          tools.add({
-            name: "founderos_long_job",
-            options: { codemode: false },
-            description: "Run a long FounderOS job.",
-            input: Schema.Struct({ job: Schema.String }),
-            execute: async () => { started(); return await new Promise<{ content: string }>(() => {}); },
-          });
-        });
+    // Premier processus : l'outil ne rend jamais la main (le backend s'arrête pendant).
+    const kit: Kit = {
+      agentName: "Hôte", isOrchestrator: false, skills: [],
+      legacy: {
+        defs: [{ name: "web_search", description: "Search the web.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } }],
+        run: async () => { started(); return await new Promise<string>(() => {}); },
       },
-    });
-    script = [
-      { tools: [{ id: "call_3", name: "founderos_long_job", args: { job: "import" } }] },
-      { text: "Le travail a été interrompu ; je vérifie son état avant de le relancer." },
+    };
+    const mem = memoryStore({ agents: [AGENT], conversations: [{ id: "conv-r", agentId: AGENT.id }], messages: [{ conversationId: "conv-r", role: "user", content: "Lance la veille." }] });
+    llm.responder = (body) => (JSON.stringify(body.messages).includes("Le service a redémarré")
+      ? { text: "Je reprends : la recherche a été interrompue, je vérifie avant de la relancer." }
+      : undefined);
+    llm.script = [
+      { tools: [{ id: "r0", name: "open_lot", args: { lot: "web" } }] },
+      { tools: [{ id: "r1", name: "web", args: { action: "search", query: "Acme" } }] },
     ];
-    const first = await createHarness({ dataDir: dir, plugins: [slow], config });
-    const directory = await first.agentDir("agent-restart");
-    const session = await first.opencode.sessions.create({ location: { directory }, model: { id: "test-model", providerID: "fake" } });
-    await first.opencode.sessions.prompt({ sessionID: session.id, text: "Lance l'import." });
+    const first = await createHarness({ dataDir: dir });
+    const a = wire(first, mem, kit);
+    const out = await startChatTurn(a.deps, { agent: AGENT, conversationId: "conv-r" });
     await toolStarted;
+    // L'arrêt du backend : le pont d'abord (rien n'est clos), puis l'hôte.
+    await a.bridge.stop();
     await first.close();
+    assert.equal(mem.runs.find((r) => r.id === out.run_id)?.status, "running");
 
-    // Second processus, même dossier de données : la session revendiquée reprend.
-    const second = await createHarness({ dataDir: dir, plugins: [], config });
+    // Second processus, même dossier de données : le run encore « running » reprend sa session.
+    const second = await createHarness({ dataDir: dir });
     try {
-      const deadline = Date.now() + 20_000;
-      while (requests.length < 2 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
-      assert.equal(requests.length >= 2, true, "la session n'a pas repris");
-      // Le modèle apprend que l'appel a été interrompu : il ne le rejoue pas à l'aveugle.
-      const toolMessage = (requests[1].messages as Array<{ role: string; content: unknown }>).find((m) => m.role === "tool");
-      assert.match(JSON.stringify(toolMessage?.content), /interrupt/i);
+      const b = wire(second, mem, kit);
+      await until(() => mem.runs.find((r) => r.id === out.run_id)?.status !== "running", 30_000);
+      await b.bridge.stop();
+      const run = mem.runs.find((r) => r.id === out.run_id)!;
+      assert.equal(run.status, "succeeded", String(run.error_message ?? ""));
+      assert.match(String(run.final_output), /Je reprends/);
+      const resumed = llm.requests.find((r) => JSON.stringify(r.messages).includes("Le service a redémarré"))!;
+      assert.ok(resumed, "la session reprise a reçu la consigne de reprise");
+      assert.ok(RESTART_TEXT.includes("vérifie avant de la relancer"));
+      // L'historique d'avant l'arrêt est là : la demande et l'appel interrompu.
+      assert.match(JSON.stringify(resumed.messages), /Lance la veille/);
     } finally {
       await second.close();
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
+  });
+
+  it("les places du moteur sont rendues à la fin des sessions", async () => {
+    await until(() => engineLoad().running === 0 || host.sessions.size > 0, 15_000);
+    assert.equal(engineLoad().waiting, 0);
   });
 });

@@ -1,5 +1,5 @@
 // /functions/v1/internal-agent-run : l'URL que le front, les passerelles et les
-// appelants internes utilisent depuis toujours, servie par le harnais OpenCode.
+// appelants internes utilisent depuis toujours, servie par le harnais (Claude Agent SDK).
 // L'ancien moteur n'existe plus ; tous les modes passent ici.
 //
 //   chat                 { agent_id, conversation_id, model? }  → un tour (runs.ts)
@@ -55,7 +55,7 @@ export function harnessRouter(runtime: () => HarnessRuntime | null): Router {
     };
 
     try {
-      if (mode === "tick") return res.json({ ok: true, skipped: true, reason: "le harnais OpenCode n'utilise plus de ticks" });
+      if (mode === "tick") return res.json({ ok: true, skipped: true, reason: "le harnais n'utilise plus de ticks" });
 
       if (mode === "room_advance") {
         const tickSecret = process.env.AGENT_TICK_SECRET ?? "";
@@ -93,7 +93,7 @@ export function harnessRouter(runtime: () => HarnessRuntime | null): Router {
         return res.status(400).json({ error: mode ? `mode inconnu : ${mode}` : "Missing agent_id or mode" });
       }
       const rt = runtime();
-      if (!rt) return res.status(503).json({ error: "le moteur d'agents (harnais OpenCode) n'est pas démarré" });
+      if (!rt) return res.status(503).json({ error: "le moteur d'agents (Claude Agent SDK) n'est pas démarré" });
       const agentId = typeof body.agent_id === "string" ? body.agent_id : "";
       if (!agentId) return res.status(400).json({ error: "Missing agent_id or mode" });
       const agent = await rt.store.agent(agentId).catch(quietAs("harness/route", null));

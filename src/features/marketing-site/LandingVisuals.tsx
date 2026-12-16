@@ -41,7 +41,7 @@ const TILE = "var(--vz-tile)";
 function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`relative aspect-[4/4.5] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-black ${className}`}
+      className={`relative aspect-[4/4.5] w-full overflow-hidden rounded-xl border border-[color:var(--vx-line)] bg-[color:var(--vx-page)] ${className}`}
     >
       {children}
     </div>
@@ -72,8 +72,8 @@ function Chip({
         <Icon className="h-3.5 w-3.5" style={{ color: NEON }} />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[11.5px] font-medium leading-tight text-white">{title}</span>
-        {sub && <span className="block truncate text-[9.5px] leading-tight text-white/40">{sub}</span>}
+        <span className="block truncate text-[11.5px] font-medium leading-tight text-[color:var(--vx-text)]">{title}</span>
+        {sub && <span className="block truncate text-[9.5px] leading-tight text-[color:var(--vx-quiet)]">{sub}</span>}
       </span>
     </div>
   );
@@ -116,9 +116,9 @@ export function ReadinessScan() {
                   className="flex flex-col items-center gap-1 rounded-lg border px-1.5 py-2"
                   style={{ borderColor: "rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.02)" }}
                 >
-                  <Icon className="h-3.5 w-3.5 text-white/70" />
-                  <span className="text-[8.5px] leading-none text-white/70">{m.name}</span>
-                  <span className="rounded border border-white/[0.12] px-1 text-[7.5px] leading-[1.4] text-white/50">
+                  <Icon className="h-3.5 w-3.5 text-[color:var(--vx-muted)]" />
+                  <span className="text-[8.5px] leading-none text-[color:var(--vx-muted)]">{m.name}</span>
+                  <span className="rounded border border-[color:var(--vx-line)] px-1 text-[7.5px] leading-[1.4] text-[color:var(--vx-quiet)]">
                     {m.level}
                   </span>
                 </div>
@@ -138,19 +138,19 @@ export function ReadinessScan() {
         >
           <div className="mb-2 flex items-center gap-1.5">
             <BarChart3 className="h-3 w-3" style={{ color: NEON }} />
-            <span className="text-[9.5px] text-white/70">Maturity Snapshot</span>
+            <span className="text-[9.5px] text-[color:var(--vx-muted)]">Maturity Snapshot</span>
           </div>
           <div className="space-y-1.5">
             {SNAPSHOT.map((s) => (
               <div key={s.name} className="flex items-center gap-2">
-                <span className="w-14 shrink-0 text-[8px] text-white/45">{s.name}</span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                <span className="w-14 shrink-0 text-[8px] text-[color:var(--vx-quiet)]">{s.name}</span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color:var(--vx-fill)]">
                   <span
                     className="block h-full rounded-full"
                     style={{ width: `${s.pct}%`, background: `linear-gradient(90deg, ${ACCENT}, ${NEON})` }}
                   />
                 </span>
-                <span className="rounded border border-white/[0.12] px-1 text-[7.5px] leading-[1.4] text-white/50">
+                <span className="rounded border border-[color:var(--vx-line)] px-1 text-[7.5px] leading-[1.4] text-[color:var(--vx-quiet)]">
                   {s.level}
                 </span>
               </div>
@@ -159,111 +159,6 @@ export function ReadinessScan() {
         </div>
       </div>
     </Panel>
-  );
-}
-
-/* ══ 2. Secured agents — concentric governance shield ═══════════════════════ */
-const RINGS = [
-  { label: "Identity", icon: User },
-  { label: "Network", icon: Globe },
-  { label: "Data", icon: Database },
-  { label: "Policy", icon: ShieldCheck },
-  { label: "Audit", icon: ClipboardCheck },
-];
-
-/* A flat-top shield inset by `i` steps, in a 500 × 700 viewBox. The sides run
-   straight down then angle in to a shared apex — an angular chevron, not the
-   rounded U a quadratic curve gives. */
-function shieldPath(i: number) {
-  const left = 40 + i * 46;
-  const right = 460 - i * 46;
-  const top = 40 + i * 62;
-  const apexY = 646 - i * 12;
-  const shoulder = top + (apexY - top) * 0.42;
-  const r = 14;
-  return [
-    `M ${left + r} ${top}`,
-    `H ${right - r}`,
-    `A ${r} ${r} 0 0 1 ${right} ${top + r}`,
-    `V ${shoulder}`,
-    `L 250 ${apexY}`,
-    `L ${left} ${shoulder}`,
-    `V ${top + r}`,
-    `A ${r} ${r} 0 0 1 ${left + r} ${top}`,
-    "Z",
-  ].join(" ");
-}
-
-export function SecurityShield({
-  dense = false,
-  className = "w-full max-w-[330px]",
-}: {
-  dense?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={`relative mx-auto aspect-[500/700] ${className}`}>
-      <svg viewBox="0 0 500 700" className="absolute inset-0 h-full w-full" aria-hidden>
-        <defs>
-          <radialGradient id="ampCore" cx="50%" cy="45%" r="60%">
-            <stop offset="0%" stopColor="#dff1ff" />
-            <stop offset="45%" stopColor={NEON} />
-            <stop offset="100%" stopColor={ACCENT} />
-          </radialGradient>
-        </defs>
-        {RINGS.map((_, i) => (
-          <path
-            key={i}
-            d={shieldPath(i)}
-            fill="none"
-            stroke={NEON}
-            strokeWidth={2.6}
-            strokeLinejoin="round"
-            // The pulse runs outside-in: the outer ring lights first.
-            className="amp-neon amp-ring"
-            style={{ animationDelay: `${i * 0.26}s` }}
-          />
-        ))}
-        {/* Core sitting just above the shared apex */}
-        <circle cx="250" cy="470" r="34" fill="url(#ampCore)" opacity="0.95" />
-        <circle cx="250" cy="470" r="50" fill="none" stroke={NEON} strokeWidth="0.9" strokeOpacity="0.3" />
-      </svg>
-
-      {/* Ring labels punched through the strokes */}
-      {RINGS.map((r, i) => {
-        const Icon = r.icon;
-        const top = ((40 + i * 62) / 700) * 100;
-        return (
-          <div
-            key={r.label}
-            className="absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 bg-black px-2"
-            style={{ top: `${top}%` }}
-          >
-            <Icon className="h-3 w-3 text-white/70" />
-            <span className="text-[10px] leading-none text-white/80">{r.label}</span>
-          </div>
-        );
-      })}
-
-      {/* Audit trail */}
-      {!dense && (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5">
-          <div className="flex items-center gap-2.5">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span
-                key={i}
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  background: i === 4 ? "#fff" : NEON,
-                  boxShadow: `0 0 ${i === 4 ? 10 : 5}px ${i === 4 ? "#fff" : NEON}`,
-                }}
-              />
-            ))}
-          </div>
-          <span className="text-[9px] text-white/45">Audit Trail</span>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -305,8 +200,8 @@ export function FoundationFlow() {
           className="flex items-center rounded-lg border px-3 py-2.5"
           style={{ borderColor: ACCENT, background: "rgba(0,0,0,0.6)" }}
         >
-          <span className="text-[12px] text-white/90">Schedule We</span>
-          <span className="ml-px h-3.5 w-px animate-pulse bg-white" />
+          <span className="text-[12px] text-[color:var(--vx-text)]">Schedule We</span>
+          <span className="ml-px h-3.5 w-px animate-pulse bg-[color:var(--vx-inv)]" />
         </div>
 
         <div
@@ -329,7 +224,7 @@ export function FoundationFlow() {
                 >
                   <Icon className="h-3.5 w-3.5" style={{ color: r.tint }} />
                 </span>
-                <span className="text-[11.5px] text-white/85">{r.label}</span>
+                <span className="text-[11.5px] text-[color:var(--vx-text)]">{r.label}</span>
               </div>
             );
           })}
@@ -380,7 +275,7 @@ export function AdoptionGrid() {
                 >
                   <User className="h-4 w-4" style={{ color: s.champion ? NEON : "rgba(255,255,255,0.45)" }} />
                   <span
-                    className="absolute -bottom-1 flex h-3.5 w-3.5 items-center justify-center rounded border bg-black"
+                    className="absolute -bottom-1 flex h-3.5 w-3.5 items-center justify-center rounded border bg-[color:var(--vx-page)]"
                     style={{ borderColor: s.champion ? LINE : "rgba(255,255,255,0.12)" }}
                   >
                     <Badge className="h-2 w-2" style={{ color: s.champion ? NEON : "rgba(255,255,255,0.4)" }} />
@@ -395,7 +290,7 @@ export function AdoptionGrid() {
             className="flex h-full w-8 shrink-0 flex-col gap-1 rounded-lg border p-1"
             style={{ borderColor: "rgba(255,255,255,0.09)" }}
           >
-            <span className="text-center text-[7px] leading-none text-white/40">Adopt.</span>
+            <span className="text-center text-[7px] leading-none text-[color:var(--vx-quiet)]">Adopt.</span>
             {[0.95, 0.75, 1, 0.5, 0.28, 0.14, 0.08, 0.05].map((o, i) => (
               <span
                 key={i}
@@ -448,8 +343,8 @@ export function GovernanceCloud() {
                   animationDelay: `${i * 0.26}s`,
                 }}
               >
-                <Icon className="h-3 w-3 shrink-0 text-white/60" />
-                <span className="min-w-0 flex-1 truncate text-[9.5px] text-white/80">{c.label}</span>
+                <Icon className="h-3 w-3 shrink-0 text-[color:var(--vx-muted)]" />
+                <span className="min-w-0 flex-1 truncate text-[9.5px] text-[color:var(--vx-text)]">{c.label}</span>
                 <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
               </div>
             );
@@ -488,7 +383,7 @@ export function ManagedRun() {
           className="w-full rounded-xl border p-2"
           style={{ borderColor: "rgba(255,255,255,0.1)" }}
         >
-          <div className="mb-1.5 text-center text-[8px] uppercase tracking-[0.16em] text-white/40">Team</div>
+          <div className="mb-1.5 text-center text-[8px] uppercase tracking-[0.16em] text-[color:var(--vx-quiet)]">Team</div>
           <div className="grid grid-cols-3 gap-1.5">
             {TEAM.map((t) => {
               const Icon = t.icon;
@@ -503,7 +398,7 @@ export function ManagedRun() {
                   }}
                 >
                   <Icon className="h-3.5 w-3.5" style={{ color: t.on ? NEON : "rgba(255,255,255,0.6)" }} />
-                  <span className="text-[8px] text-white/65">{t.label}</span>
+                  <span className="text-[8px] text-[color:var(--vx-muted)]">{t.label}</span>
                   <span
                     className="h-1 w-1 rounded-full"
                     style={{ background: t.on ? "var(--vz-accent)" : "rgba(255,255,255,0.25)" }}
@@ -529,9 +424,9 @@ export function ManagedRun() {
                 className="amp-seq flex items-center gap-1.5"
                 style={{ animationDelay: `${i * 0.5}s` }}
               >
-                {i > 0 && <span className="mr-1.5 h-1 w-1 rounded-full bg-white/25" />}
+                {i > 0 && <span className="mr-1.5 h-1 w-1 rounded-full bg-[color:var(--vx-fill-3)]" />}
                 <Icon className="h-3 w-3" style={{ color: NEON }} />
-                <span className="text-[8.5px] text-white/70">{l.label}</span>
+                <span className="text-[8.5px] text-[color:var(--vx-muted)]">{l.label}</span>
               </span>
             );
           })}
@@ -541,87 +436,3 @@ export function ManagedRun() {
   );
 }
 
-/* ══ Challenge illustrations — flat, on the light band ══════════════════════ */
-const INK = "#102a3f";
-const TEAL = "#3f8f8c";
-
-export function ShadowAiArt() {
-  return (
-    <svg viewBox="0 0 240 180" className="h-full w-full" role="img" aria-label="A cracked wall with a chat bubble">
-      {/* wall */}
-      <rect x="46" y="86" width="148" height="76" rx="3" fill={INK} />
-      <g stroke="#fff" strokeOpacity="0.14" strokeWidth="2">
-        <path d="M46 111h148M46 137h148M84 86v25M150 86v25M64 111v26M120 111v26M176 111v26M100 137v25M160 137v25" />
-      </g>
-      {/* crack */}
-      <path d="M118 86l-6 18 10 10-8 16 7 12-5 20" stroke="#fff" strokeOpacity="0.55" strokeWidth="2.5" fill="none" />
-      {/* bubble */}
-      <ellipse cx="112" cy="62" rx="38" ry="25" fill={ACCENT} opacity="0.85" />
-      <path d="M96 82l-6 16 20-11z" fill={ACCENT} opacity="0.85" />
-      <g fill="#fff">
-        <circle cx="99" cy="62" r="4" />
-        <circle cx="112" cy="62" r="4" />
-        <circle cx="125" cy="62" r="4" />
-      </g>
-      {/* leak */}
-      <circle cx="158" cy="52" r="7" fill={TEAL} className="amp-float" style={{ animationDelay: "0.2s" }} />
-      <circle cx="176" cy="34" r="5" fill={TEAL} opacity="0.65" className="amp-float" style={{ animationDelay: "1.1s" }} />
-      <path d="M150 60l-8 6" stroke={TEAL} strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function NoFoundationArt() {
-  return (
-    <svg viewBox="0 0 240 180" className="h-full w-full" role="img" aria-label="A star balanced on a collapsing platform">
-      <path d="M60 132h58l6-20 14 20h42v30H60z" fill={INK} />
-      <path d="M118 132l6-20 14 20" fill="none" stroke="#fff" strokeOpacity="0.5" strokeWidth="2.5" />
-      <circle cx="120" cy="58" r="30" fill={ACCENT} opacity="0.9" />
-      <path d="M120 40l6.6 13.4 14.8 2.1-10.7 10.4 2.5 14.7-13.2-7-13.2 7 2.5-14.7-10.7-10.4 14.8-2.1z" fill={TEAL} />
-      <circle cx="162" cy="42" r="13" fill={ACCENT} />
-      <path d="M162 35v9" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="162" cy="49" r="2" fill="#fff" />
-      <path
-        className="amp-crawl"
-        d="M108 92l-6 8M100 106l-5 7"
-        stroke={TEAL}
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray="1 7"
-      />
-    </svg>
-  );
-}
-
-export function NoGovernanceArt() {
-  return (
-    <svg viewBox="0 0 240 180" className="h-full w-full" role="img" aria-label="A bot surrounded by question marks">
-      <rect x="88" y="72" width="64" height="44" rx="10" fill={INK} />
-      <circle cx="106" cy="94" r="7" fill={TEAL} />
-      <circle cx="134" cy="94" r="7" fill={TEAL} />
-      <g className="amp-crawl" stroke="#9b8ea3" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 8">
-        <path d="M92 76L66 50M148 76l26-26M120 118v22" />
-      </g>
-      {[
-        { x: 58, y: 42 },
-        { x: 182, y: 42 },
-        { x: 120, y: 152 },
-      ].map((p) => (
-        <g key={`${p.x}-${p.y}`}>
-          <circle cx={p.x} cy={p.y} r="17" fill={ACCENT} />
-          <text
-            x={p.x}
-            y={p.y + 7}
-            textAnchor="middle"
-            fill="#fff"
-            fontSize="20"
-            fontWeight="700"
-            fontFamily="Geist, sans-serif"
-          >
-            ?
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}

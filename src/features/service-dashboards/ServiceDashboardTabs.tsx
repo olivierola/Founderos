@@ -1,5 +1,5 @@
 import { AgentAvatarTab } from "@/features/internal-agents/AgentAvatarTab";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CircleNotchIcon as Loader2, XIcon as X } from "@phosphor-icons/react";
@@ -16,6 +16,10 @@ import {
 import { AgentHome } from "./AgentHome";
 import { DashboardsPage } from "@/features/agent-dashboards/DashboardsPage";
 import { rememberAgentView } from "./agentView";
+import type { MeetingSettingsValue } from "@/features/meetings/api";
+
+// Chargée à la demande : la page des réunions n'est pas dans le paquet principal.
+const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage").then((m) => ({ default: m.MeetingsPage })));
 import { Button } from "@/components/ui/button";
 import { ChromeButton } from "@/components/ui/chrome-button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +39,7 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { useResizableWidth } from "@/hooks/useResizableWidth";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_PAD_X, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useAssistant } from "@/lib/assistant-context";
 import {
   ChatTab, SettingsTab,
@@ -58,7 +62,6 @@ import { AssetsHub } from "./AssetsHub";
 import { useWorkbench } from "./workbench";
 import { MemoryGraph } from "./MemoryGraph";
 import { KnowledgeGraph } from "./KnowledgeGraph";
-import { MemoryList } from "./MemoryList";
 import { CatalogCard, type CatalogStatus } from "./CatalogCard";
 import { useCollaboratorInbox, type InboxItem } from "./CollaboratorInbox";
 import { GetStartedCard } from "./GetStarted";
@@ -296,7 +299,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
         // passée, la table n'existe pas, et cela doit coûter un badge — pas
         // tout le roster.
         supabase.from("pj_issue_agents").select("agent_id").in("agent_id", ids),
-        // Ses lots de ressources (0291, seul accès depuis 0310) : sans lot, un
+        // Ses sets d'outils (0291, seul accès depuis 0310) : sans set, un
         // collaborateur n'a que les outils de base, et la carte doit le dire.
         supabase.from("agent_resource_pools").select("agent_id").in("agent_id", ids),
       ]);
@@ -355,8 +358,9 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
   return (
     <div className={cn(PAGE_PAD, "min-h-full")}>
       <div>
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <h1 className={PAGE_TITLE}>Collaborateurs</h1>
+        <div className={`${HEADER_SWARM} mb-6 flex flex-wrap items-center gap-3`}>
+          <HeaderSwarm />
+          <h1 className={PAGE_TITLE}>Agents</h1>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" onClick={() => setCreatingFolder(true)} className="rounded-full">
               <FolderPlusIcon className="mr-1.5 h-3.5 w-3.5" /> Dossier
@@ -367,22 +371,22 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
               <DropdownMenuTrigger asChild>
                 <ChromeButton>
                   <RocketLaunchIcon weight="fill" className="h-4 w-4" />
-                  Déployer un collaborateur
+                  Créer un agent
                 </ChromeButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Type de collaborateur</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Type d'agent</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => navigate(`${sbase}/agents/new`)}>
                   <RobotIcon className="mr-2 h-4 w-4" />
                   <span className="min-w-0">
-                    <span className="block text-sm">Collaborateur interne</span>
+                    <span className="block text-sm">Agent interne</span>
                     <span className="block text-[11px] text-muted-foreground">Travaille pour l'équipe de ce service.</span>
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate(`${sbase}/agents/new?type=public`)}>
                   <GlobeIcon className="mr-2 h-4 w-4" />
                   <span className="min-w-0">
-                    <span className="block text-sm">Collaborateur public</span>
+                    <span className="block text-sm">Agent public</span>
                     <span className="block text-[11px] text-muted-foreground">Face client, nourri par une base de connaissances.</span>
                   </span>
                 </DropdownMenuItem>
@@ -406,7 +410,7 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                 {blocking.length} demande{blocking.length > 1 ? "s" : ""} vous attend{blocking.length > 1 ? "ent" : ""}
               </span>
               <span className="text-muted-foreground">
-                {" "}({summarizeBlocking(blocking)}). Vos collaborateurs ne peuvent pas avancer sans vous.
+                {" "}({summarizeBlocking(blocking)}). Vos agents ne peuvent pas avancer sans vous.
               </span>
             </div>
             <Button size="sm" className="rounded-md" onClick={() => navigate(`${sbase}/projects/inbox`)}>
@@ -434,21 +438,21 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
           : error ? (
             <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-6 text-center">
               <WarningIcon className="mx-auto mb-2 h-6 w-6 text-destructive" />
-              <div className="text-sm font-medium">Impossible de charger les collaborateurs</div>
+              <div className="text-sm font-medium">Impossible de charger les agents</div>
               <div className="mt-1 text-xs text-muted-foreground">{error instanceof Error ? error.message : "Erreur inconnue"}</div>
             </div>
           )
           : (agents ?? []).length === 0 && (publicAgents ?? []).length === 0 && embedded.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-10 text-center">
               <RobotIcon className="mx-auto mb-2 h-7 w-7 text-muted-foreground/60" />
-              <div className="text-sm font-medium">Aucun collaborateur dans ce service</div>
+              <div className="text-sm font-medium">Aucun agent dans ce service</div>
               <div className="mt-1 text-xs text-muted-foreground">Créez-en un ou partez d'un template.</div>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <Button size="sm" className="rounded-md" onClick={() => navigate(`${sbase}/agents/new`)}>
-                  <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Collaborateur interne
+                  <PlusIcon className="mr-1.5 h-3.5 w-3.5" /> Agent interne
                 </Button>
                 <Button size="sm" variant="outline" className="rounded-md" onClick={() => navigate(`${sbase}/agents/new?type=public`)}>
-                  <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Collaborateur public
+                  <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Agent public
                 </Button>
               </div>
             </div>
@@ -474,12 +478,12 @@ export function AgentsTab({ dashboardId }: { dashboardId: string }) {
                   onOpen={(id) => navigate(`${sbase}/agent/${id}`)}
                   onMove={move}
                   onEditFolder={() => setEditing(f)}
-                  emptyHint="Vide. Rangez-y un collaborateur depuis le menu ⋯ de sa carte."
+                  emptyHint="Vide. Rangez-y un agent depuis le menu ⋯ de sa carte."
                 />
               ))}
               {unfiled.length > 0 && (
                 <AgentGallery
-                  title={(folders ?? []).length > 0 ? "Sans dossier" : "All"}
+                  title={(folders ?? []).length > 0 ? "Sans dossier" : "Tous"}
                   agents={unfiled}
                   counts={countMap} countsLoaded={!!counts}
                   activity={activity}
@@ -528,7 +532,7 @@ function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activi
   agents: DashboardAgent[];
   /** agentId → { tools, skills, work, pools }, fetched once for the whole roster. */
   counts: Map<string, { tools: number; skills: number; work: number; pools: number; slugs: string[] }>;
-  /** Les comptes sont arrivés : avant, l'absence de lot ne veut rien dire. */
+  /** Les comptes sont arrivés : avant, l'absence de set ne veut rien dire. */
   countsLoaded?: boolean;
   /** agentId → what it did this week, fetched once for the whole roster. */
   activity: Map<string, RosterActivity> | undefined;
@@ -619,7 +623,7 @@ function AgentGallery({ title, dot, agents, counts, countsLoaded = false, activi
                   ? [{
                     label: "outils de base",
                     tone: "warn" as const,
-                    title: "Aucun lot de ressources : ce collaborateur n'a que les outils de base. Donnez-lui un lot dans Ressources › Lots.",
+                    title: "Aucun profil d'accès : cet agent n'a que les outils de base. Donnez-lui-en un dans Accès.",
                   }]
                   : []),
                 ...(c?.work
@@ -690,7 +694,7 @@ function PublicAgentGallery({ agents, dashboardId, onOpen }: {
   return (
     <section>
       <h2 className="mb-5 flex items-center gap-2 text-[19px] font-semibold tracking-tight">
-        Collaborateurs publics
+        Agents publics
         <span className="text-[15px] font-normal text-muted-foreground">{agents.length}</span>
         <CaretRightIcon className="h-4 w-4 text-muted-foreground" />
       </h2>
@@ -735,7 +739,7 @@ function PublicAgentGallery({ agents, dashboardId, onOpen }: {
               tools={c?.sources ?? null}
               extras={c?.convos ?? null}
               badges={[
-                { label: "public", tone: "auth", title: "Collaborateur public, face client" },
+                { label: "public", tone: "auth", title: "Agent public, face client" },
                 { label: a.enabled ? "live" : "disabled", tone: "key", title: "État de publication" },
               ]}
               meta={new Date(a.created_at).toISOString().slice(0, 10)}
@@ -791,7 +795,7 @@ function FolderDialog({ open, folder, onClose, onSave, onDelete }: {
               <Button
                 variant="ghost" className="mr-auto text-destructive hover:text-destructive"
                 onClick={async () => {
-                  if (!(await confirm("Supprimer ce dossier ? Ses collaborateurs ne sont pas supprimés, ils sortent du dossier."))) return;
+                  if (!(await confirm("Supprimer ce dossier ? Ses agents ne sont pas supprimés, ils sortent du dossier."))) return;
                   setBusy(true);
                   try { await onDelete(); onClose(); } finally { setBusy(false); }
                 }}
@@ -834,7 +838,7 @@ const AGENT_DETAIL_TABS: { key: AgentDetailTab; label: string; icon: any }[] = [
   { key: "avatar", label: "Avatar", icon: SmileyIcon },
   { key: "instructions", label: "Fichiers", icon: FileTextIcon },
   { key: "connectors", label: "Ressources", icon: PlugsConnectedIcon },
-  { key: "automations", label: "Automatisations", icon: FlowArrowIcon },
+  { key: "automations", label: "Routines", icon: FlowArrowIcon },
   { key: "autonomy", label: "Autonomie", icon: ShieldCheckIcon },
 ];
 
@@ -884,6 +888,16 @@ export function AgentDetailInDashboard({ dashboardId, agentId }: { dashboardId: 
       <DashboardsPage serviceId={dashboardId} workspaceId={workspaceId} projectId={projectId}
         sbase={`/app/${workspaceSlug}/${projectSlug}/service/${dashboardId}`}
         agent={agent ? { id: agent.id, name: agent.name } : { id: agentId, name: "cet agent" }} />
+    );
+  }
+  // Ses réunions (Teams, Meet, Zoom, salle d'essai) : features/meetings.
+  if (params.get("view") === "meetings") {
+    if (!agent) return null;
+    const a = agent as InternalAgent & { meeting_enabled?: boolean; meeting_settings?: MeetingSettingsValue | null };
+    return (
+      <Suspense fallback={null}>
+        <MeetingsPage agent={{ id: a.id, name: a.name, meeting_enabled: a.meeting_enabled, meeting_settings: a.meeting_settings ?? null }} />
+      </Suspense>
     );
   }
   const chat = params.get("view") === "chat" || params.has("c") || params.has("t");
@@ -974,7 +988,7 @@ function AgentChatInDashboard({ dashboardId, agentId }: { dashboardId: string; a
             }}
             headerLeading={wb ? undefined : (
               <div className="flex h-9 items-center gap-2 rounded-full border border-border/60 bg-background/70 px-2.5 shadow-sm backdrop-blur">
-                <button onClick={() => navigate(`${sbase}/agent/${agentId}`)} className="rounded-full p-0.5 text-muted-foreground hover:text-foreground" title="Tableau de bord du collaborateur"><ArrowLeftIcon className="h-3.5 w-3.5" /></button>
+                <button onClick={() => navigate(`${sbase}/agent/${agentId}`)} className="rounded-full p-0.5 text-muted-foreground hover:text-foreground" title="Tableau de bord de l'agent"><ArrowLeftIcon className="h-3.5 w-3.5" /></button>
                 <AgentIdentity style={agent.avatar_style ?? "orb"} url={agent.avatar_url} seed={agent.name} size={22} rounded="rounded-full" />
                 <span className="max-w-[160px] truncate text-xs font-semibold leading-tight">{agent.name}</span>
               </div>
@@ -986,7 +1000,7 @@ function AgentChatInDashboard({ dashboardId, agentId }: { dashboardId: string; a
               <div className="flex h-9 items-center gap-0.5 rounded-full border border-border/60 bg-background/70 px-1 shadow-sm backdrop-blur">
                 <button
                   onClick={() => navigate(`${sbase}/agent/${agent.id}`)}
-                  title="Tableau de bord du collaborateur"
+                  title="Tableau de bord de l'agent"
                   className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <SquaresFourIcon className="h-4 w-4" />
@@ -1010,12 +1024,12 @@ function AgentChatInDashboard({ dashboardId, agentId }: { dashboardId: string; a
               <div className="flex h-9 items-center gap-0.5 rounded-full border border-border/60 bg-background/70 px-1 shadow-sm backdrop-blur">
                 {/* What it is working on, live. */}
                 <SidePanelToggle
-                  icon={ListChecksIcon} title="Tâches du collaborateur"
+                  icon={ListChecksIcon} title="Tâches de l'agent"
                   active={side === "tasks"} onClick={() => setSide((s) => (s === "tasks" ? null : "tasks"))}
                 />
                 {/* How well it does its job. */}
                 <SidePanelToggle
-                  icon={ChartBarIcon} title="Évaluation du collaborateur"
+                  icon={ChartBarIcon} title="Évaluation de l'agent"
                   active={side === "evaluation"} onClick={() => setSide((s) => (s === "evaluation" ? null : "evaluation"))}
                 />
                 {/* Conversational configuration: opens the assistant on this
@@ -1030,7 +1044,7 @@ function AgentChatInDashboard({ dashboardId, agentId }: { dashboardId: string; a
                 </button>
                 <button
                   onClick={() => navigate(`${sbase}/agent-config/${agent.id}`)}
-                  title="Configuration du collaborateur"
+                  title="Configuration de l'agent"
                   className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <GearSixIcon className="h-4 w-4" />
@@ -1338,7 +1352,7 @@ export function SchedulesTab({ dashboardId, workspaceId, projectId }: {
   }
 
   if (agentIds.length === 0)
-    return <div className="p-6"><Empty icon={CalendarDotsIcon} title="Aucun collaborateur dans ce service" hint="Ajoutez d'abord un collaborateur pour lui planifier des tâches récurrentes." /></div>;
+    return <div className="p-6"><Empty icon={CalendarDotsIcon} title="Aucun agent dans ce service" hint="Ajoutez d'abord un agent pour lui planifier des tâches récurrentes." /></div>;
 
   const rows = missions ?? [];
   const activeCount = rows.filter((m) => m.status === "active").length;
@@ -1347,10 +1361,11 @@ export function SchedulesTab({ dashboardId, workspaceId, projectId }: {
 
   return (
     <div className={cn(PAGE_PAD, "space-y-5")}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`${HEADER_SWARM} flex flex-wrap items-start justify-between gap-3`}>
+        <HeaderSwarm />
         <div>
           <h1 className={cn(PAGE_TITLE, "flex items-center gap-2")}><ClockCountdownIcon className="h-5 w-5 text-amber-500" /> Planifications</h1>
-          <p className={cn(PAGE_SUB, "max-w-xl")}>Faites tourner des missions d'collaborateurs automatiquement, à la cadence de votre choix, rapports récurrents, veilles, nettoyages… Le collaborateur exécute la mission et livre ses résultats.</p>
+          <p className={cn(PAGE_SUB, "max-w-xl")}>Faites tourner des missions d'agents automatiquement, à la cadence de votre choix, rapports récurrents, veilles, nettoyages… L'agent exécute la mission et livre ses résultats.</p>
         </div>
         <Button onClick={() => setEditing("new")}><PlusIcon className="mr-1.5 h-4 w-4" /> Nouvelle planification</Button>
       </div>
@@ -1398,7 +1413,7 @@ export function SchedulesTab({ dashboardId, workspaceId, projectId }: {
       />
 
       {isLoading ? <Centered /> : rows.length === 0 ? (
-        <Empty icon={CalendarDotsIcon} title="Aucune tâche planifiée" hint="Créez une planification pour qu'un collaborateur exécute une mission à intervalle régulier." />
+        <Empty icon={CalendarDotsIcon} title="Aucune tâche planifiée" hint="Créez une planification pour qu'un agent exécute une mission à intervalle régulier." />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {rows.map((m) => {
@@ -1454,7 +1469,7 @@ export function SchedulesTab({ dashboardId, workspaceId, projectId }: {
 
                 {missionOff && (
                   <div className="mt-2 inline-flex items-center gap-1 self-start rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-600 dark:text-amber-400">
-                    <WarningIcon className="h-3 w-3" /> Missions désactivées sur ce collaborateur, activez-les dans ses réglages.
+                    <WarningIcon className="h-3 w-3" /> Missions désactivées sur cet agent, activez-les dans ses réglages.
                   </div>
                 )}
               </div>
@@ -1566,9 +1581,9 @@ function ScheduleEditor({ existing, agents, workspaceId, projectId, onClose, onS
         <div className="space-y-4">
           {/* What */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Collaborateur chargé de la mission">
+            <Field label="Agent chargé de la mission">
               <Select value={agentId} onValueChange={setAgentId}>
-                <SelectTrigger><SelectValue placeholder="Choisir un collaborateur" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Choisir un agent" /></SelectTrigger>
                 <SelectContent>
                   {agents.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
@@ -1584,10 +1599,10 @@ function ScheduleEditor({ existing, agents, workspaceId, projectId, onClose, onS
           </div>
           {selectedAgent && !selectedAgent.mission_enabled && (
             <div className="-mt-1 flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400">
-              <WarningIcon className="h-3 w-3" /> Les missions sont désactivées sur ce collaborateur, la planification ne se déclenchera pas tant qu'elles ne sont pas réactivées.
+              <WarningIcon className="h-3 w-3" /> Les missions sont désactivées sur cet agent, la planification ne se déclenchera pas tant qu'elles ne sont pas réactivées.
             </div>
           )}
-          <Field label="Consigne (ce que le collaborateur doit faire à chaque exécution)">
+          <Field label="Consigne (ce que l'agent doit faire à chaque exécution)">
             <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={3} placeholder="ex. Compile les ventes de la veille par canal, calcule l'évolution et publie un résumé…" />
           </Field>
 
@@ -1758,44 +1773,25 @@ export function WorkspaceMemoryTab({ workspaceId, dashboardId, projectId, view =
     );
   }
 
-  // Connaissances : ce que savent les agents, en liste (par défaut : on y
-  // cherche, on épingle, on retire ce qui est faux), sur une carte (le graphe
-  // des souvenirs, livrables et éléments), et les documents du RAG.
-  const tab: "list" | "map" | "rag" = part === "rag" ? "rag" : part === "carte" ? "map" : "list";
-  return (
-    <div className="flex h-full flex-col">
-      <div className={cn("flex shrink-0 gap-1 border-b border-border/60 pt-3", PAGE_PAD_X)}>
-        {([["list", "Ce que savent les agents", null], ["map", "Carte", "carte"], ["rag", "Documents (RAG)", "rag"]] as const).map(([k, label, p]) => (
-          <button
-            key={k} onClick={() => onPart?.(p)}
-            className={cn(
-              "-mb-px border-b-2 px-3 pb-2 text-sm transition-colors",
-              tab === k ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+  // (01/12/2026) Deux destinations, et le panneau de navigation les nomme :
+  // le graphe partage et la base de connaissances. La barre d'onglets a ete
+  // retiree — elle doublait le panneau et proposait une troisieme vue (« Ce
+  // que savent les agents », une liste) que le graphe montre deja, reliee.
+  if (part === "rag") {
+    return (
+      <div className="h-full overflow-y-auto">
+        <RagSourcesPanel workspaceId={workspaceId} projectId={projectId} />
       </div>
-      {tab === "rag" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <RagSourcesPanel workspaceId={workspaceId} projectId={projectId} />
-        </div>
-      ) : tab === "list" ? (
-        <div className="min-h-0 flex-1">
-          <MemoryList workspaceId={workspaceId} agents={(agents ?? []).map((a) => ({ id: a.id, name: a.name }))} />
-        </div>
-      ) : isLoading ? (
-        <Centered />
-      ) : (
-        <div className="min-h-0 flex-1">
-          <KnowledgeGraph
-            workspaceId={workspaceId}
-            agents={(agents ?? []).map((a) => ({ id: a.id, name: a.name }))}
-            memories={graphNodes.map((m) => ({ id: m.id, agent_id: m.agent_id, kind: m.kind, content: m.content, created_at: m.created_at }))}
-          />
-        </div>
-      )}
+    );
+  }
+  if (isLoading) return <Centered />;
+  return (
+    <div className="h-full">
+      <KnowledgeGraph
+        workspaceId={workspaceId}
+        agents={(agents ?? []).map((a) => ({ id: a.id, name: a.name }))}
+        memories={graphNodes.map((m) => ({ id: m.id, agent_id: m.agent_id, kind: m.kind, content: m.content, created_at: m.created_at }))}
+      />
     </div>
   );
 }

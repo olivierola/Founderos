@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -146,7 +147,7 @@ export function AgentAutonomyTab({ agent }: { agent: InternalAgent & { autonomy_
     qc.invalidateQueries({ queryKey: ["typesafe_settings", agent.workspace_id] });
     toast.success(
       mode === "on" ? "Jev actif" : mode === "shadow" ? "Jev en observation" : "Jev éteint",
-      "Pris en compte par les collaborateurs dans la minute, pour tout l'espace.",
+      "Pris en compte par les agents dans la minute, pour tout l'espace.",
     );
   }
 
@@ -199,7 +200,7 @@ export function AgentAutonomyTab({ agent }: { agent: InternalAgent & { autonomy_
       title: `Rendre ${agent.name} autonome ?`,
       description: jevOn
         ? "Il agira seul sur tout ce qui reste sous le plafond de risque de l'équipe. Une action irréversible ou engageante demandera toujours une personne."
-        : "Le jugement de risque Jev (PolicyGuard) n'est pas actif : tant qu'il ne l'est pas, le collaborateur continuera de demander comme en mode assisté.",
+        : "Le jugement de risque Jev (PolicyGuard) n'est pas actif : tant qu'il ne l'est pas, l'agent continuera de demander comme en mode assisté.",
       confirmText: "Rendre autonome",
       destructive: false,
     }))) return;
@@ -232,7 +233,8 @@ export function AgentAutonomyTab({ agent }: { agent: InternalAgent & { autonomy_
 
   return (
     <div className="mx-auto max-w-3xl space-y-10">
-      <header>
+      <header className={HEADER_SWARM}>
+        <HeaderSwarm />
         <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
           Ce que {agent.name} peut faire seul
           <InfoHint>Chaque action reçoit une note de risque. Ce niveau, avec la grille de l'équipe, décide ce qui passe seul, ce qui vous est demandé et ce qui est refusé.</InfoHint>
@@ -254,7 +256,7 @@ export function AgentAutonomyTab({ agent }: { agent: InternalAgent & { autonomy_
               ? "Les niveaux s'appliquent entièrement : Autonome et la confiance acquise s'appuient sur la note de risque de chaque action."
               : jevMode === "shadow"
                 ? "Jev note chaque action et le journal montre ce qu'il aurait décidé, sans rien changer. Observateur et Proposer s'appliquent déjà ; Autonome et la confiance acquise attendent le mode actif."
-                : "Observateur et Proposer s'appliquent déjà. Autonome et la confiance acquise attendent ce jugement : sans lui, le collaborateur demande comme en mode assisté."}
+                : "Observateur et Proposer s'appliquent déjà. Autonome et la confiance acquise attendent ce jugement : sans lui, l'agent demande comme en mode assisté."}
           </p>
           {/* Off / shadow / on, for the whole workspace — reversible at any time. */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">

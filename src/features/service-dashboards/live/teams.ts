@@ -72,14 +72,26 @@ export function useTeams(dashboardId: string) {
 export interface LiteAgent { id: string; name: string; avatar_url: string | null; accent_color: string | null; is_orchestrator: boolean }
 
 export function useLiteAgents(dashboardId: string) {
+  const { projectId } = useCurrentContext();
   return useQuery({
-    queryKey: ["sd_panel_agents", dashboardId],
+    queryKey: ["sd_panel_agents", dashboardId, projectId],
     queryFn: async () => {
+      const cols = "id, name, avatar_url, accent_color, is_orchestrator";
       const { data } = await supabase.from("internal_agents")
-        .select("id, name, avatar_url, accent_color, is_orchestrator")
+        .select(cols)
         .eq("service_dashboard_id", dashboardId).eq("is_archived", false)
         .order("is_orchestrator", { ascending: false }).order("created_at", { ascending: true });
-      return (data ?? []) as LiteAgent[];
+      const own = (data ?? []) as LiteAgent[];
+      /* Le Rédacteur appartient au projet, pas à un service : la page Agents
+         l'ajoute à chaque liste (useDashboardAgents), la barre latérale aussi,
+         sinon elle disait « Aucun agent » à côté d'une page qui en montrait un. */
+      if (!projectId) return own;
+      const { data: rep } = await supabase.from("internal_agents")
+        .select(cols)
+        .eq("project_id", projectId).eq("system_role", "reporter").eq("is_archived", false)
+        .limit(1);
+      const extra = ((rep ?? []) as LiteAgent[]).filter((r) => !own.some((o) => o.id === r.id));
+      return [...own, ...extra];
     },
   });
 }

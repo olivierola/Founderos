@@ -242,7 +242,7 @@ export async function syncMission(d: AgentDashboard, userId: string | null, opts
 
 /** Fait remplir le dashboard maintenant. */
 export async function refreshDashboard(d: AgentDashboard, userId: string | null): Promise<string> {
-  if (!d.agent_id) throw new Error("Choisissez d'abord le collaborateur qui remplit ce dashboard.");
+  if (!d.agent_id) throw new Error("Choisissez d'abord l'agent qui remplit ce dashboard.");
   const missionId = await syncMission(d, userId, { create: true });
   if (!missionId) throw new Error("La mission de remplissage n'a pas pu être créée.");
   const { data: run, error } = await supabase.from("internal_agent_runs").insert({

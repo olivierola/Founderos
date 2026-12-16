@@ -2,23 +2,21 @@
 
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import type { ButtonHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRightIcon as ArrowRight,
-  BuildingsIcon,
-  CircleNotchIcon as Loader2,
-  HandPalmIcon,
-  KeyIcon,
-  SparkleIcon,
-  StackIcon,
-} from "@phosphor-icons/react";
-import { Brand } from "@/features/marketing-site/hn/HnKit";
+import { BuildingsIcon, CircleNotchIcon as Loader2, KeyIcon } from "@phosphor-icons/react";
+import type { SwarmShape } from "@/components/swarm/engine";
+import { SwarmField } from "@/components/swarm/SwarmField";
+import { VxPage } from "@/features/marketing-site/vx/VxPage";
 
-/* Split auth shell, in the site's Hunar register (04/10/2026): the form on
-   white on the left, Geist throughout, blue pills; on the right the site's
-   azure artwork panel with a real capture of the product rising out of it, as
-   on the product bands of the landing page. Purely presentational — the pages
-   own the Supabase calls and pass the submit handler, the pending flag and the
+/* The sign-in and sign-up screens, on swarm-ai.framer.website/sign-in and
+   /sign-up (10/12/2026): the site's bar and foot around them; a mono label,
+   the title set large, a grey line, mono labels over grey filled fields, an
+   ink pill the width of the form, "or" between hairlines, outlined pills for
+   the other ways in, a ruled line that sends you to the other page; on the
+   right a dark panel whose strokes gather into a key (sign in) or "You"
+   (sign up), two mono lines at its foot. Purely presentational: the pages own
+   the Supabase calls and pass the submit handler, the pending flag and the
    messages back in. */
 
 export type AuthMode = "login" | "signup";
@@ -42,8 +40,9 @@ export type AuthSsoProvider = {
   preset: "entra" | "keycloak" | "generic";
 };
 
-const LINK =
-  "font-medium text-[#4f1ad6] underline-offset-4 transition-colors hover:text-[#4314b8] hover:underline dark:text-[#9b7bf4] dark:hover:text-[#bea9f9]";
+/* The links: the brand blue on white, and the accent green on the ink — the
+   one place a green reads on a dark ground. */
+const LINK = "text-[color:var(--vx-text)] underline decoration-[color:var(--vx-line-2)] underline-offset-4 transition-colors hover:decoration-[color:var(--vx-text)]";
 
 export function AuthSection({
   mode,
@@ -107,275 +106,233 @@ export function AuthSection({
   }
 
   return (
-    <section
-      className="min-h-screen bg-white p-3 text-[#0d0d0d] antialiased [font-synthesis:none] dark:bg-[#0a0a0a] dark:text-white"
-      style={{ fontFamily: "'Geist', 'Inter', ui-sans-serif, system-ui, sans-serif" }}
-    >
-      <div className="grid min-h-[calc(100vh-1.5rem)] gap-3 lg:grid-cols-[0.92fr_1.08fr]">
-        <div className="flex min-h-[760px] items-start px-6 py-10 sm:px-10 lg:min-h-0 lg:px-14 lg:py-12 xl:px-20">
-          <div className="mx-auto w-full max-w-[460px]">
-            <Link to="/" className="inline-flex" aria-label="Agent company, home">
-              <span className="dark:hidden">
-                <Brand />
-              </span>
-              <span className="hidden dark:inline-flex">
-                <Brand tone="white" />
-              </span>
-            </Link>
-
-            <div className="mt-16 lg:mt-20">
-              <h1 className="text-[36px] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[44px]">
-                {isSignup ? "Create your account" : "Welcome back"}
-              </h1>
-              <p className="mt-3 text-[18px] leading-[1.35] text-[#5c5c66] dark:text-white/65">
-                {isSignup ? "Hire your first agents in minutes." : "Sign in to your AI workforce."}
-              </p>
-            </div>
-
-            {hasSso && (
-              <div className="mt-10 grid gap-3">
-                {ssoProviders!.map((p) => (
-                  <SocialButton
-                    key={p.id}
-                    icon={<SsoIcon preset={p.preset} />}
-                    label={`Continue with ${p.label}`}
-                    onClick={() => onSso!(p.id)}
-                    disabled={submitting}
-                  />
-                ))}
-              </div>
-            )}
-
-            {!isSignup && onSsoDiscover && (
-              <div className="mt-10">
-                {ssoStep ? (
-                  <form
-                    className="grid gap-3"
-                    onSubmit={(e) => { e.preventDefault(); if (canDiscover) onSsoDiscover(email.trim()); }}
-                    noValidate
-                  >
-                    <FieldBox label="Work email" type="email" name="email" autoComplete="email" required value={email} onValueChange={setEmail} />
-                    <button
-                      type="submit"
-                      disabled={!canDiscover}
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-[#0d0d0d] text-[16px] font-medium tracking-[-0.02em] text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-[#0d0d0d]"
-                    >
-                      {submitting ? <Loader2 className="size-5 animate-spin" /> : <BuildingsIcon className="size-5" />}
-                      Continue with company SSO
-                    </button>
-                    <button type="button" onClick={() => setSsoStep(false)} className="text-[14px] text-[#5c5c66] hover:underline dark:text-white/60">
-                      Back
-                    </button>
-                  </form>
-                ) : (
-                  <SocialButton
-                    icon={<BuildingsIcon className="size-5" />}
-                    label="Continue with company SSO"
-                    onClick={() => setSsoStep(true)}
-                    disabled={submitting}
-                  />
-                )}
-              </div>
-            )}
-
-            {showSocial && !ssoStep && (
-              <div className="mt-10 grid gap-3 sm:grid-cols-2">
-                <SocialButton
-                  icon={<GoogleIcon />}
-                  label={`${isSignup ? "Sign up" : "Sign in"} with Google`}
-                  onClick={() => onSocial!("google")}
-                  disabled={submitting}
-                />
-                <SocialButton
-                  icon={<AppleIcon />}
-                  label={`${isSignup ? "Sign up" : "Sign in"} with Apple`}
-                  onClick={() => onSocial!("apple")}
-                  disabled={submitting}
-                />
-              </div>
-            )}
-
-            {passwordEnabled && !ssoStep && (hasSso || showSocial || (!isSignup && onSsoDiscover)) && (
-              <div className="my-8 flex items-center gap-4 text-[14px] text-[#6e6e78] dark:text-white/45">
-                <span className="h-px flex-1 bg-[#e8e8ee] dark:bg-white/10" />
-                or with your email
-                <span className="h-px flex-1 bg-[#e8e8ee] dark:bg-white/10" />
-              </div>
-            )}
-
-            {passwordEnabled && !ssoStep && (
-            <form className="space-y-3" onSubmit={handleSubmit} noValidate>
-              {isSignup && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FieldBox
-                    label="First name"
-                    name="given-name"
-                    autoComplete="given-name"
-                    value={firstName}
-                    onValueChange={setFirstName}
-                  />
-                  <FieldBox
-                    label="Last name"
-                    name="family-name"
-                    autoComplete="family-name"
-                    value={lastName}
-                    onValueChange={setLastName}
-                  />
-                </div>
-              )}
-
-              <FieldBox
-                label="Work email"
-                type="email"
-                name="email"
-                autoComplete="email"
-                required
-                value={email}
-                onValueChange={setEmail}
-              />
-              <FieldBox
-                label={isSignup ? "Password (8+ characters)" : "Password"}
-                type="password"
-                name="password"
-                autoComplete={isSignup ? "new-password" : "current-password"}
-                required
-                minLength={isSignup ? 8 : undefined}
-                value={password}
-                onValueChange={setPassword}
-              />
-
-              {isSignup ? (
-                <div className="space-y-3 px-1 pt-3 text-[14px] leading-5 text-[#5c5c66] dark:text-white/60">
-                  <CheckboxLine checked={marketingOptOut} onCheckedChange={setMarketingOptOut}>
-                    I don&apos;t want to receive emails about Agent company feature updates
-                  </CheckboxLine>
-                  <CheckboxLine checked={acceptedTerms} onCheckedChange={setAcceptedTerms}>
-                    I agree to the{" "}
-                    <Link to="/docs" className={LINK}>
-                      Terms of Service
-                    </Link>{" "}
-                    and the{" "}
-                    <Link to="/docs" className={LINK}>
-                      Privacy Policy
-                    </Link>
-                  </CheckboxLine>
-                </div>
-              ) : (
-                <div className="px-1 pt-1 text-[14px] text-[#5c5c66] dark:text-white/60">
-                  Trouble signing in?{" "}
-                  <Link to="/contact" className={LINK}>
-                    Contact support
-                  </Link>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className="group !mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-[#4f1ad6] text-[16px] font-medium tracking-[-0.02em] text-white shadow-[0_14px_30px_-18px_rgba(67,20,184,0.9)] transition-colors hover:bg-[#4314b8] disabled:cursor-not-allowed disabled:bg-[#c4b5f4] disabled:shadow-none dark:disabled:bg-[#2b1957] dark:disabled:text-white/50"
+    <VxPage>
+      <section className="pb-20 pt-6 md:pb-28">
+        <div className="mx-auto grid max-w-[1440px] gap-10 px-5 sm:px-9 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+          <div className="flex items-start lg:pt-16">
+            <div className="mx-auto w-full max-w-[440px] lg:mx-0 lg:ml-[8%]">
+              <p data-enter className="vx-label text-[color:var(--vx-muted)]">{isSignup ? "Start free" : "Sign in"}</p>
+              <h1
+                data-enter
+                style={{ animationDelay: "80ms" }}
+                className="mt-5 text-[clamp(52px,5.4vw,76px)] font-normal leading-[0.98] tracking-[-0.045em]"
               >
-                {submitting && <Loader2 className="size-5 animate-spin" />}
-                {isSignup ? "Create account" : "Sign in"}
-                {!submitting && (
-                  <ArrowRight
-                    weight="bold"
-                    className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
+                {isSignup ? "Create your account." : "Welcome back."}
+              </h1>
+              <p data-enter style={{ animationDelay: "140ms" }} className="mt-5 text-[17px] leading-[1.45] text-[color:var(--vx-muted)]">
+                {isSignup
+                  ? "Your first collaborator in minutes. It reads where your data lives and asks before it writes."
+                  : "Sign in to your collaborators. Everything they wrote while you were away is on the record."}
+              </p>
+
+              {hasSso && (
+                <div className="mt-8 grid gap-2">
+                  {ssoProviders!.map((p) => (
+                    <SocialButton
+                      key={p.id}
+                      icon={<SsoIcon preset={p.preset} />}
+                      label={`Continue with ${p.label}`}
+                      onClick={() => onSso!(p.id)}
+                      disabled={submitting}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {!isSignup && onSsoDiscover && (
+                <div className="mt-8">
+                  {ssoStep ? (
+                    <form
+                      className="grid gap-3"
+                      onSubmit={(e) => { e.preventDefault(); if (canDiscover) onSsoDiscover(email.trim()); }}
+                      noValidate
+                    >
+                      <FieldBox label="Work email" type="email" name="email" autoComplete="email" placeholder="you@company.com" required value={email} onValueChange={setEmail} />
+                      <InkButton type="submit" disabled={!canDiscover}>
+                        {submitting ? <Loader2 className="size-5 animate-spin" /> : <BuildingsIcon className="size-5" />}
+                        Continue with company SSO
+                      </InkButton>
+                      <button type="button" onClick={() => setSsoStep(false)} className="text-[14px] text-[color:var(--vx-muted)] hover:text-[color:var(--vx-text)]">
+                        Back
+                      </button>
+                    </form>
+                  ) : (
+                    <SocialButton
+                      icon={<BuildingsIcon className="size-5" />}
+                      label="Continue with company SSO"
+                      onClick={() => setSsoStep(true)}
+                      disabled={submitting}
+                    />
+                  )}
+                </div>
+              )}
+
+              {passwordEnabled && !ssoStep && (
+                <form className="mt-8 space-y-4" onSubmit={handleSubmit} noValidate>
+                  {isSignup && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FieldBox label="First name" name="given-name" autoComplete="given-name" placeholder="Ada" value={firstName} onValueChange={setFirstName} />
+                      <FieldBox label="Last name" name="family-name" autoComplete="family-name" placeholder="Lovelace" value={lastName} onValueChange={setLastName} />
+                    </div>
+                  )}
+
+                  <FieldBox label="Work email" type="email" name="email" autoComplete="email" placeholder="you@company.com" required value={email} onValueChange={setEmail} />
+                  <FieldBox
+                    label={isSignup ? "Password, 8 characters or more" : "Password"}
+                    type="password"
+                    name="password"
+                    autoComplete={isSignup ? "new-password" : "current-password"}
+                    required
+                    minLength={isSignup ? 8 : undefined}
+                    value={password}
+                    onValueChange={setPassword}
                   />
-                )}
-              </button>
-            </form>
-            )}
 
-            {info && <p className="mt-5 text-[15px] text-emerald-600 dark:text-emerald-400">{info}</p>}
-            {error && <p className="mt-5 text-[15px] text-red-600 dark:text-red-400">{error}</p>}
+                  {isSignup ? (
+                    <div className="space-y-3 px-1 pt-1 text-[14px] leading-5 text-[color:var(--vx-muted)]">
+                      <CheckboxLine checked={marketingOptOut} onCheckedChange={setMarketingOptOut}>
+                        I don&apos;t want emails about new features
+                      </CheckboxLine>
+                      <CheckboxLine checked={acceptedTerms} onCheckedChange={setAcceptedTerms}>
+                        I agree to the{" "}
+                        <Link to="/docs" className={LINK}>
+                          Terms of Service
+                        </Link>{" "}
+                        and the{" "}
+                        <Link to="/docs" className={LINK}>
+                          Privacy Policy
+                        </Link>
+                      </CheckboxLine>
+                    </div>
+                  ) : (
+                    <div className="px-1 text-[14px] text-[color:var(--vx-muted)]">
+                      Trouble signing in?{" "}
+                      <Link to="/contact" className={LINK}>
+                        Contact support
+                      </Link>
+                    </div>
+                  )}
 
-            {passwordEnabled && (
-            <p className="mt-8 text-[15px] text-[#5c5c66] dark:text-white/60">
-              {isSignup ? (
+                  <InkButton type="submit" disabled={!canSubmit} className="!mt-6">
+                    {submitting && <Loader2 className="size-5 animate-spin" />}
+                    {isSignup ? "Create account" : "Sign in"}
+                  </InkButton>
+                </form>
+              )}
+
+              {showSocial && !ssoStep && (
                 <>
-                  Already have an account?{" "}
-                  <Link to="/login" className={LINK}>
-                    Sign in
-                  </Link>
-                </>
-              ) : (
-                <>
-                  No account yet?{" "}
-                  <Link to="/signup" className={LINK}>
-                    Create one
-                  </Link>
+                  <div className="vx-label my-6 flex items-center gap-4 text-[color:var(--vx-quiet)]">
+                    <span className="h-px flex-1 bg-[color:var(--vx-line)]" />
+                    or
+                    <span className="h-px flex-1 bg-[color:var(--vx-line)]" />
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <SocialButton icon={<GoogleIcon />} label="Continue with Google" onClick={() => onSocial!("google")} disabled={submitting} />
+                    <SocialButton icon={<AppleIcon />} label="Continue with Apple" onClick={() => onSocial!("apple")} disabled={submitting} />
+                  </div>
                 </>
               )}
-            </p>
-            )}
 
-            {!isSignup && ssoSetupHref && (
-              <p className="mt-3 flex items-center gap-2 text-[14px] text-[#5c5c66] dark:text-white/50">
-                <BuildingsIcon className="size-4 shrink-0" />
-                <span>
-                  Company identity provider?{" "}
-                  <Link to={ssoSetupHref} className={LINK}>
-                    Set up SSO
-                  </Link>
-                </span>
-              </p>
-            )}
-          </div>
-        </div>
+              {info && <p className="mt-5 text-[15px] text-[color:var(--vx-go)]">{info}</p>}
+              {error && <p className="mt-5 text-[15px] text-[color:var(--vx-hot)]">{error}</p>}
 
-        {/* ── The panel ──────────────────────────────────────────────────────
-            The site's azure artwork, the headline in two tones, the product's
-            two rules as chips — and the real product rising out of the bottom
-            edge, as on the landing page's product bands. */}
-        <div className="hn-art hn-art-brand relative hidden min-h-[720px] overflow-hidden rounded-[28px] text-white lg:flex lg:min-h-0">
-          <div className="relative z-10 flex h-full w-full flex-col p-10 xl:p-14">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[14px] font-medium backdrop-blur-md">
-              <SparkleIcon weight="fill" className="size-4" />
-              The AI workforce that runs inside your tenant
-            </span>
-            <h2 className="mt-8 max-w-[560px] text-[48px] font-medium leading-[1.04] tracking-[-0.04em] xl:text-[60px]">
-              Hire agents,
-              <br />
-              <span className="text-white/70">not headcount.</span>
-            </h2>
-            <div className="mt-8 flex flex-wrap gap-2.5">
-              {[
-                { icon: StackIcon, text: "Runs inside your tenant" },
-                { icon: HandPalmIcon, text: "Every write waits for your approval" },
-              ].map(({ icon: Icon, text }) => (
-                <span
-                  key={text}
-                  className="inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-[15px] font-medium text-[#0d0d0d] shadow-[0_16px_40px_-24px_rgba(24,8,70,0.8)]"
-                >
-                  <Icon className="size-[18px] text-[#4f1ad6]" />
-                  {text}
-                </span>
-              ))}
+              {passwordEnabled && (
+                <p className="mt-8 border-t border-[color:var(--vx-line)] pt-6 text-[17px] text-[color:var(--vx-muted)]">
+                  {isSignup ? (
+                    <>
+                      Already have an account?{" "}
+                      <Link to="/login" className="text-[color:var(--vx-text)] hover:opacity-75">
+                        Sign in →
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      New to Cyber?{" "}
+                      <Link to="/signup" className="text-[color:var(--vx-text)] hover:opacity-75">
+                        Start free →
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
+
+              {!isSignup && ssoSetupHref && (
+                <p className="mt-3 flex items-center gap-2 text-[14px] text-[color:var(--vx-muted)]">
+                  <BuildingsIcon className="size-4 shrink-0" />
+                  <span>
+                    Company identity provider?{" "}
+                    <Link to={ssoSetupHref} className={LINK}>
+                      Set up SSO
+                    </Link>
+                  </span>
+                </p>
+              )}
             </div>
-            <Link
-              to="/solutions"
-              className="group mt-8 inline-flex h-11 w-fit items-center gap-2 rounded-[10px] bg-white px-5 text-[15px] font-medium tracking-[-0.02em] text-[#0d0d0d] transition-colors hover:bg-white/90"
-            >
-              See what the workforce runs
-              <ArrowRight
-                weight="bold"
-                className="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
-              />
-            </Link>
+          </div>
 
-            <div className="relative -mb-10 -mr-10 mt-auto pl-6 pt-12 xl:-mb-14 xl:-mr-14">
-              <div className="overflow-hidden rounded-tl-[14px] border-l border-t border-white/30 bg-white shadow-[0_40px_80px_-30px_rgba(24,8,70,0.85)]">
-                <img
-                  src="/marketing/product-agents.jpg"
-                  alt="The Agents page of Agent company, in a demo workspace"
-                  className="block aspect-[1440/860] w-full object-cover object-left-top"
-                />
-              </div>
+          {/* The panel: dark, its strokes gathering into a key to sign in and
+              into "You" to sign up, two mono lines at its foot. */}
+          <div className="vx-dark vx-panel relative hidden min-h-[720px] bg-[color:var(--vx-page)] lg:block">
+            <SwarmField
+              tone="dark"
+              shape={isSignup ? YOU : KEY}
+              density={0.012}
+              maxCount={12000}
+              free={0.12}
+              tint={0.5}
+              drift={1.6}
+              fit={{ x: 0.5, y: 0.48, w: isSignup ? 0.68 : 0.64, h: isSignup ? 0.4 : 0.64 }}
+            />
+            <div className="vx-label absolute inset-x-8 bottom-6 flex justify-between text-[color:var(--vx-quiet)]">
+              <span>{isSignup ? "You keep the last word" : "Every write still waits for you"}</span>
+              <span>{isSignup ? "Ready in minutes" : "Keys never reach a model"}</span>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </VxPage>
+  );
+}
+
+/** The key the strokes gather into on the sign-in panel. */
+const KEY: SwarmShape = {
+  kind: "mask",
+  key: "auth-key",
+  draw: (ctx, s) => {
+    ctx.translate(s / 2, s / 2);
+    ctx.rotate(-Math.PI / 4);
+    ctx.translate(-s / 2, -s / 2);
+    ctx.lineWidth = s * 0.105;
+    ctx.beginPath();
+    ctx.arc(s * 0.26, s * 0.5, s * 0.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(s * 0.4, s * 0.5);
+    ctx.lineTo(s * 0.9, s * 0.5);
+    ctx.moveTo(s * 0.74, s * 0.5);
+    ctx.lineTo(s * 0.74, s * 0.62);
+    ctx.moveTo(s * 0.85, s * 0.5);
+    ctx.lineTo(s * 0.85, s * 0.66);
+    ctx.stroke();
+  },
+};
+
+const YOU: SwarmShape = { kind: "glyph", text: "You", weight: 500 };
+
+function InkButton({
+  children,
+  className,
+  ...rest
+}: { children: ReactNode; className?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...rest}
+      className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[color:var(--vx-inv)] text-[15px] font-medium text-[color:var(--vx-on-inv)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${className ?? ""}`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -395,7 +352,7 @@ function SocialButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-12 items-center justify-center gap-2.5 rounded-[10px] border border-[#e8e8ee] bg-white px-4 text-[15px] font-medium leading-none tracking-[-0.02em] text-[#0d0d0d] transition-colors hover:border-[#d4d4dc] hover:bg-[#f5f5f8] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-white/[0.05] dark:text-white dark:hover:bg-white/10"
+      className="flex h-[46px] w-full items-center justify-center gap-2.5 rounded-full border border-[color:var(--vx-line-2)] px-4 text-[15px] font-medium leading-none text-[color:var(--vx-text)] transition-colors hover:bg-[color:var(--vx-fill)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className="shrink-0">{icon}</span>
       <span className="whitespace-nowrap">{label}</span>
@@ -403,8 +360,7 @@ function SocialButton({
   );
 }
 
-/* The label lives inside the box, right-aligned, and steps aside as soon as the
-   field holds something — so an empty form still reads as a labelled form. */
+/* The reference's field: a mono label above a grey filled box. */
 function FieldBox({
   label,
   value,
@@ -414,6 +370,7 @@ function FieldBox({
   autoComplete,
   required,
   minLength,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -423,26 +380,22 @@ function FieldBox({
   autoComplete?: string;
   required?: boolean;
   minLength?: number;
+  placeholder?: string;
 }) {
-  const [focused, setFocused] = useState(false);
-  const showLabel = !focused && value.length === 0;
-
   return (
-    <label className="flex h-12 items-center justify-between gap-4 rounded-[10px] border border-[#e8e8ee] bg-white px-5 text-[16px] leading-none transition-[border-color,box-shadow] focus-within:border-[#4f1ad6] focus-within:shadow-[0_0_0_4px_rgba(79,26,214,0.12)] dark:border-white/15 dark:bg-white/[0.05] dark:focus-within:border-[#9b7bf4] dark:focus-within:shadow-[0_0_0_4px_rgba(155,123,244,0.15)]">
+    <label className="block">
+      <span className="vx-label mb-2 block text-[color:var(--vx-muted)]">{label}</span>
       <input
         type={type}
         name={name}
         value={value}
-        aria-label={label}
         autoComplete={autoComplete}
         required={required}
         minLength={minLength}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        placeholder={placeholder}
         onChange={(event) => onValueChange(event.target.value)}
-        className="min-w-0 flex-1 truncate bg-transparent text-[#0d0d0d] outline-none placeholder:text-black/30 dark:text-white dark:placeholder:text-white/35"
+        className="h-[52px] w-full rounded-[14px] border border-[color:var(--vx-line)] bg-[color:var(--vx-soft)] px-4 text-[16px] text-[color:var(--vx-text)] outline-none transition-colors placeholder:text-[color:var(--vx-quiet)] focus:border-[color:var(--vx-line-2)] focus:bg-[color:var(--vx-card)]"
       />
-      {showLabel && <span className="shrink-0 text-[#6e6e78] dark:text-white/45">{label}</span>}
     </label>
   );
 }
@@ -463,11 +416,11 @@ function CheckboxLine({
           type="checkbox"
           checked={checked}
           onChange={(event) => onCheckedChange(event.target.checked)}
-          className="peer size-full appearance-none rounded-[5px] border border-[#c3cad6] bg-white checked:border-[#4f1ad6] checked:bg-[#4f1ad6] dark:border-white/30 dark:bg-white/5 dark:checked:border-[#9b7bf4] dark:checked:bg-[#9b7bf4]"
+          className="peer size-full appearance-none rounded-[5px] border border-[color:var(--vx-line-2)] bg-[color:var(--vx-soft)] checked:border-[color:var(--vx-inv)] checked:bg-[color:var(--vx-inv)]"
         />
         <svg
           viewBox="0 0 12 12"
-          className="pointer-events-none absolute inset-0 hidden size-full p-0.5 text-white peer-checked:block dark:text-[#0a0a0a]"
+          className="pointer-events-none absolute inset-0 hidden size-full p-0.5 text-[color:var(--vx-on-inv)] peer-checked:block"
           fill="none"
           aria-hidden="true"
         >
@@ -519,8 +472,8 @@ function SsoIcon({ preset }: { preset: AuthSsoProvider["preset"] }) {
       </svg>
     );
   }
-  if (preset === "keycloak") return <KeyIcon className="size-[18px] text-[#4f1ad6] dark:text-[#9b7bf4]" />;
-  return <BuildingsIcon className="size-[18px] text-[#4f1ad6] dark:text-[#9b7bf4]" />;
+  if (preset === "keycloak") return <KeyIcon className="size-[18px]" />;
+  return <BuildingsIcon className="size-[18px]" />;
 }
 
 function AppleIcon() {

@@ -75,7 +75,7 @@ export function OperationsSection({ connectorId, operations, onChange, transport
 
       {operations.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-          Aucune opération. Un collaborateur ne peut rien faire avec ce connecteur tant qu'il n'en a pas au moins une.
+          Aucune opération. Un agent ne peut rien faire avec ce connecteur tant qu'il n'en a pas au moins une.
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -106,7 +106,7 @@ export function OperationsSection({ connectorId, operations, onChange, transport
                   onTest={() => onTestOperation(op.name)}
                   onChange={(next) => update(i, next)}
                   onRemove={async () => {
-                    if (!(await confirm({ title: `Retirer l'opération ${op.name} ?`, description: "Les collaborateurs qui l'utilisaient ne pourront plus l'appeler une fois le connecteur enregistré.", confirmText: "Retirer" }))) return;
+                    if (!(await confirm({ title: `Retirer l'opération ${op.name} ?`, description: "Les agents qui l'utilisaient ne pourront plus l'appeler une fois le connecteur enregistré.", confirmText: "Retirer" }))) return;
                     onChange(operations.filter((_, j) => j !== i));
                     setOpen(null);
                   }}
@@ -154,7 +154,7 @@ function OperationEditor({ op, onChange, onRemove, readOnly, transport, connecto
   return (
     <div className="space-y-3 border-t border-border px-3 py-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Nom" hint="Ce que le collaborateur appelle. Minuscules et _.">
+        <Field label="Nom" hint="Ce que l'agent appelle. Minuscules et _.">
           <input className={cn(inputCls, "font-mono")} disabled={readOnly} value={op.name}
             onChange={(e) => set({ name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 48) })} />
         </Field>
@@ -166,7 +166,7 @@ function OperationEditor({ op, onChange, onRemove, readOnly, transport, connecto
           </select>
         </Field>
       </div>
-      <Field label="Ce qu'elle fait" hint="Le collaborateur choisit l'opération d'après cette phrase : soyez précis.">
+      <Field label="Ce qu'elle fait" hint="L'agent choisit l'opération d'après cette phrase : soyez précis.">
         <input className={inputCls} disabled={readOnly} value={op.description} onChange={(e) => set({ description: e.target.value })} />
       </Field>
 
@@ -259,7 +259,7 @@ function OperationEditor({ op, onChange, onRemove, readOnly, transport, connecto
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Réponse lue par le collaborateur">
+        <Field label="Réponse lue par l'agent">
           <select className={selectCls} disabled={readOnly} value={op.output ?? ""} onChange={(e) => set({ output: (e.target.value || undefined) as ConnectorOperation["output"] })}>
             <option value="">Selon la politique du connecteur</option>
             <option value="redact">Secrets masqués</option>
@@ -387,7 +387,7 @@ function OpenApiDialog({ onClose, onImport }: { onClose: () => void; onImport: (
                 <p className="text-xs"><span className="font-medium">{parsed.title}</span> · {parsed.operations.length} routes{parsed.baseUrl ? ` · ${parsed.baseUrl}` : ""}</p>
                 <Segmented size="sm" value={filter} onChange={setFilter} options={[{ value: "read", label: "Lectures" }, { value: "all", label: "Toutes" }]} />
               </div>
-              <p className="text-[11px] text-muted-foreground">Ne retenez que ce dont vos collaborateurs ont besoin. Le niveau de risque est déduit de la méthode : relisez-le après l'import.</p>
+              <p className="text-[11px] text-muted-foreground">Ne retenez que ce dont vos agents ont besoin. Le niveau de risque est déduit de la méthode : relisez-le après l'import.</p>
               <div className="space-y-1">
                 {shown.map((o) => (
                   <label key={o.name} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-secondary/40">

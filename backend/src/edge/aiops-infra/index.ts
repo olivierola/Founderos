@@ -274,8 +274,8 @@ async function accrueJobCost(admin: ReturnType<typeof createServiceClient>, job:
 // is actually a key — some servers reject a bare "Bearer ".
 const cloudHeaders = (apiKey: string): Record<string, string> => (apiKey ? { Authorization: `Bearer ${apiKey}` } : {});
 
-async function cloudListModels(baseUrl: string, apiKey: string) {
-  const res = await fetch(`${trimSlash(baseUrl)}/models`, { headers: cloudHeaders(apiKey) });
+async function cloudListModels(baseUrl: string, apiKey: string, timeoutMs = 20_000) {
+  const res = await fetch(`${trimSlash(baseUrl)}/models`, { headers: cloudHeaders(apiKey), signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`Endpoint /models → ${res.status} ${res.statusText}`);
   const json = await res.json().catch(() => ({}));
   return (json.data ?? json.models ?? []).map((m: Record<string, unknown>) => String(m.id ?? m.name)).filter(Boolean);
@@ -308,7 +308,7 @@ async function cloudReady(baseUrl: string, apiKey = ""): Promise<boolean> {
  * the user types the model id themselves. Only a genuinely unreachable host or
  * a rejected credential is an error.
  */
-async function cloudProbe(baseUrl: string, apiKey: string): Promise<{ models: string[]; note?: string }> {
+async function cloudProbe(baseUrl: string, apiKey: string, timeoutMs = 20_000): Promise<{ models: string[]; note?: string }> {
   // Runware n'expose pas de catalogue /models : ses modèles s'écrivent en
   // identifiants AIR, à la main ou dans les modèles par tâche du connecteur.
   try {
@@ -317,14 +317,16 @@ async function cloudProbe(baseUrl: string, apiKey: string): Promise<{ models: st
     }
   } catch { /* URL illisible : le chemin habituel dira pourquoi */ }
   try {
-    return { models: await cloudListModels(baseUrl, apiKey) };
+    return { models: await cloudListModels(baseUrl, apiKey, timeoutMs) };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // A rejected credential is a real failure — the user must fix the key.
     if (/\b40[13]\b/.test(msg)) throw new Error(`Clé refusée par l'endpoint (${msg})`);
     // Anything else: confirm the host answers at all, then accept it.
     try {
-      const ping = await fetch(`${trimSlash(baseUrl)}/models`, { method: "HEAD", headers: cloudHeaders(apiKey) });
+      const ping = await fetch(`${trimSlash(baseUrl)}/models`, {
+        method: "HEAD", headers: cloudHeaders(apiKey), signal: AbortSignal.timeout(timeoutMs),
+      });
       void ping;
     } catch {
       throw new Error(`Endpoint injoignable : ${msg}`);
@@ -527,6 +529,69 @@ function pickModels(baseUrl: string, listed: string[], manual: string[]): string
   return listed.length ? listed : manual;
 }
 
+/**
+ * Une adresse que seul le poste (ou le réseau) de l'utilisateur atteint :
+ * boucle locale, plages privées RFC 1918, lien-local, noms .local / .internal.
+ * La plateforme, elle, ne la voit pas depuis le cloud — d'où le repli sur le
+ * test fait par le navigateur. Même règle côté interface (modelPresets.ts).
+ */
+export function isLocalBaseUrl(raw: string): boolean {
+  let host = "";
+  try { host = new URL(raw).hostname.toLowerCase(); } catch { return false; }
+  if (host === "localhost" || host === "::1" || host === "0.0.0.0") return true;
+  if (host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) return true;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]);
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+}
+
+/**
+ * L'état d'un endpoint compatible OpenAI (API cloud, modèle local type LM
+ * Studio / Ollama / vLLM, endpoint GPU loué).
+ *
+ * Ce que la plateforme joint fait foi. Un endpoint local ne répond qu'au poste
+ * de l'utilisateur : son navigateur l'a testé et nous transmet le résultat
+ * (`browser`), ce qui permet d'enregistrer la ligne avec ses modèles — mais le
+ * statut reste honnête, car les agents tournent côté plateforme et échoueront
+ * tant qu'elle ne l'atteint pas (installation locale, tunnel, reverse proxy).
+ */
+export async function cloudEndpointState(opts: {
+  base: string; apiKey: string; manual: string[];
+  local: boolean; browser?: { ok?: boolean; models?: unknown };
+}): Promise<{ status: string; detail: string | null; metadata: Record<string, unknown> }> {
+  const { base, apiKey, manual, local } = opts;
+  if (!base) throw new Error("base_url requis");
+  const browserModels = Array.isArray(opts.browser?.models)
+    ? (opts.browser!.models as unknown[]).map(String).map((s) => s.trim()).filter(Boolean)
+    : [];
+  const browserOk = opts.browser?.ok === true;
+  // Model ids the user typed in (for endpoints that expose no catalogue) and
+  // those the browser listed are the fallback, never an override: a real
+  // listing from the platform is always more trustworthy.
+  const fallback = [...manual, ...browserModels.filter((m) => !manual.includes(m))];
+  try {
+    const probe = await cloudProbe(base, apiKey, local ? 8_000 : 20_000);
+    return {
+      status: "connected",
+      // A connected-but-unlistable endpoint is a WARNING, not a failure: the
+      // row stays usable and the note explains what to do.
+      detail: probe.note && !fallback.length ? probe.note : null,
+      metadata: { models: pickModels(base, probe.models, fallback), local, reachable_from_platform: true, browser_ok: browserOk },
+    };
+  } catch (e) {
+    if (!local) throw e;
+    const msg = e instanceof Error ? e.message : String(e);
+    const detail = browserOk
+      ? `Injoignable depuis la plateforme (${msg}). Le serveur répond depuis votre poste, mais les agents tournent côté plateforme : exposez l'endpoint (tunnel, reverse proxy) ou faites tourner la plateforme sur ce réseau.`
+      : `Injoignable depuis la plateforme (${msg}). Démarrez le serveur, et rendez-le accessible depuis la plateforme.`;
+    return {
+      status: "error", detail,
+      metadata: { models: pickModels(base, [], fallback), local: true, reachable_from_platform: false, browser_ok: browserOk },
+    };
+  }
+}
+
 export default defineHandler(async (req) => {
   const cors = handleCors(req);
   if (cors) return cors;
@@ -643,9 +708,31 @@ export default defineHandler(async (req) => {
         });
       }
 
+      // ── Tester un endpoint sans l'enregistrer ──────────────────────────────
+      // Le dialogue « Ajouter un modèle » s'en sert avant d'enregistrer : le
+      // navigateur teste depuis le poste (seul point d'où un serveur local
+      // répond), celle-ci dit si la PLATEFORME l'atteint, c'est-à-dire si les
+      // agents pourront s'en servir.
+      case "provider.probe": {
+        const { base_url, api_key } = body as { base_url?: string; api_key?: string };
+        const base = String(base_url ?? "");
+        if (!base) return jsonResponse({ error: "base_url requis" }, { status: 400 });
+        try {
+          const probe = await cloudProbe(base, String(api_key ?? ""), isLocalBaseUrl(base) ? 8_000 : 20_000);
+          return jsonResponse({ ok: true, models: probe.models, note: probe.note ?? null, error: null });
+        } catch (e) {
+          return jsonResponse({ ok: false, models: [], note: null, error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+
       // ── Connect / test a provider ──────────────────────────────────────────
       case "provider.connect": {
-        const { kind, name, config, api_key, hf_token } = body as { kind: string; name: string; config: Record<string, unknown>; api_key?: string; hf_token?: string };
+        const { kind, name, config, api_key, hf_token, browser } = body as {
+          kind: string; name: string; config: Record<string, unknown>; api_key?: string; hf_token?: string;
+          // Le test fait par le navigateur pour un endpoint local, que la
+          // plateforme ne peut pas joindre elle-même.
+          browser?: { ok?: boolean; models?: unknown };
+        };
         if (!kind || !name) return jsonResponse({ error: "kind, name requis" }, { status: 400 });
         // RunPod can use the platform-level key (no per-project key entry
         // needed). A cloud endpoint may legitimately have NO key at all — a
@@ -669,18 +756,14 @@ export default defineHandler(async (req) => {
         try {
           if (kind === "cloud_endpoint") {
             const base = String(config.base_url ?? "");
-            if (!base) throw new Error("base_url requis");
-            const probe = await cloudProbe(base, effectiveKey);
-            // Model ids the user typed in (for endpoints that expose no
-            // catalogue) are the fallback, never an override: a real listing is
-            // always more trustworthy than what someone remembered.
             const manual = Array.isArray(config.manual_models)
               ? (config.manual_models as unknown[]).map(String).map((s) => s.trim()).filter(Boolean)
               : [];
-            metadata = { models: pickModels(base, probe.models, manual) };
-            // A connected-but-unlistable endpoint is a WARNING, not a failure:
-            // the row stays usable and the note explains what to do.
-            if (probe.note) detail = manual.length ? null : probe.note;
+            const st = await cloudEndpointState({
+              base, apiKey: effectiveKey, manual,
+              local: config.local === true || isLocalBaseUrl(base), browser,
+            });
+            status = st.status; detail = st.detail; metadata = st.metadata;
           } else if (kind === "runpod") {
             metadata = { gpus: await runpodGpuTypes(effectiveKey) };
           } else if (kind === "ovh") {
@@ -705,17 +788,20 @@ export default defineHandler(async (req) => {
         return jsonResponse({ provider: row });
       }
       case "provider.test": {
-        const { provider_id } = body as { provider_id: string };
+        const { provider_id, browser } = body as { provider_id: string; browser?: { ok?: boolean; models?: unknown } };
         const { p, apiKey, hfToken } = await loadProvider(provider_id);
         let status = "connected"; let detail: string | null = null; let metadata = p.metadata ?? {};
         try {
           if (p.kind === "cloud_endpoint") {
-            const probe = await cloudProbe(String(p.config.base_url ?? ""), apiKey);
+            const base = String(p.config.base_url ?? "");
             const manual = Array.isArray(p.config.manual_models)
               ? (p.config.manual_models as unknown[]).map(String).map((s) => s.trim()).filter(Boolean)
               : [];
-            metadata = { ...metadata, models: pickModels(String(p.config.base_url ?? ""), probe.models, manual) };
-            if (probe.note) detail = manual.length ? null : probe.note;
+            const st = await cloudEndpointState({
+              base, apiKey, manual,
+              local: p.config.local === true || isLocalBaseUrl(base), browser,
+            });
+            status = st.status; detail = st.detail; metadata = { ...metadata, ...st.metadata };
           } else if (p.kind === "ovh") {
             metadata = { ...metadata, ...await ovhCatalog(ovhCreds(p, apiKey, hfToken)) };
           } else if (p.kind === "aws") {

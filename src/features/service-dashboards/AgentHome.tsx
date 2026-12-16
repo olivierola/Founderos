@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleDotsIcon, SparkleIcon,
+  ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, ChatCircleDotsIcon, SparkleIcon,
+  HandWavingIcon, LightbulbIcon, RocketLaunchIcon,
   ListChecksIcon, TrayIcon, TimerIcon, CoinsIcon, CaretDoubleRightIcon, SquaresFourIcon,
-  CircleNotchIcon as Loader2, CheckIcon, XIcon, type Icon as PhosphorIcon,
+  CircleNotchIcon as Loader2, CheckIcon, XIcon, VideoCameraIcon, type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { callEdge } from "@/lib/edge";
 import { useToast } from "@/components/ToastProvider";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { readableOn } from "@/lib/accent";
 import { AgentIdentity } from "@/components/AgentIdentity";
+import { SwarmField } from "@/components/swarm/SwarmField";
 import { RunTimeline } from "@/features/internal-agents/RunTimeline";
 import { DetailSheet } from "@/features/governance/aiops/DetailSheet";
 import { toolIcon, toolIntegrationName, toolSummary, type RunTodo } from "@/features/internal-agents/runEventMeta";
@@ -20,7 +23,7 @@ import { fetchTasks, KIND_META, type TaskCard } from "./AgentTasksPanel";
 import { useCollaboratorInbox, approvalLabel, KIND_META as INBOX_META, KIND_ORDER as INBOX_ORDER, type InboxItem } from "./CollaboratorInbox";
 import { AUTONOMY_META, type AutonomyLevel } from "./AgentAutonomyTab";
 import { useWorkbench } from "./workbench";
-import { agentChatHref, agentDashboardsHref, rememberAgentView } from "./agentView";
+import { agentAskHref, agentChatHref, agentDashboardsHref, agentMeetingsHref, rememberAgentView } from "./agentView";
 
 /**
  * Le tableau de bord d'un collaborateur : ce qu'ouvre sa carte.
@@ -226,6 +229,21 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
       return { count: rows.length, last };
     },
   });
+  // Ses réunions (0330) : en cours, la prochaine, leur nombre, pour la carte qui les ouvre.
+  const { data: meetStats } = useQuery({
+    queryKey: ["agent_home_meetings", agentId],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { data } = await supabase.from("agent_meetings").select("status, scheduled_at, ended_at")
+        .eq("agent_id", agentId).order("scheduled_at", { ascending: false }).limit(200);
+      const rows = (data ?? []) as Array<{ status: string; scheduled_at: string | null; ended_at: string | null }>;
+      const live = rows.some((r) => ["joining", "waiting_room", "in_call", "leaving"].includes(r.status));
+      const next = rows.filter((r) => r.status === "scheduled" && r.scheduled_at)
+        .map((r) => r.scheduled_at!).sort()[0] ?? null;
+      const last = rows.map((r) => r.ended_at).filter((x): x is string => !!x).sort().pop() ?? null;
+      return { count: rows.length, live, next, last };
+    },
+  });
   const { data: lastConversation } = useQuery({
     queryKey: ["agent_home_last_conversation", agentId],
     queryFn: async () => {
@@ -282,19 +300,29 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
   const planDone = (plan ?? []).filter((t) => t.status === "done").length;
   const planTotal = (plan ?? []).length;
   const budget = Number(agent.max_run_cost_usd) || 0;
+  /* Un agent qui n'a jamais tourné : ses indicateurs ne diraient que des zéros. */
+  const neverRan = total === 0 && (history ?? []).length === 0;
+  /* Une demande écrite ici part dans son chat, envoyée aussitôt. */
+  const ask = (q: string) => navigate(agentAskHref(sbase, agent.id, q));
 
   return (
     <div className="ah-root h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-[1760px] space-y-5 px-4 pb-10 pt-5 lg:px-5">
         {/* ── Le bandeau ── */}
-        {/* Un fond uni, teinté par l'accent du thème : le violet de la
-            marque, le bleu roi de Jet… très assombri pour porter du texte blanc. */}
+        {/* (10/12/2026) Un panneau sombre du registre Swarm : l'encre #0b0c13,
+            les traits de particules qui dérivent derrière, plus denses vers la
+            droite pour laisser le nom lisible. Le rose de la gamme marque ce
+            qui est vivant (le point d'état), la gamme ce qui est allé au bout. */}
         <section
-          className="ah-hero grid items-center gap-6 overflow-hidden rounded-3xl p-6 text-white"
-          style={{
-            background: "color-mix(in oklab, hsl(var(--primary)) 28%, #09090f)",
-          }}
+          className="ah-hero relative grid items-center gap-6 overflow-hidden rounded-[26px] border border-white/[0.06] bg-[#0b0c13] p-6 text-[#f1f2f6] [&>:not(canvas)]:relative"
         >
+          <SwarmField
+            tone="dark"
+            density={0.0038}
+            maxCount={2600}
+            free={1}
+            style={{ maskImage: "linear-gradient(to right, transparent 25%, black 75%)", WebkitMaskImage: "linear-gradient(to right, transparent 25%, black 75%)" }}
+          />
           {/* L'agent lui-même, en grand, à gauche : son avatar 3D posé sur une
               ombre portée. */}
           <div className="ah-avatar relative h-[180px] items-center justify-center">
@@ -314,7 +342,7 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
           <div className="flex min-w-0 items-center">
             <div className="min-w-0">
               <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-wide">
-                <span className={cn("h-1.5 w-1.5 rounded-full", liveRun ? "animate-pulse bg-emerald-400" : "bg-white/50")} />
+                <span className={cn("h-[7px] w-[7px] rounded-full bg-[#ff2e63]", liveRun && "animate-pulse")} />
                 Agent · {liveRun ? "En direct" : "Disponible"}
               </span>
               <h1 className="mt-2.5 truncate text-[22px] font-semibold tracking-tight">
@@ -339,12 +367,13 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
                   <span className="max-w-[520px] truncate text-[13px] text-white/60">{agent.description}</span>
                 )}
               </div>
+              <AskField name={agent.name} onAsk={ask} />
             </div>
           </div>
 
           <div className="ah-tiles grid gap-3">
             <HeroTile
-              label="Runs aujourd'hui" value={nf(stats.today)}
+              label="Exécutions du jour" value={nf(stats.today)}
               sub={`${stats.todayDone} terminé${stats.todayDone > 1 ? "s" : ""} · ${stats.todayLive} en cours`}
               bars={stats.perDayCount} days={stats.days} unit={(v) => `${nf(v)} run${v > 1 ? "s" : ""}`}
             />
@@ -360,8 +389,8 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
                 onClick={() => navigate(agentChatHref(sbase, agent.id))}
                 className="group flex flex-1 items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left text-zinc-900 transition-colors hover:bg-white/90"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
-                  <ChatCircleDotsIcon weight="duotone" className="h-5 w-5" />
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[image:var(--swarm-ramp)] text-white">
+                  <ChatCircleDotsIcon weight="bold" className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">Discuter avec {agent.name}</span>
@@ -389,6 +418,26 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
                 </span>
                 <ArrowRightIcon className="h-4 w-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </button>
+              <button
+                onClick={() => navigate(agentMeetingsHref(sbase, agent.id))}
+                className="group flex flex-1 items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-left ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                  <VideoCameraIcon weight="duotone" className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold">
+                    Réunions{meetStats?.count ? ` · ${meetStats.count}` : ""}
+                  </span>
+                  <span className="block truncate text-[12px] text-white/60">
+                    {!(agent as { meeting_enabled?: boolean }).meeting_enabled ? "À activer dans ses réglages"
+                      : meetStats?.live ? "En réunion maintenant"
+                        : meetStats?.next ? `Prochaine ${formatRelative(meetStats.next)}`
+                          : meetStats?.last ? `Dernière ${formatRelative(meetStats.last)}` : "L'envoyer en réunion"}
+                  </span>
+                </span>
+                <ArrowRightIcon className="h-4 w-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </button>
             </div>
           </div>
         </section>
@@ -397,33 +446,35 @@ export function AgentHome({ dashboardId, agentId }: { dashboardId: string; agent
             attend une décision, dans la colonne de la répartition des runs. ── */}
         <div className="ah-main grid gap-5">
         <div className="min-w-0 space-y-5">
+        {neverRan ? <FirstTasks name={agent.name} onAsk={ask} /> : (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
           <KpiCard
-            icon={ListChecksIcon} label="Plan en cours"
+            icon={ListChecksIcon} label="Plan en cours" accent="#0a0e1f"
             value={planTotal ? `${planDone}/${planTotal}` : "–"}
             sub={liveRun ? (liveTasks[0]?.title ?? "Run en cours") : "Aucun run en cours"}
-            meter={planTotal ? { label: "Étapes faites", pct: Math.round((planDone / planTotal) * 100) } : undefined}
+            meter={planTotal ? { label: "Étapes faites", pct: Math.round((planDone / planTotal) * 100), tone: "good" } : undefined}
             footer={planTotal ? undefined : "Le plan s'affiche dès qu'un run démarre"}
           />
           <KpiCard
-            icon={TrayIcon} label="Vous attend" value={nf(waiting)}
+            icon={TrayIcon} label="Vous attend" accent={waiting > 0 ? "#b45309" : "#ff2e63"} value={nf(waiting)}
             sub="autorisations et questions"
             action={waiting > 0 ? { label: "Ouvrir « À valider »", onClick: () => navigate(`${sbase}/projects/inbox`) } : undefined}
             footer={waiting > 0 ? undefined : "Rien en attente"}
           />
           <KpiCard
-            icon={TimerIcon} label="Temps de travail" value={stats.work ? hours(stats.work) : "–"}
+            icon={TimerIcon} label="Temps de travail" accent="#3a2bff" value={stats.work ? hours(stats.work) : "–"}
             sub={stats.avgWork ? `≈ ${hours(stats.avgWork)} par run` : "sur 7 jours"}
-            meter={stats.weekCount ? { label: "Runs aboutis", pct: Math.round((stats.ok / stats.weekCount) * 100) } : undefined}
+            meter={stats.weekCount ? { label: "Runs aboutis", pct: Math.round((stats.ok / stats.weekCount) * 100), tone: "good" } : undefined}
             footer={stats.weekCount ? undefined : "Aucun run cette semaine"}
           />
           <KpiCard
-            icon={CoinsIcon} label="Coût sur 7 jours" value={money(stats.cost)}
+            icon={CoinsIcon} label="Coût sur 7 jours" accent="#0f766e" value={money(stats.cost)}
             sub={stats.weekCount ? `≈ ${money(stats.avgCost)} par run` : "aucun run"}
             meter={budget > 0 && stats.weekCount ? { label: "Du plafond par run", pct: Math.min(100, Math.round((stats.avgCost / budget) * 100)), tone: stats.avgCost > budget * 0.8 ? "warn" : "accent" } : undefined}
             footer={budget > 0 ? undefined : "Sans plafond par run"}
           />
         </div>
+        )}
 
         {/* ── Activité et tâches ── */}
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))]">
@@ -480,7 +531,7 @@ function PendingCard({ items, dashboardId, sbase }: { items: InboxItem[]; dashbo
       <CardHeader title="Demandes en attente" sub={sub} />
       {sorted.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 py-10 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-[image:var(--swarm-ramp)] text-white">
             <CheckIcon weight="bold" className="h-4 w-4" />
           </span>
           <p className="text-[13px] text-muted-foreground">Aucune autorisation ni question en attente.</p>
@@ -550,6 +601,16 @@ function PendingCard({ items, dashboardId, sbase }: { items: InboxItem[]; dashbo
 // ── Morceaux ─────────────────────────────────────────────────────────────────
 
 /** Une tuile du bandeau : la valeur, et sept barres pour les sept derniers jours. */
+/** Une teinte par nature de run : l'accent pour ce qui se parle, le citron
+ *  pour ce qui se livre, l'encre pour ce qui tourne tout seul. */
+const KIND_COLOUR: Record<RunKind, string> = {
+  chat: "#3a2bff",
+  mission: "#a8d417",
+  schedule: "#0a0e1f",
+  event: "#0f766e",
+  other: "#b45309",
+};
+
 function HeroTile({ label, value, sub, bars, days, unit }: {
   label: string; value: string; sub: string; bars: number[]; days: number[]; unit: (v: number) => string;
 }) {
@@ -568,7 +629,9 @@ function HeroTile({ label, value, sub, bars, days, unit }: {
               className="flex h-full w-[9px] items-end"
             >
               <span
-                className={cn("block w-full rounded-t-[3px]", i === bars.length - 1 ? "bg-white" : "bg-white/40")}
+                // Aujourd'hui en citron, les six jours passés en blanc voilé :
+                // on trouve la colonne du jour sans compter les barres.
+                className={cn("block w-full rounded-t-[3px]", i === bars.length - 1 ? "bg-[image:var(--swarm-ramp)]" : "bg-white/35")}
                 style={{ height: `${Math.max(8, (v / max) * 100)}%` }}
               />
             </span>
@@ -581,17 +644,106 @@ function HeroTile({ label, value, sub, bars, days, unit }: {
   );
 }
 
-function KpiCard({ icon: Icon, label, value, sub, meter, action, footer }: {
+/** « Demander à … » : on donne une tâche sans passer par le chat d'abord.
+ *  Entrée envoie, Maj+Entrée passe à la ligne. */
+function AskField({ name, onAsk }: { name: string; onAsk: (q: string) => void }) {
+  const [text, setText] = useState("");
+  const send = () => {
+    const q = text.trim();
+    if (q) onAsk(q);
+  };
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); send(); }}
+      className="mt-4 flex max-w-[560px] items-end gap-2 rounded-2xl bg-white/[0.07] p-1.5 pl-4 ring-1 ring-inset ring-white/10 focus-within:ring-white/25"
+    >
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+        }}
+        rows={1}
+        placeholder={`Demander à ${name}…`}
+        aria-label={`Demander à ${name}`}
+        className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent py-2 text-[14px] text-[#f1f2f6] outline-none placeholder:text-white/45 [field-sizing:content]"
+      />
+      <button
+        type="submit"
+        disabled={!text.trim()}
+        title="Envoyer"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-zinc-900 transition-opacity disabled:opacity-30"
+      >
+        <ArrowUpIcon weight="bold" className="h-4 w-4" />
+      </button>
+    </form>
+  );
+}
+
+/** Un agent neuf : trois premières demandes, à la place d'indicateurs à zéro. */
+function FirstTasks({ name, onAsk }: { name: string; onAsk: (q: string) => void }) {
+  const ideas: Array<{ icon: PhosphorIcon; title: string; prompt: string }> = [
+    {
+      icon: HandWavingIcon,
+      title: "Faire connaissance",
+      prompt: "Présente-toi : ce que tu sais faire ici, avec quels outils, et ce dont tu as besoin pour bien travailler.",
+    },
+    {
+      icon: LightbulbIcon,
+      title: "Trouver quoi lui confier",
+      prompt: "Propose-moi trois tâches utiles que tu pourrais prendre cette semaine, la plus rentable d'abord.",
+    },
+    {
+      icon: RocketLaunchIcon,
+      title: "Un premier essai",
+      prompt: "Fais une première tâche courte dans ton domaine et montre-moi le résultat avant de l'envoyer à qui que ce soit.",
+    },
+  ];
+  return (
+    <section>
+      <h2 className="mb-3 text-[13px] text-muted-foreground">Pour commencer avec {name}</h2>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+        {ideas.map((it) => (
+          <button
+            key={it.title}
+            onClick={() => onAsk(it.prompt)}
+            className="group flex flex-col rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-[12px] border border-border bg-background text-muted-foreground">
+              <it.icon className="h-[18px] w-[18px]" />
+            </span>
+            <span className="mt-4 text-[15px] font-semibold tracking-tight">{it.title}</span>
+            <span className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{it.prompt}</span>
+            <span className="mt-auto flex items-center gap-1 pt-4 text-[12px] font-medium text-foreground/80">
+              Demander <ArrowRightIcon className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Un indicateur. `accent` est un aplat plein, pas un voile : chacune des
+ * quatre cartes porte sa couleur, sinon la rangée n'est qu'un dégradé de gris
+ * sous une bannière bleue. Le glyphe posé dessus se calcule.
+ */
+function KpiCard({ icon: Icon, label, value, sub, meter, action, footer, accent }: {
   icon: PhosphorIcon; label: string; value: string; sub: string;
-  meter?: { label: string; pct: number; tone?: "accent" | "warn" };
+  meter?: { label: string; pct: number; tone?: "accent" | "warn" | "good" };
   action?: { label: string; onClick: () => void };
   footer?: string;
+  accent?: string;
 }) {
   return (
     <section className="flex flex-col rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
-          <Icon className="h-4 w-4" />
+        <span
+          className={cn("grid h-9 w-9 place-items-center rounded-[12px]", !accent && "border border-border bg-background text-muted-foreground")}
+          style={accent ? { background: accent, color: readableOn(accent) } : undefined}
+        >
+          <Icon weight={accent ? "bold" : "regular"} className="h-[18px] w-[18px]" />
         </span>
         <span className="text-[13px] text-muted-foreground">{label}</span>
       </div>
@@ -604,9 +756,17 @@ function KpiCard({ icon: Icon, label, value, sub, meter, action, footer }: {
               <span className="min-w-0 truncate font-medium">{meter.label}</span>
               <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{meter.pct} %</span>
             </div>
-            <div className={cn("mt-1.5 h-2 overflow-hidden rounded-full", meter.tone === "warn" ? "bg-amber-500/15" : "bg-primary/15")}>
+            {/* Le filet d'une jauge dit lequel des trois il est : ce qui
+                avance (citron), ce qu'on pilote (bleu), ce qui serre (ambre). */}
+            <div className={cn(
+              "mt-1.5 h-2 overflow-hidden rounded-full",
+              meter.tone === "warn" ? "bg-amber-500/20" : meter.tone === "good" ? "bg-[#3ddc97]/30" : "bg-primary/15",
+            )}>
               <div
-                className={cn("h-full rounded-full", meter.tone === "warn" ? "bg-amber-500" : "bg-primary")}
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-500",
+                  meter.tone === "warn" ? "bg-amber-500" : meter.tone === "good" ? "bg-[#a8d417]" : "bg-primary",
+                )}
                 style={{ width: `${Math.max(meter.pct > 0 ? 3 : 0, meter.pct)}%` }}
               />
             </div>
@@ -724,13 +884,15 @@ const TASK_TABS: Array<{ key: TaskTab; label: string }> = [
 const tabOf = (t: TaskCard): TaskTab => (t.section === "live" || t.section === "waiting" ? "now" : t.section === "done" ? "done" : "todo");
 
 const TONE_BAR: Record<TaskCard["status"]["tone"], string> = {
-  live: "bg-emerald-500", waiting: "bg-amber-500", todo: "bg-primary/60", done: "bg-muted-foreground/30", failed: "bg-red-500",
+  // Une tache terminee prend le citron de la DA : c'est la couleur de ce qui
+  // est alle au bout, et le gris d'avant la rendait invisible.
+  live: "bg-emerald-500", waiting: "bg-amber-500", todo: "bg-primary/60", done: "bg-[#a8d417]", failed: "bg-red-500",
 };
 const TONE_PILL: Record<TaskCard["status"]["tone"], string> = {
   live: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   waiting: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
   todo: "bg-primary/10 text-primary",
-  done: "bg-muted text-muted-foreground",
+  done: "bg-[#12a46b]/15 text-[#0b7a4f] dark:bg-[#3ddc97]/15 dark:text-[#3ddc97]",
   failed: "bg-red-500/10 text-red-700 dark:text-red-400",
 };
 
@@ -909,8 +1071,13 @@ function RunsSection({ history, total, agent, sbase, byKind, weekCount, onSettin
                       <span className="font-medium">{KIND_LABEL[k]}{k === "schedule" ? "s" : k === "chat" ? "s" : k === "mission" ? "s" : ""}</span>
                       <span className="tabular-nums text-muted-foreground">{pct} %</span>
                     </div>
-                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-primary/15">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${pct > 0 ? Math.max(3, pct) : 0}%` }} />
+                    {/* Trois barres du même bleu ne se comparaient qu'au
+                        chiffre ; chaque nature de run a maintenant sa teinte. */}
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-500"
+                        style={{ width: `${pct > 0 ? Math.max(3, pct) : 0}%`, background: KIND_COLOUR[k] }}
+                      />
                     </div>
                     <div className="mt-1 text-[12px] text-muted-foreground">{nf(n)} run{n > 1 ? "s" : ""}</div>
                   </div>

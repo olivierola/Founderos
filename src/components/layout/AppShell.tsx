@@ -68,7 +68,13 @@ export function AppShell() {
           qu'on ouvre depuis lui. L'assistant est dans la rangée du contenu : ouvert,
           il en prend la colonne de droite, comme dans un service. */}
       <div className="flex h-screen w-full overflow-hidden bg-[hsl(var(--sd-ground))] text-foreground">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Le rail tient toute la hauteur, détaché, à gauche du bloc. */}
+        <div className="hidden md:flex">
+          <PrimarySidebar />
+        </div>
+        {/* UN SEUL BLOC : la barre du haut, le panneau et le contenu sur la
+            même étendue bleue ; le contenu y est simplement posé. */}
+        <div className="sd-field my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
         <TopbarTabsProvider>
         <TopbarBreadcrumbProvider>
           <Topbar />
@@ -83,22 +89,21 @@ export function AppShell() {
                   onClick={() => setMobileOpen(false)}
                   className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
                 />
-                <div className="fixed inset-y-0 left-0 z-50 flex bg-[hsl(var(--sd-ground))] pt-2 shadow-xl md:hidden">
+                <div className="sd-field fixed inset-y-0 left-0 z-50 flex pt-2 shadow-xl md:hidden">
                   <PrimarySidebar />
                   <SecondarySidebar />
                 </div>
               </>
             )}
 
-            {/* Desktop sidebars — posées sur le fond, comme celle d'un service. */}
+            {/* Le panneau de section, posé sur le bleu du bloc. */}
             <div className="hidden md:flex">
-              <PrimarySidebar />
               <SecondarySidebar />
             </div>
 
             {/* Le contenu : UNE carte arrondie, sous la barre du haut, sans
                 marge en haut — c'est la barre qui donne l'air. */}
-            <div className="flex min-w-0 flex-1 gap-2 pb-2 pr-2 pl-2 md:pl-0">
+            <div className="flex min-w-0 flex-1 gap-2 p-2 pt-0">
               <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/60 bg-background">
                 {/* Page sub-tabs (e.g. agent Settings/Personnaliser sections) —
                     the top strip of the card. Empty when the page publishes none. */}

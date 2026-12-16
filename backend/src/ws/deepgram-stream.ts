@@ -34,6 +34,8 @@ export function attachDeepgramStream(server: Server): void {
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname !== DEEPGRAM_STREAM_PATH) {
+      // Les réunions (meeting/sockets.ts) ont leurs propres WebSockets.
+      if (url.pathname.startsWith("/meeting/v1/")) return;
       const realtimeAttached = server.listenerCount("upgrade") > 1;
       if (!(realtimeAttached && url.pathname.startsWith("/realtime/v1/"))) socket.destroy();
       return;

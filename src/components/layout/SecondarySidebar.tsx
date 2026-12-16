@@ -1,7 +1,7 @@
 import { NavLink, useLocation, useParams } from "react-router-dom";
 import { findModule, itemsInGroup, moduleGroups, type SubNavItem } from "@/lib/navigation";
 
-import { navIcon, navItem, navSection } from "./navStyles";
+import { navIcon, navIconWeight, navItem, navSection } from "./navStyles";
 import { ChatConversationsItem } from "./ChatConversationsItem";
 import { AccordionNavItem } from "./AccordionNavItem";
 import { useMemo, type ReactNode } from "react";
@@ -16,7 +16,7 @@ function linkBody(icon: SubNavItem["icon"] | undefined, label: ReactNode) {
   const Icon = icon;
   return ({ isActive }: { isActive: boolean }) => (
     <>
-      {Icon && <Icon weight={isActive ? "fill" : "regular"} className={navIcon(isActive)} />}
+      {Icon && <Icon weight={navIconWeight(isActive)} className={navIcon(isActive)} />}
       <span className="truncate">{label}</span>
     </>
   );
@@ -26,7 +26,7 @@ function linkBody(icon: SubNavItem["icon"] | undefined, label: ReactNode) {
  *  l'en-tête d'un panneau de service. */
 function SidebarColumn({ title, children, footer }: { title: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col">
+    <aside className="sd-nav-panel flex h-full w-56 shrink-0 flex-col">
       <div className="flex h-10 shrink-0 items-center px-4 pt-1">
         <div className="min-w-0 truncate text-[14px] font-semibold tracking-tight text-foreground">{title}</div>
       </div>

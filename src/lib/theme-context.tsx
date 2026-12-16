@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { paintTheme, resolveBase, type ThemeKey } from "@/lib/themes";
+import { paintTheme, resolveBase, type ThemeKey, normaliseTheme } from "@/lib/themes";
 
 /** Kept as an alias: plenty of callers only care about light vs dark. */
 export type Theme = ThemeKey;
@@ -19,10 +19,14 @@ const STORAGE_KEY = "founderos.theme";
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+/** Sans choix enregistré : CLAIR. La planche de l'application est claire
+ *  (26/11/2026) ; « Système » restait sur le sombre de l'OS et personne ne
+ *  voyait la charte. Le sombre reste à un clic dans les réglages. */
 function getInitialTheme(): ThemeKey {
-  if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  return (stored as ThemeKey) || "system";
+  if (typeof window === "undefined") return "light";
+  /* A value stored before the cull (a skin name, or "system") lands on one of
+     the two that remain. */
+  return normaliseTheme(window.localStorage.getItem(STORAGE_KEY));
 }
 
 /**
@@ -48,21 +52,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       touched.current = true;
-      setThemeState(e.newValue as ThemeKey);
+      setThemeState(normaliseTheme(e.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-
-  // Repaint when the OS flips and we are following it.
-  useEffect(() => {
-    if (theme !== "system") return;
-    const mq = window.matchMedia?.("(prefers-color-scheme: light)");
-    if (!mq) return;
-    const onChange = () => paintTheme(document.documentElement, "system");
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, [theme]);
 
   // Adopt the account's saved theme once, on sign-in.
   useEffect(() => {
@@ -73,7 +67,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (!uid || cancelled || touched.current) return;
       const { data } = await supabase.from("profiles").select("theme").eq("id", uid).maybeSingle();
       const saved = (data as { theme: string | null } | null)?.theme as ThemeKey | undefined;
-      if (saved && !cancelled && !touched.current) setThemeState(saved);
+      if (saved && !cancelled && !touched.current) setThemeState(normaliseTheme(saved));
     })();
     return () => { cancelled = true; };
   }, []);

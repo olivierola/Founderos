@@ -118,6 +118,10 @@ import { AIOPS_TO_AGENT, MODULES } from "@/lib/navigation";
 // Governance
 const PentestScopePage = lazyPage(() => import("@/features/governance/PentestScope"), "PentestScopePage");
 const ServiceDashboardPage = lazyPage(() => import("@/features/service-dashboards/ServiceDashboardShell"), "ServiceDashboardPage");
+// Cyberlogie (suite Cyber, 11/12/2026) : construire des logiciels avec les agents de Cyberpo.
+const CyberlogiePage = lazyPage(() => import("@/features/cyberlogie/CyberlogiePage"), "CyberlogiePage");
+// Cyberbuild (suite Cyber, 15/12/2026) : créer en tout genre (graphisme, plans, marketing, 3D) avec les mêmes agents.
+const CyberbuildPage = lazyPage(() => import("@/features/cyberbuild/CyberbuildPage"), "CyberbuildPage");
 // Gouvernance IA (onglets gov-* de l'Administration)
 const GovGuardrailsPage = lazyPage(() => import("@/features/governance/aiops/Guardrails"), "GovGuardrailsPage");
 const GovTypeSafePage = lazyPage(() => import("@/features/governance/aiops/TypeSafe"), "GovTypeSafePage");
@@ -134,7 +138,7 @@ const GovOpsModelsPage = lazyPage(() => import("@/features/governance/aiops/OpsM
 const HarnessHealthPage = lazyPage(() => import("@/features/governance/aiops/HarnessHealth"), "HarnessHealthPage");
 
 // Marketing site
-const HomePage = lazyPage(() => import("@/features/marketing-site/HomePage"), "HomePage");
+const LandingPage = lazyPage(() => import("@/features/marketing-site/LandingPage"), "LandingPage");
 const IntegrationsPage = lazyPage(() => import("@/features/marketing-site/IntegrationsPage"), "IntegrationsPage");
 const ChangelogPage = lazyPage(() => import("@/features/marketing-site/ChangelogPage"), "ChangelogPage");
 const DocsPage = lazyPage(() => import("@/features/marketing-site/DocsPage"), "DocsPage");
@@ -151,6 +155,7 @@ const BlogPostPage = lazyPage(() => import("@/features/marketing-site/BlogPostPa
 const FaqPage = lazyPage(() => import("@/features/marketing-site/FaqPage"), "FaqPage");
 const ProductPage = lazyPage(() => import("@/features/marketing-site/ProductPage"), "ProductPage");
 const UseCasesPage = lazyPage(() => import("@/features/marketing-site/UseCasesPage"), "UseCasesPage");
+const AgentsPage = lazyPage(() => import("@/features/marketing-site/AgentsPage"), "AgentsPage");
 const AboutPage = lazyPage(() => import("@/features/marketing-site/AboutPage"), "AboutPage");
 
 type PageEl = import("react").ReactElement;
@@ -203,7 +208,8 @@ const PAGES: Record<string, PageEl> = {
 };
 
 /**
- * Les modules gelés le 24/11/2026 (inutiles/front) : leurs anciennes adresses
+ * Les modules gelés le 24/11/2026 (leur code est dans l'historique git) :
+ * leurs anciennes adresses
  * ramènent à l'accueil au lieu de tomber sur une page blanche.
  */
 const FROZEN_PREFIXES = [
@@ -237,7 +243,7 @@ function buildModuleRoutes() {
 
 export const router = createBrowserRouter([
   // Public marketing site
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <LandingPage /> },
   { path: "/solutions", element: <SolutionsPage /> },
   { path: "/solutions/:slug", element: <SolutionPage /> },
   // Ancienne URL de la page Solutions — gardée vivante, les liens externes et
@@ -245,6 +251,7 @@ export const router = createBrowserRouter([
   { path: "/features", element: <Navigate to="/solutions" replace /> },
   { path: "/product/:slug", element: <ProductPage /> },
   { path: "/use-cases", element: <UseCasesPage /> },
+  { path: "/agents", element: <AgentsPage /> },
   { path: "/about", element: <AboutPage /> },
   { path: "/pricing", element: <PricingPage /> },
   { path: "/blog", element: <BlogPage /> },
@@ -316,7 +323,7 @@ export const router = createBrowserRouter([
     ),
   },
   {
-    // Créer un projet d'une phrase : équipe, lots, machine, première mission.
+    // Créer un projet d'une phrase : équipe, sets d'outils, machine, première mission.
     path: "/orgs/:workspaceSlug/new",
     element: (
       <ProtectedRoute>
@@ -366,6 +373,24 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <ServiceDashboardPage />
+      </ProtectedRoute>
+    ),
+  },
+  // Cyberlogie : sa propre coque (rail, panneau), hors d'AppShell comme Cyberpo.
+  {
+    path: "/app/:workspaceSlug/:projectSlug/logie/:appId?/:tab?/:sub?",
+    element: (
+      <ProtectedRoute>
+        <CyberlogiePage />
+      </ProtectedRoute>
+    ),
+  },
+  // Cyberbuild : la même coque que Cyberlogie.
+  {
+    path: "/app/:workspaceSlug/:projectSlug/build/:projectId?/:tab?/:sub?",
+    element: (
+      <ProtectedRoute>
+        <CyberbuildPage />
       </ProtectedRoute>
     ),
   },

@@ -79,7 +79,7 @@ export function familyOf(r: Pick<RegistryItem, "kind">): Family {
 
 export const SOURCE_LABEL: Record<RegistrySource, string> = {
   mcp: "Serveur MCP", composio: "App", app_connector: "Connecteur", custom_connector: "Outil customisé", builtin: "Capacité intégrée",
-  rag: "Collection", skill: "Compétence", guardrail: "Guardrail", workflow: "Workflow", agent: "Agent",
+  rag: "Collection", skill: "Compétence", guardrail: "Guardrail", workflow: "Routine", agent: "Agent",
 };
 
 export function kindLabel(r: Pick<RegistryItem, "kind" | "source">): string {

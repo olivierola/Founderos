@@ -1,7 +1,7 @@
 // Le seul point d'entrée pour faire travailler un agent (docs/harness-opencode,
 // 04, étape R0) : chat, mission, salle, workflow, message d'un collègue.
 //
-// Ce que fait startAgentRun avant de confier le tour à OpenCode (chat.ts) :
+// Ce que fait startAgentRun avant de confier le tour au Claude Agent SDK (chat.ts) :
 //   - les garde-fous sur la demande (guard.ts) : un blocage clôt le run sans
 //     appeler le modèle ;
 //   - le contexte du run (prompt.ts, buildRunContext) : mode, skills classés,
@@ -147,7 +147,7 @@ function plannerTools(rt: HarnessRuntime, agentId: string): Array<{ name: string
     { name: "remember", description: "retenir un fait, une préférence, une connaissance d'équipe" },
     { name: "todowrite", description: "tenir sa liste de tâches" },
     { name: "question", description: "demander à la personne quand on ne peut pas avancer sans elle" },
-    { name: "subagent", description: "confier une tâche délimitée à un spécialiste" },
+    { name: "Agent", description: "confier une tâche délimitée à un spécialiste" },
   ];
   const kit = rt.agents?.state.kits.get(agentId);
   const tools = (kit?.tools ?? [])
@@ -477,7 +477,7 @@ async function forwardToInstance(rt: HarnessRuntime, admin: Admin, agent: Harnes
 export async function requireRuntime(): Promise<HarnessRuntime> {
   const { harnessRuntime } = await import("./runtime.ts");
   const rt = harnessRuntime();
-  if (!rt) throw new RunRequestError(503, "le moteur d'agents (harnais OpenCode) n'est pas démarré");
+  if (!rt) throw new RunRequestError(503, "le moteur d'agents (Claude Agent SDK) n'est pas démarré");
   return rt;
 }
 

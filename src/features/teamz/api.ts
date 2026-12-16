@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { callEdge } from "@/lib/edge";
 import { supabase } from "@/lib/supabase";
 import type { AgentTeam } from "@/features/service-dashboards/model";
+import { useComposioToolkits } from "@/features/service-dashboards/useToolkits";
 import {
   timeSaved, type BlueprintLint, type TeamBlueprint, type TimeSaved,
 } from "../../../backend/src/edge/_shared/teamz";
@@ -37,7 +38,7 @@ export interface DeployResponse {
   team: AgentTeam;
   service: { id: string; name: string };
   agents: DeployedAgent[];
-  /** Le lot de chaque agent (0310 : seul accès à ses outils). */
+  /** Le set d'outils de chaque agent (0310 : seul accès à ses outils). */
   pools?: Array<{ agent_id: string; pool_id: string; name: string; assigned: boolean }>;
   missingPlugs: string[];
   routines: Array<{ label: string; owner: string; next_run_at: string }>;
@@ -136,11 +137,7 @@ export function useTeamsStats(teams: AgentTeam[]) {
 
 /** Les logos des apps (même requête et même cache que les cartes Connecter). */
 export function useAppLogos() {
-  const { data } = useQuery({
-    queryKey: ["composio_toolkits"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => (await callEdge<{ toolkits: Array<{ slug: string; logo: string | null; name: string }> }>("composio-catalog", {})).toolkits,
-  });
+  const { data } = useComposioToolkits();
   const m = new Map<string, { logo: string | null; name: string }>();
   for (const t of data ?? []) m.set(t.slug, { logo: t.logo, name: t.name });
   return m;

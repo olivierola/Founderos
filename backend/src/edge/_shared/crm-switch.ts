@@ -12,7 +12,7 @@ import { Deno } from "../../compat/index.ts";
 // Sa synchronisation en base est éteinte aussi (0321) : la rallumer avec
 // `select public.crm_sync_set(true)`, puis resynchroniser ses objets.
 // Pour le rallumer : CRM_ENABLED=1 côté serveur, et remettre ses pages
-// (inutiles/front/src/features/crm, voir inutiles/README.md) et sa route.
+// (retirées le 24/11/2026, à reprendre dans l'historique git) et sa route.
 
 export function crmEnabled(): boolean {
   return (Deno.env.get("CRM_ENABLED") ?? "").trim() === "1";

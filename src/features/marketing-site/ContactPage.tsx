@@ -1,32 +1,26 @@
-import { useId, useState } from "react";
-import { HnPage } from "./hn/HnPage";
-import { Btn, Card, H, P } from "./hn/HnKit";
+import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { Card, Container, Section } from "./vx/VxKit";
+import { VxPage, VxPageHero } from "./vx/VxPage";
+import { ENVELOPE, GlyphTile } from "./vx/VxSwarmKit";
+import { VxSteps } from "./vx/VxSections";
 
 /* ═══ Contact ════════════════════════════════════════════════════════════════
-   hunar.ai's "Get in touch" layout: a big title on the off-white ground, then
-   white cards — the inbox, where we work, and the form opened up inside the
-   card the reference calls "Sales". The phone number that used to sit here was
-   a placeholder (+33 1 23 45 67 89) and is gone until there is a real one.
+   swarm-ai.framer.website/contact (10/12/2026): the title across from a grey
+   line, then on the left a small dark tile where an envelope is drawn in
+   strokes over the ruled ways to reach us, and the form in a light card on
+   the right. Straight into the foot.
 
    ── The UX, which is most of the work here ──────────────────────────────────
-   A contact form is the one page on a marketing site where a design failure
-   costs a lead, so this one is built to the boring rules rather than the
-   pretty ones:
+   Unchanged from the previous page, only the presentation moved:
 
-   · every field has a real <label> bound by id. The old version had labels that
-     were not associated with anything, so a click on "Email" did not focus the
-     email box and a screen reader read the form as five unnamed inputs;
-   · the submit button says what will happen. It opens a mail client, which is
-     surprising enough that it should be stated before the click, not after;
+   · every field has a real <label> bound by id;
+   · the submit button says what will happen: it opens a mail client, which is
+     surprising enough that it is stated before the click, not after;
    · errors are shown per field and announced once, on submit — never live while
      someone is still typing their address;
-   · the reason picker is a radiogroup with arrow-key support, because that is
-     what a row of mutually exclusive options is;
-   · the status line is `role="status"`, so the outcome is announced instead of
-     only appearing.                                                          */
-
-const INK = "#0d0d0d";
-const GREY = "#5c5c66";
+   · the reason picker is a radiogroup with arrow-key support;
+   · the status line is `role="status"`, so the outcome is announced. */
 
 const REASONS = [
   { value: "sales", label: "Sales / Enterprise" },
@@ -41,6 +35,7 @@ const OFFICES = [
   { city: "Lisbon", country: "Portugal" },
 ];
 
+const ERROR = "#d92d20";
 
 /** One field, with its label bound and its error owned. */
 function Field({
@@ -54,7 +49,7 @@ function Field({
   error?: string;
   hint?: string;
   required?: boolean;
-  children: (props: { id: string; describedBy?: string; invalid: boolean }) => React.ReactNode;
+  children: (props: { id: string; describedBy?: string; invalid: boolean }) => ReactNode;
 }) {
   const id = useId();
   const errId = `${id}-err`;
@@ -63,18 +58,18 @@ function Field({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-[16px] font-medium" style={{ color: INK }}>
+      <label htmlFor={id} className="dg-eyebrow mb-2 block text-[color:var(--vx-text)]">
         {label}
-        {!required && <span style={{ color: GREY }}> · optional</span>}
+        {!required && <span className="text-[color:var(--vx-quiet)]"> · optional</span>}
       </label>
       {children({ id, describedBy, invalid: !!error })}
       {hint && (
-        <p id={hintId} className="mt-1.5 text-[12.5px]" style={{ color: GREY }}>
+        <p id={hintId} className="dg-body-s mt-1.5 text-[color:var(--vx-quiet)]">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errId} className="mt-1.5 text-[12.5px]" style={{ color: "#B42318" }}>
+        <p id={errId} className="dg-body-s mt-1.5" style={{ color: ERROR }}>
           {error}
         </p>
       )}
@@ -83,7 +78,8 @@ function Field({
 }
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border bg-white px-4 text-[16px] text-[#0d0d0d] outline-none transition-colors placeholder:text-[#8f8f99] focus:border-[#4f1ad6]";
+  "h-12 w-full rounded-[14px] border bg-[color:var(--vx-soft)] px-4 text-[15px] text-[color:var(--vx-text)] outline-none transition-colors placeholder:text-[color:var(--vx-muted)] focus:border-[color:var(--vx-brand)] focus:bg-[color:var(--vx-card)]";
+const border = (bad: boolean) => ({ borderColor: bad ? ERROR : "rgba(0,0,0,0.12)" });
 
 export function ContactPage() {
   const [reason, setReason] = useState("sales");
@@ -107,7 +103,7 @@ export function ContactPage() {
   };
   const invalid = Object.values(errors).some(Boolean);
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
     if (invalid) {
@@ -135,7 +131,7 @@ export function ContactPage() {
 
   /* Arrow keys move between the options, which is what makes a row of mutually
      exclusive buttons a radiogroup rather than five unrelated buttons. */
-  function onReasonKey(e: React.KeyboardEvent, i: number) {
+  function onReasonKey(e: KeyboardEvent, i: number) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
@@ -144,152 +140,129 @@ export function ContactPage() {
     document.getElementById(`reason-${REASONS[next].value}`)?.focus();
   }
 
+
   return (
-    <HnPage>
-      <section className="bg-[#f5f5f8]">
-        <div className="mx-auto w-full max-w-[1046px] px-5 pb-20 pt-16 sm:px-12 lg:pt-24">
-          <H as="h1" size="hero">Get in touch</H>
-          <P className="mt-4 max-w-[640px]">
-            Tell us what you are trying to put a Cloud collaborator on. We reply within one working day.
-          </P>
+    <VxPage cta={false}>
+      <VxPageHero
+        chip="Contact"
+        title="Book a demo."
+        lead="Tell us what the first mission should be. We reply within a working day and run it with you on the call."
+      />
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            <Card hover className="p-6">
-              <div className="text-[18px] leading-[1.3] text-[#5c5c66]">General inquiries</div>
-              <a href="mailto:hello@founderos.dev" className="mt-6 block text-[24px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d] hover:text-[#4f1ad6]">
-                hello@founderos.dev
-              </a>
-            </Card>
-            <Card hover className="p-6">
-              <div className="text-[18px] leading-[1.3] text-[#5c5c66]">Where we work</div>
-              <div className="mt-6 text-[24px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d]">
-                {OFFICES.map((o) => o.city).join(" · ")}
-              </div>
-              <div className="mt-2 text-[16px] text-[#5c5c66]">Data stays in the EU. Cloud collaborators run in your tenant, in your region.</div>
-            </Card>
-          </div>
+      <Section>
+        <Container>
+          <div className="grid gap-10 lg:grid-cols-[0.62fr_1.38fr] lg:gap-6">
+            <div data-rise>
+              <GlyphTile shape={ENVELOPE} dark className="aspect-[4/3]" caption="Send the form, we reply within a day" />
+              <dl className="mt-6 flex flex-col border-t border-[color:var(--vx-line)]">
+                <div className="border-b border-[color:var(--vx-line)] py-4">
+                  <dt className="vx-label text-[color:var(--vx-muted)]">General enquiries</dt>
+                  <dd className="mt-1 text-[19px] tracking-[-0.02em]">
+                    <a href="mailto:hello@founderos.dev" className="hover:opacity-75">hello@founderos.dev</a>
+                  </dd>
+                </div>
+                <div className="border-b border-[color:var(--vx-line)] py-4">
+                  <dt className="vx-label text-[color:var(--vx-muted)]">Where we work</dt>
+                  <dd className="mt-1 text-[19px] tracking-[-0.02em]">{OFFICES.map((o) => o.city).join(" · ")}</dd>
+                </div>
+                <div className="border-b border-[color:var(--vx-line)] py-4">
+                  <dt className="vx-label text-[color:var(--vx-muted)]">Where data stays</dt>
+                  <dd className="mt-1 text-[15px] leading-[1.45] text-[color:var(--vx-muted)]">In the EU, or in your own tenant and region.</dd>
+                </div>
+              </dl>
+            </div>
 
-          {/* ══ The form — the reference's "Sales" card, opened up ═══════════ */}
-          <Card className="mt-4 p-6 sm:p-8">
-            <div className="text-[18px] leading-[1.3] text-[#5c5c66]">Sales, support and everything else</div>
-            <form onSubmit={handleSubmit} noValidate className="mt-6">
-              <div className="text-[16px] font-medium text-[#0d0d0d]">What is this about?</div>
-              <div role="radiogroup" aria-label="Reason" className="mt-3 flex flex-wrap gap-2">
-                {REASONS.map((r, i) => {
-                  const on = r.value === reason;
-                  return (
-                    <button
-                      key={r.value}
-                      id={`reason-${r.value}`}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      tabIndex={on ? 0 : -1}
-                      onClick={() => setReason(r.value)}
-                      onKeyDown={(e) => onReasonKey(e, i)}
-                      className={`rounded-full border px-3.5 py-2 text-[16px] font-medium leading-none tracking-[-0.02em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f1ad6]/40 ${
-                        on ? "border-[#4f1ad6] bg-[#4f1ad6] text-white" : "border-[#e8e8ee] bg-white text-[#0d0d0d] hover:border-[#d4d4dc]"
-                      }`}
-                    >
-                      {r.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <Card data-rise className="rounded-[22px] p-7 sm:p-9">
+              <h2 className="vx-h3">Tell us a little about your team</h2>
+              <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6" noValidate>
+                <fieldset>
+                  <legend className="vx-label text-[color:var(--vx-muted)]">What is this about?</legend>
+                  <div role="radiogroup" className="mt-4 flex flex-wrap gap-2">
+                    {REASONS.map((r, i) => {
+                      const on = reason === r.value;
+                      return (
+                        <button
+                          key={r.value}
+                          id={`reason-${r.value}`}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          tabIndex={on ? 0 : -1}
+                          onKeyDown={(e) => onReasonKey(e, i)}
+                          onClick={() => setReason(r.value)}
+                          className={
+                            on
+                              ? "rounded-full vx-fill-inv px-4 py-2.5 text-[14px] font-medium"
+                              : "rounded-full border border-[color:var(--vx-line-2)] px-4 py-2.5 text-[14px] font-medium text-[color:var(--vx-muted)] transition-colors hover:text-[color:var(--vx-text)]"
+                          }
+                        >
+                          {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
-              <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                <Field label="Your name" required error={tried ? errors.name : undefined}>
-                  {({ id, describedBy, invalid: bad }) => (
-                    <input
-                      id={id}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      autoComplete="name"
-                      aria-invalid={bad}
-                      aria-describedby={describedBy}
-                      className={inputClass}
-                      style={{ borderColor: bad ? "#B42318" : "#e8e8ee" }}
-                    />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Your name" error={tried ? errors.name : undefined}>
+                    {(p) => (
+                      <input id={p.id} aria-describedby={p.describedBy} aria-invalid={p.invalid} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} style={border(p.invalid)} placeholder="Jordan Lee" />
+                    )}
+                  </Field>
+                  <Field label="Email" error={tried ? errors.email : undefined}>
+                    {(p) => (
+                      <input id={p.id} aria-describedby={p.describedBy} aria-invalid={p.invalid} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} style={border(p.invalid)} placeholder="jordan@company.com" />
+                    )}
+                  </Field>
+                </div>
+
+                <Field label="Company · optional">
+                  {(p) => (
+                    <input id={p.id} aria-describedby={p.describedBy} aria-invalid={p.invalid} value={company} onChange={(e) => setCompany(e.target.value)} className={inputClass} style={border(false)} placeholder="Company" />
                   )}
                 </Field>
-                <Field label="Email" required error={tried ? errors.email : undefined}>
-                  {({ id, describedBy, invalid: bad }) => (
-                    <input
-                      id={id}
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      autoComplete="email"
-                      aria-invalid={bad}
-                      aria-describedby={describedBy}
-                      className={inputClass}
-                      style={{ borderColor: bad ? "#B42318" : "#e8e8ee" }}
-                    />
-                  )}
-                </Field>
-              </div>
-              <div className="mt-5">
-                <Field label="Company">
-                  {({ id, describedBy }) => (
-                    <input
-                      id={id}
-                      value={company}
-                      onChange={(e) => setCompany(e.target.value)}
-                      autoComplete="organization"
-                      aria-describedby={describedBy}
-                      className={inputClass}
-                      style={{ borderColor: "#e8e8ee" }}
-                    />
-                  )}
-                </Field>
-              </div>
-              <div className="mt-5">
-                <Field
-                  label="Message"
-                  required
-                  hint="The process you have in mind, and what makes it painful today."
-                  error={tried ? errors.message : undefined}
-                >
-                  {({ id, describedBy, invalid: bad }) => (
+
+                <Field label="Message" error={tried ? errors.message : undefined}>
+                  {(p) => (
                     <textarea
-                      id={id}
+                      id={p.id}
+                      aria-describedby={p.describedBy}
+                      aria-invalid={p.invalid}
                       rows={5}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      aria-invalid={bad}
-                      aria-describedby={describedBy}
-                      className="w-full rounded-[18px] border bg-white px-4 py-3 text-[16px] leading-[1.5] text-[#0d0d0d] outline-none transition-colors placeholder:text-[#8f8f99] focus:border-[#4f1ad6]"
-                      style={{ borderColor: bad ? "#B42318" : "#e8e8ee" }}
+                      className="w-full rounded-[14px] border bg-[color:var(--vx-soft)] px-4 py-3 text-[15px] leading-[1.5] text-[color:var(--vx-text)] outline-none transition-colors placeholder:text-[color:var(--vx-muted)] focus:border-[color:var(--vx-brand)] focus:bg-[color:var(--vx-card)]"
+                      style={border(p.invalid)}
+                      placeholder="The process you have in mind, and what makes it painful today."
                     />
                   )}
                 </Field>
-              </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-[#e8e8ee] pt-6">
-                <Btn type="submit">{status === "sending" ? "Opening your mail app…" : "Send message"}</Btn>
-                {/* Said before the click, not after: this opens a mail client,
-                    which is not what "Send" usually means. */}
-                <span className="text-[15px] text-[#5c5c66]">Opens your mail app with the message filled in.</span>
-              </div>
-              <p className="mt-3 text-[15px]" role="status" aria-live="polite">
-                {status === "sent" && <span className="text-[#1a7f3c]">Your mail app should be open with the message ready to send.</span>}
-                {status === "error" && <span className="text-[#B42318]">That did not work. Write to hello@founderos.dev directly.</span>}
-              </p>
-            </form>
-          </Card>
-
-          <Card className="mt-4 flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-[18px] leading-[1.3] text-[#5c5c66]">Not sure yet?</div>
-              <div className="mt-2 text-[18px] leading-[1.3] text-[#0d0d0d]">
-                The readiness assessment is a standalone engagement: two to three weeks, a scored roadmap, and no
-                commitment after it.
-              </div>
-            </div>
-            <Btn to="/solutions/readiness" variant="link" className="shrink-0">How the assessment runs</Btn>
-          </Card>
-        </div>
-      </section>
-    </HnPage>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button type="submit" className="vx-btn vx-btn-ink">
+                    {status === "sending" ? "Opening…" : "Send message"}
+                    <span className="vx-btn-disc" aria-hidden />
+                  </button>
+                  <p className="vx-body-s">Opens your mail app with the message filled in.</p>
+                </div>
+              </form>
+            </Card>
+          </div>
+        </Container>
+      </Section>
+      {/* What a reader actually wants to know before writing: what happens
+          next, and when. */}
+      <VxSteps
+        chip="After you send"
+        title="What happens next, and when."
+        lead="No funnel, no nurture sequence. Four steps, and you can stop at any of them."
+        steps={[
+          { t: "Within one working day", b: "A person reads it and replies. Not a form confirmation." },
+          { t: "A 30-minute call", b: "What you are trying to put a collaborator on, and whether we are the wrong answer." },
+          { t: "A run on your own tools", b: "On a system you already have, under your approval rules, with sample work." },
+          { t: "A written scope, or nothing", b: "If it does not fit, we say so. There is no step five you did not ask for." },
+        ]}
+      />
+    </VxPage>
   );
 }

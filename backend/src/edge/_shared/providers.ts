@@ -288,11 +288,11 @@ export async function validateProvider(
       // --- Messaging (webhook ping) ---
       case "slack":
         return payload.webhook_url
-          ? pingWebhook(payload.webhook_url, { text: "✅ Agent company connected" })
+          ? pingWebhook(payload.webhook_url, { text: "✅ Cyber connected" })
           : fail("webhook_url required");
       case "discord":
         return payload.webhook_url
-          ? pingWebhook(payload.webhook_url, { content: "✅ Agent company connected" })
+          ? pingWebhook(payload.webhook_url, { content: "✅ Cyber connected" })
           : fail("webhook_url required");
       case "telegram": {
         if (!payload.api_key || !payload.chat_id) return fail("bot token + chat_id required");

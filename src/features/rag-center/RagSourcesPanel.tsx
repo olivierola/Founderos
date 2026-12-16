@@ -14,8 +14,8 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
-  ArrowClockwiseIcon, BooksIcon, CheckCircleIcon, CircleNotchIcon, CloudArrowUpIcon, DatabaseIcon,
-  FileTextIcon, GlobeIcon, MagnifyingGlassIcon, PencilLineIcon, PlusIcon, PowerIcon, RobotIcon, TextAaIcon, TrashIcon, WarningIcon,
+  ArrowClockwiseIcon, ArrowsClockwiseIcon, BooksIcon, CheckCircleIcon, CircleNotchIcon, CloudArrowUpIcon, DatabaseIcon,
+  FileTextIcon, GlobeIcon, MagnifyingGlassIcon, PencilLineIcon, PlusIcon, PowerIcon, RobotIcon, StackIcon, TextAaIcon, TrashIcon, WarningIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,8 @@ import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/ConfirmProvider";
+import { accentFor, readableOn } from "@/lib/accent";
+import { PaCard, PaHeader, PaKpi, PaKpiGrid, PaPage, nf } from "@/features/agent-rag/ui";
 import { DocumentAiWorkspace, type WorkspaceSource } from "./DocumentAiWorkspace";
 import { ProcedureEditor, type ProcedureSource } from "./ProcedureEditor";
 import {
@@ -62,6 +64,28 @@ export function RagSourcesPanel({ workspaceId, projectId }: { workspaceId: strin
   const { data: collections, isLoading } = useQuery({
     queryKey: ["rag_collections", projectId],
     queryFn: () => listCollections(projectId),
+  });
+
+  /* Les chiffres de la rangee du haut : la somme de toutes les collections.
+     `collectionStats` existait par collection, personne ne les additionnait,
+     et la page ouvrait sans dire ce qu'elle contenait. */
+  const { data: totals } = useQuery({
+    queryKey: ["rag_totals", projectId, (collections ?? []).map((c) => c.id).join(",")],
+    enabled: !!collections?.length,
+    refetchInterval: (q) => ((q.state.data as { processing: number } | undefined)?.processing ? 4000 : false),
+    queryFn: async () => {
+      const all = await Promise.all((collections ?? []).map((c) => collectionStats(c.id)));
+      return all.reduce(
+        (t, x) => ({
+          sources: t.sources + x.sources,
+          chunks: t.chunks + x.chunks,
+          agents: t.agents + x.agents,
+          failed: t.failed + x.failed,
+          processing: t.processing + x.processing,
+        }),
+        { sources: 0, chunks: 0, agents: 0, failed: 0, processing: 0 },
+      );
+    },
   });
   const selected = (collections ?? []).find((c) => c.id === selectedId) ?? (collections ?? [])[0] ?? null;
   const refreshSelected = () => {
@@ -107,37 +131,67 @@ export function RagSourcesPanel({ workspaceId, projectId }: { workspaceId: strin
   }
   const openers: Openers = { openDocument: setDoc, openProcedure: setProc };
 
+  const list = collections ?? [];
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <DatabaseIcon className="h-5 w-5 text-indigo-500" />
-            <h1 className="text-xl font-semibold">RAG</h1>
-          </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Des collections de connaissances. Chaque élément ajouté est découpé et vectorisé ; une collection activée
-            sur un collaborateur devient une source qu'il interroge pendant ses missions.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setCreating(true)}><PlusIcon className="mr-1 h-4 w-4" /> Nouvelle collection</Button>
-      </div>
+    <PaPage className="px-5 pt-6 md:px-6">
+      <PaHeader
+        title="Base de connaissances"
+        sub="Ce que vos agents peuvent interroger pendant une mission"
+        actions={<Button className="rounded-full" onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" /> Nouvelle collection</Button>}
+      />
+
+      {list.length > 0 && (
+        <PaKpiGrid>
+          <PaKpi
+            icon={BooksIcon} label="Collections" value={nf(list.length)}
+            sub={`${list.filter((c) => c.enabled).length} activée${list.filter((c) => c.enabled).length > 1 ? "s" : ""}`}
+          />
+          <PaKpi
+            icon={StackIcon} label="Sources" value={nf(totals?.sources ?? 0)}
+            sub="documents, pages et procédures"
+          />
+          <PaKpi
+            icon={DatabaseIcon} label="Passages" value={nf(totals?.chunks ?? 0)}
+            sub="morceaux qu'un agent peut retrouver"
+          />
+          <PaKpi
+            icon={ArrowsClockwiseIcon} label="Indexation"
+            value={totals?.processing ? nf(totals.processing) : totals?.failed ? nf(totals.failed) : "OK"}
+            sub={totals?.processing ? "en cours" : totals?.failed ? `source${totals.failed > 1 ? "s" : ""} en échec` : "tout est à jour"}
+            meter={totals?.sources
+              ? {
+                  label: "Vectorisées",
+                  pct: Math.round((100 * (totals.sources - totals.processing - totals.failed)) / totals.sources),
+                  tone: totals.failed ? "warn" : "accent",
+                }
+              : undefined}
+          />
+        </PaKpiGrid>
+      )}
 
       {isLoading ? (
         <div className="flex h-40 items-center justify-center"><CircleNotchIcon className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : (collections ?? []).length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10 text-center">
-          <BooksIcon className="h-7 w-7 text-muted-foreground/60" />
-          <p className="text-sm text-muted-foreground">Aucune collection. Commencez par en créer une : documentation d'exploitation, procédures, runbooks…</p>
-          <Button size="sm" onClick={() => setCreating(true)}><PlusIcon className="mr-1 h-4 w-4" /> Créer une collection</Button>
+      ) : list.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-14 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <BooksIcon weight="duotone" className="h-6 w-6" />
+          </span>
+          <div className="text-[15px] font-medium">Aucune collection</div>
+          <p className="max-w-sm text-[13px] text-muted-foreground">
+            Documentation d'exploitation, procédures, runbooks : une collection par sujet, activée sur les agents qui en ont besoin.
+          </p>
+          <Button className="mt-1 rounded-full" onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" /> Créer une collection</Button>
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-          <nav className="space-y-1.5">
-            {(collections ?? []).map((c) => (
-              <CollectionRow key={c.id} c={c} active={selected?.id === c.id} onClick={() => select(c.id)} />
-            ))}
-          </nav>
+        <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+          <PaCard title="Collections" sub={`${list.length} au total`} bodyClassName="pt-4">
+            <nav className="space-y-1.5">
+              {list.map((c) => (
+                <CollectionRow key={c.id} c={c} active={selected?.id === c.id} onClick={() => select(c.id)} />
+              ))}
+            </nav>
+          </PaCard>
           {selected && (
             <CollectionDetail
               key={selected.id} collection={selected} workspaceId={workspaceId} projectId={projectId}
@@ -151,30 +205,41 @@ export function RagSourcesPanel({ workspaceId, projectId }: { workspaceId: strin
         open={creating} onOpenChange={setCreating} workspaceId={workspaceId} projectId={projectId}
         onCreated={(c) => { setCreating(false); select(c.id); }}
       />
-    </div>
+    </PaPage>
   );
 }
 
 function CollectionRow({ c, active, onClick }: { c: RagCollection; active: boolean; onClick: () => void }) {
   const { data: stats } = useQuery({ queryKey: ["rag_collection_stats", c.id], queryFn: () => collectionStats(c.id) });
+  const colour = accentFor(c.id);
   return (
     <button
       onClick={onClick}
+      aria-current={active ? "true" : undefined}
       className={cn(
-        "w-full rounded-xl border px-3 py-2.5 text-left transition-colors",
-        active ? "border-primary/50 bg-primary/5" : "border-border hover:border-primary/30 hover:bg-muted/30",
+        "flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors",
+        active ? "bg-primary/[0.1]" : "hover:bg-muted",
       )}
     >
-      <div className="flex items-center gap-2">
-        <BooksIcon className={cn("h-4 w-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</span>
-        {!c.enabled && <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Désactivée</span>}
-      </div>
-      <div className="mt-1 flex gap-3 pl-6 text-[11px] text-muted-foreground">
-        <span>{stats?.sources ?? 0} source(s)</span>
-        <span>{stats?.chunks ?? 0} passages</span>
-        <span>{stats?.agents ?? 0} agent(s)</span>
-      </div>
+      {/* La pastille porte la couleur de la collection — la meme fonction que
+          partout ailleurs dans l'application, donc la meme couleur d'un ecran
+          a l'autre. */}
+      <span
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px]"
+        style={{ background: colour, color: readableOn(colour) }}
+      >
+        <BooksIcon weight="bold" className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={cn("min-w-0 flex-1 truncate text-[13.5px] font-medium", active && "text-primary")}>{c.name}</span>
+          {!c.enabled && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Off</span>}
+        </span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
+          {stats?.sources ?? 0} source{(stats?.sources ?? 0) > 1 ? "s" : ""} · {stats?.chunks ?? 0} passages
+          {stats?.agents ? ` · ${stats.agents} agent${stats.agents > 1 ? "s" : ""}` : ""}
+        </span>
+      </span>
     </button>
   );
 }
@@ -211,9 +276,17 @@ function CollectionDetail({ collection, workspaceId, projectId, onDeleted, opene
   return (
     <div className="min-w-0 space-y-5">
       <div className="flex items-start gap-3">
+        <span
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px]"
+          style={{ background: accentFor(collection.id), color: readableOn(accentFor(collection.id)) }}
+        >
+          <BooksIcon weight="bold" className="h-5 w-5" />
+        </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold">{collection.name}</h2>
-          {collection.description && <p className="text-sm text-muted-foreground">{collection.description}</p>}
+          <h2 className="truncate text-[19px] font-semibold tracking-[-0.02em]">{collection.name}</h2>
+          <p className="truncate text-[13px] text-muted-foreground">
+            {collection.description || (collection.enabled ? "Interrogeable par les agents qui l'ont" : "Desactivee : aucun agent ne l'interroge")}
+          </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => openers.openProcedure("new")}>
           <PencilLineIcon className="mr-1 h-3.5 w-3.5" /> Rédiger une procédure
@@ -228,19 +301,29 @@ function CollectionDetail({ collection, workspaceId, projectId, onDeleted, opene
 
       <AddSource scope={scope} onAdded={refresh} onExtract={(file) => openers.openDocument({ kind: "new", file })} />
 
-      <section className="rounded-2xl border border-border">
-        <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-          <span className="text-sm font-medium">Sources</span>
-          <button onClick={refresh} className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label="Rafraîchir">
-            <ArrowClockwiseIcon className="h-3.5 w-3.5" />
+      <PaCard
+        title="Bibliothèque"
+        sub={(sources ?? []).length ? `${(sources ?? []).length} source${(sources ?? []).length > 1 ? "s" : ""}` : "vide"}
+        live={(sources ?? []).some((x) => x.status === "processing" || x.status === "pending")}
+        actions={
+          <button onClick={refresh} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="Rafraîchir">
+            <ArrowClockwiseIcon className="h-4 w-4" />
           </button>
-        </div>
+        }
+        bodyClassName="pt-4"
+      >
         {isLoading ? (
           <div className="flex h-24 items-center justify-center"><CircleNotchIcon className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : (sources ?? []).length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">Aucune source. Ajoutez un texte, une page web ou un fichier ci-dessus.</p>
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-12 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <FileTextIcon className="h-5 w-5" />
+            </span>
+            <div className="text-[14px] font-medium">Aucune source</div>
+            <p className="max-w-sm text-[13px] text-muted-foreground">Ajoutez un texte, une page web ou un fichier ci-dessus.</p>
+          </div>
         ) : (
-          <div className="divide-y divide-border">
+          <div className="overflow-hidden rounded-xl border border-border/70 divide-y divide-border/70">
             {(sources ?? []).map((s) => (
               <SourceRow key={s.id} s={s}
                 onDelete={async () => { await deleteSource(s.id); refresh(); }}
@@ -254,7 +337,7 @@ function CollectionDetail({ collection, workspaceId, projectId, onDeleted, opene
             ))}
           </div>
         )}
-      </section>
+      </PaCard>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <SearchTest collectionId={collection.id} workspaceId={workspaceId} projectId={projectId} />
@@ -475,10 +558,10 @@ function Activation({ collectionId, workspaceId, projectId }: { collectionId: st
 
   return (
     <section className="rounded-2xl border border-border p-4">
-      <div className="mb-1 flex items-center gap-2 text-sm font-medium"><RobotIcon className="h-4 w-4" /> Collaborateurs qui l'utilisent</div>
-      <p className="mb-3 text-[11px] text-muted-foreground">Un collaborateur activé reçoit l'outil de recherche, limité aux collections qu'on lui active.</p>
+      <div className="mb-1 flex items-center gap-2 text-sm font-medium"><RobotIcon className="h-4 w-4" /> Agents qui l'utilisent</div>
+      <p className="mb-3 text-[11px] text-muted-foreground">Un agent activé reçoit l'outil de recherche, limité aux collections qu'on lui active.</p>
       {(agents ?? []).length === 0 ? (
-        <p className="py-4 text-center text-xs text-muted-foreground">Aucun collaborateur dans ce projet.</p>
+        <p className="py-4 text-center text-xs text-muted-foreground">Aucun agent dans ce projet.</p>
       ) : (
         <div className="space-y-1.5">
           {(agents ?? []).map((a) => {

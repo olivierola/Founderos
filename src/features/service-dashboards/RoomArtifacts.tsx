@@ -817,7 +817,7 @@ function ArtifactGallery({
               className="w-full rounded-2xl border border-border bg-background py-2.5 pl-11 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/20"
             />
           </div>
-          <FilterSelect icon={Bot} label="Collaborateur" empty="Aucun artifact rattaché à un collaborateur."
+          <FilterSelect icon={Bot} label="Agent" empty="Aucun artifact rattaché à un agent."
             options={agentOptions} value={agentFilter} onChange={setAgentFilter} />
           <FilterSelect icon={Hash} label="Discussion" empty="Aucun artifact rattaché à une discussion."
             options={roomOptions} value={roomFilter} onChange={setRoomFilter} />

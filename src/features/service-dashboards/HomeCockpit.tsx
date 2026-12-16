@@ -141,7 +141,7 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
         key: `r-${r.id}`, at: r.finished_at,
         icon: r.status === "failed" ? XCircleIcon : CheckCircleIcon,
         tone: r.status === "failed" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400",
-        text: `${a?.name ?? "Un collaborateur"} · ${title}`,
+        text: `${a?.name ?? "Un agent"} · ${title}`,
         sub: r.status === "failed" ? (r.error_message?.slice(0, 140) || "Run en échec.") : "Terminé.",
         onClick: () => go(`agent/${r.agent_id}`),
       });
@@ -153,10 +153,10 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
   return (
     <div className="space-y-6 pb-4">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <StatTile icon={TrayIcon} label="À valider" value={inbox.length} tone={inbox.length ? "amber" : undefined} onClick={() => go("projects/inbox")} />
-        <StatTile icon={LightningIcon} label="En cours" value={running.length} onClick={() => go("agents")} />
+        <StatTile icon={TrayIcon} label="À valider" value={inbox.length} tone={inbox.length ? "amber" : undefined} surface="ink" onClick={() => go("projects/inbox")} />
+        <StatTile icon={LightningIcon} label="En cours" value={running.length} surface="brand" onClick={() => go("agents")} />
         <StatTile icon={WarningIcon} label="Alertes" value={alerts?.length ?? 0} tone={alerts?.some((a) => a.alert_level === "critical") ? "red" : alerts?.length ? "amber" : undefined} onClick={() => go("dashboards")} />
-        <StatTile icon={CheckCircleIcon} label="Terminés (24 h)" value={doneDay} onClick={() => go("projects/analytics")} />
+        <StatTile icon={CheckCircleIcon} label="Terminés (24 h)" value={doneDay} surface="lime" onClick={() => go("projects/analytics")} />
       </div>
 
       <section>
@@ -190,7 +190,7 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
 
       <div className="grid gap-x-2 gap-y-6 lg:grid-cols-2">
         <Block title="En ce moment" action={{ label: "L'équipe", onClick: () => go("agents") }}>
-          {running.length === 0 ? <Empty>Aucun collaborateur ne travaille en ce moment.</Empty> : (
+          {running.length === 0 ? <Empty>Aucun agent ne travaille en ce moment.</Empty> : (
             <ul className="divide-y divide-border/60">
               {running.slice(0, 5).map((r) => {
                 const a = agents.get(r.agent_id);
@@ -200,7 +200,7 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
                     onClick={() => go(`agent/${r.agent_id}`)}
                     lead={<AgentAvatar agent={a} />}
                     title={(r.mission_id && runs?.titles.get(r.mission_id)) || "Conversation"}
-                    sub={`${a?.name ?? "Collaborateur"} · ${r.status === "queued" ? "en file" : "en cours"}`}
+                    sub={`${a?.name ?? "Agent"} · ${r.status === "queued" ? "en file" : "en cours"}`}
                     aside={formatRelative(r.started_at ?? r.created_at)}
                   />
                 );
@@ -272,21 +272,38 @@ export function HomeCockpit({ dashboardId, openKey, onOpenInbox, onOpenIssue }: 
   );
 }
 
-function StatTile({ icon: Icon, label, value, tone, onClick }: {
-  icon: PhosphorIcon; label: string; value: number; tone?: "amber" | "red"; onClick: () => void;
+/** Une tuile de chiffre. `surface` dit CE QUE le chiffre est — ordinaire,
+ *  piloté, celui qu'on regarde en premier, ou terminé — et la couleur suit.
+ *  Le ton d'alerte (ambre, rouge) passe devant : un chiffre qui attend ne se
+ *  tait pas parce que sa tuile est blanche. */
+function StatTile({ icon: Icon, label, value, tone, surface = "plain", onClick }: {
+  icon: PhosphorIcon; label: string; value: number; tone?: "amber" | "red";
+  surface?: "plain" | "brand" | "ink" | "lime"; onClick: () => void;
 }) {
+  const alert = tone && value > 0;
+  const dark = surface === "brand" || surface === "ink";
   return (
     <button
       onClick={onClick}
-      className="flex flex-col gap-2 rounded-md border border-border/70 bg-card px-3.5 py-3 text-left transition-colors hover:border-foreground/20"
+      className={cn(
+        "group flex flex-col gap-3 px-5 py-4 text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5",
+        surface === "plain" && "sd-surface hover:shadow-[0_1px_2px_rgba(10,14,31,0.05),0_24px_40px_-26px_rgba(10,14,31,0.4)]",
+        surface === "brand" && "sd-surface-brand",
+        surface === "ink" && "sd-surface-ink",
+        surface === "lime" && "sd-surface-lime",
+      )}
     >
-      <span className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" /> {label}
+      <span className={cn(
+        "flex items-center gap-2 text-[12.5px] font-medium",
+        surface === "plain" ? "text-muted-foreground" : "sd-dim",
+      )}>
+        <Icon weight="bold" className="h-4 w-4" /> {label}
       </span>
       <span className={cn(
-        "text-[26px] font-semibold leading-none tabular-nums tracking-tight",
-        tone === "amber" && value > 0 && "text-amber-600 dark:text-amber-400",
-        tone === "red" && value > 0 && "text-red-600 dark:text-red-400",
+        "text-[32px] font-semibold leading-none tabular-nums tracking-[-0.03em]",
+        alert && surface === "plain" && tone === "amber" && "text-amber-600 dark:text-amber-400",
+        alert && surface === "plain" && tone === "red" && "text-red-600 dark:text-red-400",
+        alert && dark && "text-[#ff2e63]",
       )}>{value}</span>
     </button>
   );

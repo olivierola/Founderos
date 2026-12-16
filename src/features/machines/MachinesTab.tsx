@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -10,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ToastProvider";
 import { cn } from "@/lib/utils";
+import { accentFor, readableOn } from "@/lib/accent";
 import { formatRelative } from "@/features/tracker/pickers";
 import {
   embeddedHealth, fleetApi, formatAge, formatKb, HEALTH_META, KIND_LABEL, machineHealth, useFleet, useRefreshFleet,
@@ -78,7 +80,8 @@ export function MachinesTab({ dashboardId, base, sub }: { dashboardId: string; b
 
   return (
     <div className="w-full px-5 py-7 md:px-6">
-      <header className="mb-6 flex flex-wrap items-start gap-4">
+      <header className={`${HEADER_SWARM} mb-6 flex flex-wrap items-start gap-4`}>
+        <HeaderSwarm />
         <div className="min-w-0 flex-1">
           <h1 className="text-[22px] font-semibold tracking-tight">{head.title}</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">{head.sub}</p>
@@ -181,18 +184,36 @@ function EmptyFleet({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+/** Une jauge. Le filet est la seule chose colorée de la rangée, et sa couleur
+ *  n'est pas décorative : vert tant qu'il reste de la place, ambre quand la
+ *  machine se remplit, grenat quand elle sature. */
 function Meter({ label, used, total, value }: { label: string; used?: number; total?: number; value?: string }) {
   const pct = used != null && total ? Math.min(100, Math.round((used / total) * 100)) : null;
+  const colour = pct == null ? "" : pct > 85 ? "bg-rose-500" : pct > 70 ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-[12px]">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="truncate font-medium tabular-nums">{value ?? (pct == null ? "–" : `${pct} %`)}</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate text-[11.5px] text-muted-foreground">{label}</span>
+        <span className="truncate text-[11.5px] font-medium tabular-nums">{value ?? (pct == null ? "–" : `${pct} %`)}</span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-        {pct != null && <div className={cn("h-full rounded-full", pct > 85 ? "bg-amber-500" : "bg-primary")} style={{ width: `${Math.max(2, pct)}%` }} />}
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
+        {pct != null && <div className={cn("h-full rounded-full transition-[width] duration-500", colour)} style={{ width: `${Math.max(3, pct)}%` }} />}
       </div>
     </div>
+  );
+}
+
+/** Un geste de carte : le glyphe seul, le mot au survol de la souris. */
+function CardAction({ icon: Icon, label, onClick }: {
+  icon: typeof PulseIcon; label: string; onClick: () => void;
+}) {
+  return (
+    <button
+      type="button" onClick={onClick} title={label} aria-label={label}
+      className="grid h-8 w-8 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <Icon weight="bold" className="h-4 w-4" />
+    </button>
   );
 }
 
@@ -212,6 +233,7 @@ function MachineCard({ machine: m, fleet, dashboardId, onOpen }: {
   const teams = here.filter((a) => a.scope === "team").length;
   const solo = here.filter((a) => a.scope === "agent").length;
   const creatingNow = m.provision_state === "creating";
+  const colour = accentFor(m.id);
 
   const probe = async () => {
     setProbing(true);
@@ -234,27 +256,34 @@ function MachineCard({ machine: m, fleet, dashboardId, onOpen }: {
       onClick={() => onOpen("activite")}
       onKeyDown={(e) => { if (e.key === "Enter") onOpen("activite"); }}
       title="Voir tout ce qui se passe sur cette machine"
-      className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="group/machine flex cursor-pointer flex-col rounded-2xl border border-border/70 bg-card p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_1px_2px_rgba(10,14,31,0.04),0_22px_38px_-26px_rgba(10,14,31,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-          <Icon className="h-5 w-5" />
+        {/* La pastille porte la couleur de la machine — calculée sur son
+            identifiant, donc la même d'un écran à l'autre. C'est elle qu'on
+            reconnaît dans une grille, avant d'avoir lu le nom. */}
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px]"
+          style={{ background: colour, color: readableOn(colour) }}
+        >
+          <Icon weight="bold" className="h-[19px] w-[19px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold tracking-tight">{m.name}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
-            <span>{KIND_LABEL[m.kind]}</span>
-            {preset && <span className="rounded bg-muted px-1.5 py-px text-[11px] text-foreground/80">{preset.name}</span>}
-            {toolCount > 0 && <span className="text-[11.5px]">{toolCount} outil{toolCount > 1 ? "s" : ""}</span>}
-            {info.version && <span className="font-mono text-[11.5px]">v{info.version}</span>}
+          <div className="truncate text-[15px] font-semibold tracking-[-0.02em]">{m.name}</div>
+          <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
+            {[KIND_LABEL[m.kind], preset?.name, toolCount > 0 ? `${toolCount} outil${toolCount > 1 ? "s" : ""}` : null]
+              .filter(Boolean).join(" · ")}
           </div>
         </div>
-        <span className={cn("flex shrink-0 items-center gap-1.5 text-[12px] font-medium", health.text)}>
-          <span className={cn("h-1.5 w-1.5 rounded-full", health.dot)} /> {health.label}
+        {/* L'état ne prend que son point : le libellé reste gris tant que tout
+            va bien, et ne passe en couleur que s'il y a lieu de le lire. */}
+        <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium">
+          <span className={cn("h-2 w-2 rounded-full", health.dot)} />
+          <span className={cn(health === HEALTH_META.online ? "text-muted-foreground" : health.text)}>{health.label}</span>
         </span>
       </div>
 
-      <p className="mt-3 line-clamp-2 min-h-[2.5em] text-[13px] leading-relaxed text-muted-foreground">
+      <p className="mt-3 line-clamp-1 text-[12.5px] text-muted-foreground">
         {m.description || (m.managed_by
           ? "Un conteneur créé par la plateforme sur ce poste."
           : m.url ? m.url : "La machine de la plateforme, jointe par son adresse configurée.")}
@@ -265,37 +294,37 @@ function MachineCard({ machine: m, fleet, dashboardId, onOpen }: {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Préparation du conteneur. La première fois, l'image se construit : quelques minutes.
         </p>
       ) : (<>
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className="mt-4 grid grid-cols-3 gap-4">
         <Meter label="CPU" value={info.load ? `${info.load[0]} / ${info.cpus ?? "?"}` : undefined} used={info.load?.[0]} total={info.cpus} />
         <Meter label="Mémoire" used={info.mem ? info.mem.total_kb - info.mem.free_kb : undefined} total={info.mem?.total_kb} />
         <Meter label="Disque" used={info.disk ? info.disk.total_kb - info.disk.free_kb : undefined} total={info.disk?.total_kb} />
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-        <span><b className="font-semibold tabular-nums text-foreground">{teams}</b> équipe{teams > 1 ? "s" : ""}</span>
-        <span><b className="font-semibold tabular-nums text-foreground">{solo}</b> agent{solo > 1 ? "s" : ""} seul{solo > 1 ? "s" : ""}</span>
-        {info.mem && <span>{formatKb(info.mem.total_kb)} RAM</span>}
-        {info.browser && <span>navigateur</span>}
-        {info.uptime_s != null && <span>allumée depuis {formatAge(info.uptime_s)}</span>}
-      </div>
+      <p className="mt-3 truncate text-[12px] text-muted-foreground">
+        {[
+          teams || solo ? `${teams + solo} attribution${teams + solo > 1 ? "s" : ""}` : "personne dessus",
+          info.mem ? `${formatKb(info.mem.total_kb)} RAM` : null,
+          info.uptime_s != null ? `allumée depuis ${formatAge(info.uptime_s)}` : null,
+        ].filter(Boolean).join(" · ")}
+      </p>
       </>)}
 
       {m.last_error && (
-        <p className="mt-3 line-clamp-2 rounded-md bg-red-500/10 px-2.5 py-1.5 text-[12px] text-red-700 dark:text-red-400" title={m.last_error}>{m.last_error}</p>
+        <p className="mt-3 line-clamp-2 rounded-lg border-l-2 border-rose-500 bg-rose-500/[0.07] px-2.5 py-1.5 text-[12px] text-rose-700 dark:text-rose-400" title={m.last_error}>{m.last_error}</p>
       )}
 
-      <div className="mt-4 flex items-center gap-1 border-t border-border/60 pt-3" onClick={(e) => e.stopPropagation()}>
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" onClick={() => onOpen("activite")}>
-          <PulseIcon className="h-3.5 w-3.5" /> Activité
-        </Button>
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" onClick={() => onOpen("fichiers")}>
-          <FolderOpenIcon className="h-3.5 w-3.5" /> Fichiers
-        </Button>
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" onClick={() => onOpen("configuration")}>
-          <SlidersHorizontalIcon className="h-3.5 w-3.5" /> Configurer
-        </Button>
+      {/* Trois gestes, trois glyphes : les libellés répétés sur chaque carte
+          d'une grille faisaient plus de bruit que de service. Ils s'éclairent
+          quand la carte est survolée. */}
+      <div
+        className="mt-4 flex items-center gap-0.5 border-t border-border/50 pt-3 opacity-70 transition-opacity group-hover/machine:opacity-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <CardAction icon={PulseIcon} label="Activité" onClick={() => onOpen("activite")} />
+        <CardAction icon={FolderOpenIcon} label="Fichiers" onClick={() => onOpen("fichiers")} />
+        <CardAction icon={SlidersHorizontalIcon} label="Configurer" onClick={() => onOpen("configuration")} />
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px] text-muted-foreground" onClick={probe} disabled={probing || creatingNow}
+        <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-[12px] font-medium text-muted-foreground" onClick={probe} disabled={probing || creatingNow}
           title={m.last_seen_at ? `Vue ${formatRelative(m.last_seen_at)}` : "Jamais jointe"}>
           {probing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowsClockwiseIcon className="h-3.5 w-3.5" />} Tester
         </Button>
@@ -317,47 +346,52 @@ const CONNECTIVITY_LABEL = { connected: "connecté", intermittent: "intermittent
 function EmbeddedMachineCard({ machine: m, fleet, onOpen }: { machine: EmbeddedMachine; fleet: Fleet; onOpen: () => void }) {
   const health = EMBEDDED_HEALTH[embeddedHealth(m)];
   const info = m.info ?? {};
+  const colour = accentFor(m.id);
   const toolNames = m.tools.map((id) => fleet.catalog?.tools.find((t) => t.id === id)?.name ?? id);
   return (
     <article
       role="button" tabIndex={0} onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
       title="Ouvrir l'agent embarqué"
-      className="flex cursor-pointer flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="group/machine flex cursor-pointer flex-col rounded-2xl border border-border/70 bg-card p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_1px_2px_rgba(10,14,31,0.04),0_22px_38px_-26px_rgba(10,14,31,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-          <PackageIcon className="h-5 w-5" />
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px]"
+          style={{ background: colour, color: readableOn(colour) }}
+        >
+          <PackageIcon weight="bold" className="h-[19px] w-[19px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold tracking-tight">{m.name}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
-            <span>Agent embarqué · {m.agent_name}</span>
-            {m.version != null && <span className="font-mono text-[11.5px]">v{m.version}</span>}
+          <div className="truncate text-[15px] font-semibold tracking-[-0.02em]">{m.name}</div>
+          <div className="mt-0.5 truncate text-[12px] text-muted-foreground">
+            Agent embarqué · {m.agent_name}{m.version != null ? ` · v${m.version}` : ""}
           </div>
         </div>
-        <span className={cn("flex shrink-0 items-center gap-1.5 text-[12px] font-medium", health.text)}>
-          <span className={cn("h-1.5 w-1.5 rounded-full", health.dot)} /> {health.label}
+        <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium">
+          <span className={cn("h-2 w-2 rounded-full", health.dot)} />
+          <span className={cn(health === HEALTH_META.online ? "text-muted-foreground" : health.text)}>{health.label}</span>
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className="mt-4 grid grid-cols-3 gap-4">
         <Meter label="CPU" value={info.load ? `${info.load[0]} / ${info.cpus ?? "?"}` : undefined} used={info.load?.[0]} total={info.cpus} />
         <Meter label="Mémoire" used={info.mem ? info.mem.total_kb - info.mem.free_kb : undefined} total={info.mem?.total_kb} />
         <Meter label="Disque" used={info.disk ? info.disk.total_kb - info.disk.free_kb : undefined} total={info.disk?.total_kb} />
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-        <span>{CONNECTIVITY_LABEL[m.connectivity] ?? m.connectivity}</span>
-        {info.mem && <span>{formatKb(info.mem.total_kb)} RAM</span>}
-        {info.uptime_s != null && <span>allumée depuis {formatAge(info.uptime_s)}</span>}
-        {m.last_seen_at && <span>vue {formatRelative(m.last_seen_at)}</span>}
-      </div>
+      <p className="mt-3 truncate text-[12px] text-muted-foreground">
+        {[
+          CONNECTIVITY_LABEL[m.connectivity] ?? m.connectivity,
+          info.mem ? `${formatKb(info.mem.total_kb)} RAM` : null,
+          m.last_seen_at ? `vue ${formatRelative(m.last_seen_at)}` : null,
+        ].filter(Boolean).join(" · ")}
+      </p>
 
       {toolNames.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1">
-          {toolNames.slice(0, 6).map((n) => <span key={n} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground/80">{n}</span>)}
-          {toolNames.length > 6 && <span className="px-1 text-[11px] text-muted-foreground">+{toolNames.length - 6}</span>}
+          {toolNames.slice(0, 4).map((n) => <span key={n} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{n}</span>)}
+          {toolNames.length > 4 && <span className="px-1 py-0.5 text-[11px] text-muted-foreground">+{toolNames.length - 4}</span>}
         </div>
       )}
 

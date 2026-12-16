@@ -16,6 +16,7 @@ import { describeCron } from "@/features/teamz/api";
 import {
   buildGenesis, planGenesis, type Answer, type BuildResult, type GenesisPlan, type StepKey, type StepStatus,
 } from "./api";
+import { SwarmBackdrop } from "@/components/swarm/SwarmField";
 
 /**
  * Créer un projet d'une phrase (refonte du 24/11/2026). La personne décrit ce
@@ -148,7 +149,8 @@ export function ProjectGenesisPage() {
 
   if (phase === "brief" && !plan) {
     return (
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <div className="relative flex min-h-screen flex-col bg-background text-foreground [&>:not(canvas)]:relative">
+        <SwarmBackdrop density={0.0022} from={50} className="fixed" />
         <SelectionTopBar crumbs={crumbs} />
         <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center px-6 pb-24">
           <h1 className="text-[32px] font-medium leading-tight tracking-tight">Que doit accomplir votre projet ?</h1>

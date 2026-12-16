@@ -57,7 +57,7 @@ export const KIND_META: Record<TaskKind, { label: string; icon: PhosphorIcon }> 
   mission: { label: "Mission", icon: TargetIcon },
   proposal: { label: "Proposition", icon: LightbulbIcon },
   work_item: { label: "Tâche", icon: KanbanIcon },
-  room_task: { label: "Tâche de room", icon: HashIcon },
+  room_task: { label: "Tâche de discussion", icon: HashIcon },
   trigger: { label: "Déclencheur", icon: LightningIcon },
   goal: { label: "Objectif", icon: FlagIcon },
 };

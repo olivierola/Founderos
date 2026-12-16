@@ -1,4 +1,4 @@
-// L'outillage par lots (docs/harness-opencode/03) : les outils regroupés, le
+// L'outillage par lots (toolkit/) : les outils regroupés, le
 // contexte en deux temps, les lots ouverts un à un, les spécialistes.
 
 import "../test-env.ts";
@@ -8,16 +8,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { modelForRoute, type AgentProfile } from "./agent-profile.ts";
-import { agentPlugin, newAgentState } from "./agent-plugin.ts";
+import { BUILTIN_CAPABILITIES } from "./agent-profile.ts";
+import { sessionEngine } from "./agent-session.ts";
 import { startBridge, type Bridge } from "./bridge.ts";
 import { startChatTurn, type AgentSupport } from "./chat.ts";
 import { createHarness, type Harness } from "./host.ts";
 import type { HarnessAgent } from "./store.ts";
-import { memoryStore, startFakeLlm, type FakeLlm } from "./testing.ts";
+import { fakeSupport, memoryStore, startFakeLlm, systemOf, toolNames, type FakeLlm } from "./testing.ts";
 import { buildKitTools, uncovered, type LegacyDef, type LegacyToolset } from "./toolkit/catalogue.ts";
 import { buildContext, contextPage, newContextState, pinnedBlock, splitPieces } from "./toolkit/context.ts";
-import type { Kit } from "./toolkit/plugin.ts";
+import type { Kit } from "./toolkit/mcp.ts";
 import { fold, type IndexRow, type SearchIndex } from "./toolkit/grep.ts";
 
 /** Un petit index en mémoire : un passage du contrat Acme, trouvé par n'importe lequel de ses mots. */
@@ -145,12 +145,12 @@ describe("build_context et context_page", () => {
   });
 });
 
-// ── Dans OpenCode ──
+// ── Dans le moteur (Claude Agent SDK) ──
 
-const AGENT: HarnessAgent = { id: "agent-kit", name: "Kit", workspace_id: "ws", project_id: "pj", harness: "opencode" };
+const AGENT: HarnessAgent = { id: "agent-kit", name: "Kit", workspace_id: "ws", project_id: "pj", harness: "claude-sdk" };
 const SYSTEM_BASE = "Tu es Kit, agent FounderOS.";
 
-describe("l'outillage dans OpenCode", () => {
+describe("l'outillage dans le moteur d'agents", () => {
   let llm: FakeLlm;
   let dir: string;
   let host: Harness;
@@ -158,23 +158,12 @@ describe("l'outillage dans OpenCode", () => {
   let mem: ReturnType<typeof memoryStore>;
   let agents: AgentSupport;
   const fake = fakeLegacy({ web_search: "1. Acme lève 10 M€ (lesechos.fr)", search_memory: "- Acme : contact Léa Martin." });
-
-  const toolNames = (body: Record<string, any>) => (body.tools as Array<{ function: { name: string } }>).map((t) => t.function.name).sort();
-  const systemOf = (body: Record<string, any>) =>
-    (body.messages as Array<{ role: string; content: unknown }>).filter((m) => m.role === "system").map((m) => JSON.stringify(m.content)).join("\n");
+  const toolDef = (body: Record<string, any>, name: string) =>
+    (body.tools as Array<{ function: { name: string; description: string; parameters: any } }>).find((t) => t.function.name === name)?.function;
 
   before(async () => {
     llm = await startFakeLlm();
     dir = await mkdtemp(path.join(os.tmpdir(), "founderos-kit-"));
-    const state = newAgentState();
-    const { BUILTIN_CAPABILITIES } = await import("./agent-profile.ts");
-    const load = async (): Promise<AgentProfile> => ({
-      agent: { id: AGENT.id, name: AGENT.name, workspace_id: "ws", project_id: "pj" } as AgentProfile["agent"],
-      system: `${SYSTEM_BASE}\n## Capacités\n${BUILTIN_CAPABILITIES}`,
-      steps: 40,
-      connection: { baseURL: llm.baseUrl, apiKey: "k", headers: {}, openrouter: false, source: "platform" },
-      routes: { light: "m-light", standard: "m-std" },
-    });
     const kit: Kit = {
       agentName: AGENT.name, isOrchestrator: false, legacy: fake.legacy, search: fakeIndex,
       skills: [
@@ -182,21 +171,11 @@ describe("l'outillage dans OpenCode", () => {
         { slug: "charte-redaction", name: "Charte de rédaction", description: "Le ton maison", category: "writing", instructions: "Phrases courtes." },
       ],
     };
-    agents = {
-      state, load,
-      choose: async (p) => ({ model: modelForRoute(p, "standard"), tier: "standard", need: null }),
-    };
-    host = await createHarness({
-      dataDir: dir,
-      instances: {
-        key: (session: { metadata?: unknown }) => String((session.metadata as { agent_id?: string } | undefined)?.agent_id ?? "default"),
-        configure: (key: string) => ({
-          plugins: key === "default" ? [] : [agentPlugin(key, load, state, { kit: async () => kit, skillsDir: path.join(dir, "skills") })],
-        }),
-      },
-    });
+    agents = fakeSupport(llm.baseUrl, { name: AGENT.name, kit, system: `${SYSTEM_BASE}\n## Capacités\n${BUILTIN_CAPABILITIES}`, routes: { light: "m-light", standard: "m-std" } });
+    host = await createHarness({ dataDir: dir });
     mem = memoryStore({ agents: [AGENT], conversations: [{ id: "conv", agentId: AGENT.id }], messages: [] });
-    bridge = startBridge(host.opencode, mem.store, { liveIntervalMs: 10, cancelPollMs: 100 });
+    const sessions = sessionEngine(host, agents, () => bridge);
+    bridge = startBridge(sessions.engine, mem.store, { liveIntervalMs: 10, cancelPollMs: 100 });
   });
   after(async () => {
     await bridge?.stop();
@@ -221,27 +200,27 @@ describe("l'outillage dans OpenCode", () => {
     ];
     await turn("Que sait-on de la levée d'Acme ?");
     const [first, second] = llm.requests;
-    assert.deepEqual(toolNames(first), ["build_context", "context_page", "grep", "open_lot", "question", "remember", "skill", "subagent", "todowrite"]);
-    // Le grep proposé est celui de la base (pattern, types…), pas celui des fichiers d'OpenCode.
-    const grepDef = (first.tools as Array<{ function: { name: string; parameters: any } }>).find((t) => t.function.name === "grep")!;
-    assert.deepEqual(grepDef.function.parameters.required, ["pattern"]);
-    assert.ok(grepDef.function.parameters.properties.types);
+    assert.deepEqual(toolNames(first), ["Agent", "build_context", "context_page", "grep", "open_lot", "question", "read_tool_output", "remember", "skill", "todowrite"]);
+    // Le grep proposé est celui de la base (pattern, types…), pas celui des fichiers de Claude Code.
+    const grepDef = toolDef(first, "grep")!;
+    assert.deepEqual(grepDef.parameters.required, ["pattern"]);
+    assert.ok(grepDef.parameters.properties.types);
     assert.ok(toolNames(second).includes("web"), toolNames(second).join(", "));
-    assert.ok(!toolNames(second).includes("read"), "le lot fichiers reste fermé");
-    const web = (second.tools as Array<{ function: { name: string; parameters: any } }>).find((t) => t.function.name === "web")!;
-    assert.deepEqual(web.function.parameters.properties.action.enum, ["search", "read"]);
+    assert.ok(!toolNames(second).includes("Read"), "le lot fichiers reste fermé");
+    assert.deepEqual(toolDef(second, "web")!.parameters.properties.action.enum, ["search", "read"]);
     assert.deepEqual(fake.calls, [{ name: "web_search", args: { query: "Acme levée" } }]);
-    // Le prompt décrit les lots à la place de l'ancien texte de capacités.
+    // L'outil Agent décrit les spécialistes de l'agent, en français.
+    assert.match(toolDef(first, "Agent")!.description, /Spécialistes :[\s\S]*chercheur/);
+    // Le prompt décrit les lots à la place de l'ancien texte de capacités ; les skills sont dans l'outil skill.
     const system = systemOf(first);
     assert.match(system, /open_lot : ouvrir un lot d'outils/);
     assert.match(system, /cherche D'ABORD avec grep/);
-    // Ni le catalogue « Code Mode » d'OpenCode, ni ses skills à lui.
-    assert.doesNotMatch(system, /Code Mode|worktree_create|<id>opencode<\/id>|<id>report<\/id>/);
-    assert.match(system, /<id>veille-marche<\/id>/);
     assert.doesNotMatch(system, /webfetch, websearch : lire une page web/);
+    assert.doesNotMatch(system, /You are a Claude agent|Claude Code/);
+    assert.match(toolDef(first, "skill")!.description, /veille-marche : Méthode de veille/);
   });
 
-  it("ouvrir un autre lot ferme le premier", async () => {
+  it("un lot ouvert le reste : un autre lot ajoute ses outils sans retirer les premiers (le cache tient)", async () => {
     llm.script = [
       { tools: [{ id: "o2", name: "open_lot", args: { lot: "livrables" } }] },
       { text: "Prêt." },
@@ -249,7 +228,40 @@ describe("l'outillage dans OpenCode", () => {
     await turn("Prépare un document.");
     const names = toolNames(llm.requests[1]);
     assert.ok(names.includes("document"));
-    assert.ok(!names.includes("web"));
+    assert.ok(names.includes("web"), "le lot web, ouvert au tour d'avant, reste ouvert");
+    assert.ok(toolNames(llm.requests[0]).every((n) => names.includes(n)));
+  });
+
+  it("HARNESS_STICKY_LOTS=0 : ouvrir un autre lot ferme le premier, comme avant", async () => {
+    process.env.HARNESS_STICKY_LOTS = "0";
+    try {
+      llm.script = [
+        { tools: [{ id: "o3", name: "open_lot", args: { lot: "livrables" } }] },
+        { text: "Prêt." },
+      ];
+      await turn("Prépare un autre document.");
+      const names = toolNames(llm.requests[1]);
+      assert.ok(names.includes("document"));
+      assert.ok(!names.includes("web"));
+    } finally {
+      delete process.env.HARNESS_STICKY_LOTS;
+    }
+  });
+
+  it("un outil d'un lot fermé n'est pas exécuté, même appelé", async () => {
+    process.env.HARNESS_STICKY_LOTS = "0";
+    try {
+      llm.script = [
+        { tools: [{ id: "o4", name: "open_lot", args: { lot: "livrables" } }] },
+        { tools: [{ id: "w4", name: "web", args: { action: "search", query: "x" } }] },
+        { text: "Bon." },
+      ];
+      await turn("Cherche x.");
+      assert.deepEqual(fake.calls, []);
+      assert.match(JSON.stringify(llm.requests[2].messages), /n'est pas ouvert/);
+    } finally {
+      delete process.env.HARNESS_STICKY_LOTS;
+    }
   });
 
   it("grep d'abord, puis build_context(from) relit la source trouvée, avec son type et son chemin", async () => {
@@ -266,7 +278,7 @@ describe("l'outillage dans OpenCode", () => {
     assert.match(afterRead, /<documents id=\\"c\d+\\" source=\\"documents\/contrats\/contrat-cadre-acme-2026\\">/);
   });
 
-  it("build_context rend le contexte balisé ; ce qu'on garde revient à chaque requête", async () => {
+  it("build_context rend le contexte balisé ; ce qu'on garde revient à chaque requête, en dernier", async () => {
     // Garde le morceau de mémoire que build_context vient de rendre, quel que soit son numéro.
     llm.responder = (body) => {
       const m = JSON.stringify(body.messages).match(/<memory id=\\"(c\d+)\\"/);
@@ -279,26 +291,28 @@ describe("l'outillage dans OpenCode", () => {
     await turn("Qui est le contact chez Acme ?");
     const toolResult = JSON.stringify(llm.requests[1].messages);
     assert.match(toolResult, /<memory id=\\"c\d+\\" source=\\"search_memory\\">/);
-    assert.match(systemOf(llm.requests[2]), /<working_context>[\s\S]*Léa Martin/);
+    // Le contexte gardé arrive en DERNIER message, jamais dans le prompt système
+    // (qui doit rester identique pour que le cache de l'historique serve).
+    const last = (llm.requests[2].messages as Array<{ role: string; content: unknown }>).at(-1)!;
+    assert.equal(last.role, "user");
+    assert.match(JSON.stringify(last.content), /<working_context>[\s\S]*Léa Martin/);
+    assert.doesNotMatch(systemOf(llm.requests[2]), /<working_context>/);
+    assert.equal(systemOf(llm.requests[2]), systemOf(llm.requests[1]), "le prompt système ne bouge pas d'une étape à l'autre");
   });
 
-  it("un spécialiste ne voit que ses instructions, ses outils et ses skills", async () => {
+  it("un spécialiste ne voit que ses instructions, ses outils et ses skills ; son travail compte dans le run", async () => {
     llm.responder = (body) => {
       const system = systemOf(body);
       if (!/Tu es un chercheur/.test(system)) return undefined;
-      return JSON.stringify(body.messages).includes("tool") && JSON.stringify(body.messages).includes("web_search")
+      return JSON.stringify(body.messages).includes("Acme lève 10 M")
         ? { text: "Compte rendu : Acme a levé 10 M€." }
         : { tools: [{ id: "cw1", name: "web", args: { action: "search", query: "Acme" } }] };
     };
     llm.script = [
-      { tools: [{ id: "s1", name: "subagent", args: { agent: "chercheur", description: "Levée Acme", prompt: "Trouve le montant de la levée d'Acme." } }] },
-      { text: "J'ai lancé la recherche." },
+      { tools: [{ id: "s1", name: "Agent", args: { subagent_type: "chercheur", description: "Levée Acme", prompt: "Trouve le montant de la levée d'Acme." } }] },
       { text: "Acme a levé 10 M€." },
     ];
-    await turn("Lance une recherche sur Acme.");
-    // Laisse au spécialiste le temps de finir en arrière-plan.
-    const end = Date.now() + 15_000;
-    while (Date.now() < end && !fake.calls.some((c) => c.name === "web_search")) await new Promise((r) => setTimeout(r, 100));
+    const out = await turn("Lance une recherche sur Acme.");
     const child = llm.requests.find((b) => /Tu es un chercheur/.test(systemOf(b)));
     assert.ok(child, "le spécialiste a fait une requête");
     assert.deepEqual(toolNames(child!), ["build_context", "context_page", "grep", "skill", "todowrite", "web"]);
@@ -306,6 +320,20 @@ describe("l'outillage dans OpenCode", () => {
     assert.doesNotMatch(system, /Tu es Kit, agent FounderOS/);
     assert.match(system, /veille-marche/);
     assert.doesNotMatch(system, /charte-redaction/);
-    assert.ok(fake.calls.some((c) => c.name === "web_search"));
+    assert.deepEqual(fake.calls, [{ name: "web_search", args: { query: "Acme" } }]);
+    // La timeline du run montre l'appel du spécialiste, marqué comme tel.
+    assert.ok(mem.events.some((e) => e.runId === out.run_id && e.kind === "tool_call" && e.payload.tool === "web" && e.payload.subagent === true));
+    // Le compte rendu revient à l'agent principal, qui conclut.
+    assert.match(JSON.stringify(llm.requests.at(-1)!.messages), /Compte rendu : Acme a levé 10 M/);
+    assert.equal(mem.runs.find((r) => r.id === out.run_id)?.final_output, "Acme a levé 10 M€.");
+  });
+
+  it("un spécialiste inconnu est refusé avec la liste", async () => {
+    llm.script = [
+      { tools: [{ id: "s2", name: "Agent", args: { subagent_type: "general-purpose", description: "x", prompt: "y" } }] },
+      { text: "D'accord." },
+    ];
+    await turn("Délègue.");
+    assert.match(JSON.stringify(llm.requests[1].messages), /Spécialiste inconnu : general-purpose/);
   });
 });

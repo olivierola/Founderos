@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { SwarmBackdrop } from "@/components/swarm/SwarmField";
 
 /**
  * Le gabarit commun des pages : les mêmes marges latérales, le même titre et
@@ -11,6 +12,15 @@ export const PAGE_PAD = "w-full px-5 py-7 md:px-6";
 export const PAGE_PAD_X = "px-5 md:px-6";
 export const PAGE_TITLE = "text-[22px] font-semibold tracking-tight";
 export const PAGE_SUB = "mt-1 text-[13px] text-muted-foreground";
+
+/** Les classes d'un en-tête qui reçoit <HeaderSwarm /> : ses enfants passent devant les traits. */
+export const HEADER_SWARM = "relative [&>:not(canvas)]:relative";
+
+/** (10/12/2026) Les traits du registre Swarm derrière l'en-tête d'un onglet,
+ *  plus denses vers la droite, comme derrière les titres du site. */
+export function HeaderSwarm({ className }: { className?: string }) {
+  return <SwarmBackdrop className={cn("-my-3", className)} density={0.004} from={45} />;
+}
 
 /** Le conteneur d'une page : marges latérales et verticales communes. */
 export function PageShell({ className, children }: { className?: string; children: ReactNode }) {
@@ -30,12 +40,13 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, accent, description, actions, leading, className }: PageHeaderProps) {
   return (
-    <header className={cn("mb-6 flex flex-wrap items-start gap-4", className)}>
+    <header className={cn(HEADER_SWARM, "mb-6 flex flex-wrap items-start gap-4", className)}>
+      <HeaderSwarm />
       {leading && <div className="flex shrink-0 items-center pt-0.5">{leading}</div>}
       <div className="min-w-0 flex-1">
         <h1 className={PAGE_TITLE}>
           {title}
-          {accent && <span className="serif-accent ml-2">{accent}</span>}
+          {accent && <span className="sd-swarm-text ml-2">{accent}</span>}
         </h1>
         {description && <p className={cn(PAGE_SUB, "max-w-[72ch]")}>{description}</p>}
       </div>

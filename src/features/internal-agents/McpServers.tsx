@@ -1,6 +1,7 @@
 // McpServers — workspace-level registry of remote MCP (Model Context Protocol)
 // servers. Add / configure / test servers here; attach them to individual agents
 // from the agent's Personnaliser → MCP tab. Reached from the AI Workforce sidebar.
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -143,7 +144,8 @@ export function McpServersPage({ embedded = false }: { embedded?: boolean } = {}
 
   return (
     <div className={cn(!embedded && "mx-auto max-w-4xl")}>
-      <div className="flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className={`${HEADER_SWARM} flex flex-col gap-4 pb-5 sm:flex-row sm:items-start sm:justify-between`}>
+        {!embedded && <HeaderSwarm />}
         <div>
           {!embedded && <h2 className="text-2xl font-semibold tracking-tight">MCP Servers</h2>}
           <p className={cn("max-w-lg text-sm text-muted-foreground", !embedded && "mt-1")}>
@@ -200,7 +202,7 @@ export function McpServersPage({ embedded = false }: { embedded?: boolean } = {}
                           : <span className="text-[10px] text-amber-600 dark:text-amber-400">OAuth · non connecté</span>
                       )}
                       {identityMode(s.auth_mode) && (
-                        <span className="text-[10px] text-sky-600 dark:text-sky-400" title={s.auth_mode === "signed_context" ? "Contexte signé par Agent company à chaque appel : la personne et l'agent" : "Jeton d'appel émis par l'IdP de l'entreprise à chaque appel, au nom de la personne et de l'agent"}>
+                        <span className="text-[10px] text-sky-600 dark:text-sky-400" title={s.auth_mode === "signed_context" ? "Contexte signé par Cyber à chaque appel : la personne et l'agent" : "Jeton d'appel émis par l'IdP de l'entreprise à chaque appel, au nom de la personne et de l'agent"}>
                           {s.auth_mode === "signed_context" ? "Contexte signé" : "Identité déléguée"} · {s.auth_config?.audience}
                         </span>
                       )}
@@ -624,7 +626,7 @@ function McpServerDialog({
               <option value="header">Header statique (token / clé d'API)</option>
               <option value="oauth">OAuth 2.1 (connexion interactive)</option>
               <option value="token_exchange">Identité déléguée par l'IdP de l'entreprise (serveur interne)</option>
-              <option value="signed_context">Contexte signé par Agent company (serveur interne)</option>
+              <option value="signed_context">Contexte signé par Cyber (serveur interne)</option>
             </select>
           </div>
 
@@ -634,8 +636,8 @@ function McpServerDialog({
               <p className="text-[11px] text-muted-foreground">
                 À l'installation du serveur MCP :{" "}
                 <code className="rounded bg-muted px-1">npm run token -- seed</code> affiche le jeton de la période. Collez-le ici une
-                fois : ensuite, le serveur change de jeton chaque jour et livre lui-même le nouveau à Agent company. Un jeton fixe
-                (<code className="rounded bg-muted px-1">npm run token -- generate</code>) se colle de la même façon. Agent company le garde
+                fois : ensuite, le serveur change de jeton chaque jour et livre lui-même le nouveau à Cyber. Un jeton fixe
+                (<code className="rounded bg-muted px-1">npm run token -- generate</code>) se colle de la même façon. Cyber le garde
                 chiffré et le présente à chaque appel d'un agent, avec la personne et l'agent pour l'audit. Le modèle ne le voit jamais.
               </p>
               <div>
@@ -649,7 +651,7 @@ function McpServerDialog({
                   </p>
                 )}
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Serveur qui ne reconnaît plus le jeton (Agent company arrêté plus de 7 jours) :{" "}
+                  Serveur qui ne reconnaît plus le jeton (Cyber arrêté plus de 7 jours) :{" "}
                   <code className="rounded bg-muted px-1">npm run token -- current</code> sur le serveur, puis collez le jeton affiché.
                 </p>
               </div>
@@ -675,8 +677,8 @@ function McpServerDialog({
             <div className="space-y-2.5 rounded-lg border border-border bg-secondary/30 p-3">
               <p className="text-[11px] text-muted-foreground">
                 {authMode === "signed_context"
-                  ? "À chaque appel, Agent company signe un contexte court (personne, agent, rôles) pour ce seul serveur. Le serveur le vérifie avec le JWKS de Agent company (IDP_ISSUER = l'émetteur des approbations, IDP_JWKS_URL = /functions/v1/approval-jwks)."
-                  : "À chaque appel, Agent company demande à l'IdP de l'entreprise un jeton court pour ce seul serveur, au nom de la personne pour qui l'agent agit et de l'agent lui-même (échange de jeton, ou On-Behalf-Of chez Entra ID)."}
+                  ? "À chaque appel, Cyber signe un contexte court (personne, agent, rôles) pour ce seul serveur. Le serveur le vérifie avec le JWKS de Cyber (IDP_ISSUER = l'émetteur des approbations, IDP_JWKS_URL = /functions/v1/approval-jwks)."
+                  : "À chaque appel, Cyber demande à l'IdP de l'entreprise un jeton court pour ce seul serveur, au nom de la personne pour qui l'agent agit et de l'agent lui-même (échange de jeton, ou On-Behalf-Of chez Entra ID)."}
                 {" "}En direct, le serveur doit être interne (https, hôte de MCP_INTERNAL_HOSTS) ; par un relais, c'est sa liste blanche qui décide.
               </p>
               <div className="grid gap-2 sm:grid-cols-3">

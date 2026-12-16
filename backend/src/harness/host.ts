@@ -1,52 +1,39 @@
-// L'hôte OpenCode embarqué dans le backend (docs/harness-opencode).
+// L'hôte du moteur d'agents dans le backend : le Claude Agent SDK
+// (docs/harness-claude-sdk).
 //
-// Le moteur d'agent d'OpenCode (session, étapes, outils, permissions,
-// compaction, reprise après crash) tourne DANS ce processus, par le SDK
-// `@opencode/sdk` : aucune écoute réseau, aucun saut HTTP. FounderOS s'y branche
-// par des plugins (src/harness/plugins).
+// Chaque run tourne dans un sous-processus Claude Code (engine.ts), qui ne
+// parle qu'à la passerelle locale des modèles (llm-gateway.ts) démarrée ici.
+// FounderOS s'y branche par un serveur MCP en processus par session
+// (toolkit/mcp.ts), des hooks et la passerelle.
 //
-// Démarré par le backend sauf HARNESS_OPENCODE=0. OpenCode exige un processus
-// long-vivant avec un disque (une session s'exécute dans un seul processus) :
-// un seul réplica, HARNESS_DIR sur un volume qui dure. Les modules d'OpenCode
-// ne sont importés que par createHarness.
+// Démarré par le backend sauf HARNESS_AGENTS=0. Les sessions sont écrites sur
+// disque : un seul réplica, HARNESS_DIR sur un volume qui dure.
 //
 // Ce qu'il garde sur disque, sous `dataDir` :
-//   opencode.db         état d'exécution d'OpenCode (sessions, inbox, événements
-//                       durables). La source de vérité métier reste Postgres.
-//   config/             répertoire de configuration (vide : tout vient des plugins)
+//   claude/             CLAUDE_CONFIG_DIR des sous-processus (sessions du SDK).
+//                       La source de vérité métier reste Postgres.
 //   agents/<agent_id>/  dossier de travail de chaque agent
+//   outputs/, ledger/   sorties conservées, registre des appels (outputs.ts, ledger.ts)
 
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { OpenCode } from "@opencode/sdk";
+import { startLlmGateway, type LlmGateway } from "./llm-gateway.ts";
+import type { AgentSession, EngineHost } from "./engine.ts";
 import { quiet } from "./quiet.ts";
-
-export type OpenCodeHost = Awaited<ReturnType<typeof OpenCode.create>>;
-/** Un plugin tel que le SDK l’accepte (Plugin.define de @opencode/plugin). */
-export type HarnessPlugin = NonNullable<NonNullable<Parameters<typeof OpenCode.create>[0]>["plugins"]>[number];
 
 export interface HarnessOptions {
   /** Racine des données du harnais. */
   dataDir: string;
-  /** Plugins FounderOS (outils, permissions, modèles, pont…). */
-  plugins?: HarnessPlugin[];
-  /** Configuration OpenCode (fournisseurs, modèle par défaut), en objet. */
-  config?: Record<string, unknown>;
-  /** Base en mémoire (tests) au lieu de `dataDir/opencode.db`. */
-  inMemory?: boolean;
-  /** Charger le catalogue models.dev (réseau). Faux en test. */
-  fetchModels?: boolean;
-  /** Journal : avertissements et erreurs d'OpenCode. */
+  /** Journal : avertissements et erreurs du moteur. */
   log?: (level: string, message: string) => void;
-  /** Un jeu de plugins par clé (un par agent FounderOS, voir runtime.ts). */
-  instances?: HarnessInstances;
 }
 
-export type HarnessInstances = NonNullable<NonNullable<Parameters<typeof OpenCode.create>[0]>["instances"]>;
-
 export interface Harness {
-  readonly opencode: OpenCodeHost;
   readonly dataDir: string;
+  readonly engine: EngineHost;
+  readonly gateway: LlmGateway;
+  /** Les sessions ouvertes de ce processus, par identifiant. */
+  readonly sessions: Map<string, AgentSession>;
   /** Le dossier de travail d'un agent, créé au besoin. */
   agentDir(agentId: string): Promise<string>;
   close(): Promise<void>;
@@ -61,46 +48,30 @@ export function safeSegment(id: string): string {
 
 export async function createHarness(options: HarnessOptions): Promise<Harness> {
   const dataDir = path.resolve(options.dataDir);
-  const configDir = path.join(dataDir, "config");
+  const configDir = path.join(dataDir, "claude");
   await mkdir(configDir, { recursive: true });
   await mkdir(path.join(dataDir, "agents"), { recursive: true });
-
-  const { OpenCode } = await import("@opencode/sdk");
-  const opencode = await OpenCode.create({
-    ...(options.inMemory ? {} : { database: { path: path.join(dataDir, "opencode.db") } }),
-    plugins: options.plugins ?? [],
-    ...(options.instances ? { instances: options.instances } : {}),
-    config: {
-      directory: configDir,
-      // Pas de configuration de projet, ni des CLAUDE.md de la machine : un
-      // agent FounderOS ne reçoit que ce que ses plugins lui donnent.
-      project: false,
-      claude: false,
-      // todowrite est expérimental (désactivé par défaut) : l'agent tient sa
-      // liste de tâches avec lui.
-      content: JSON.stringify({
-        ...(options.config ?? {}),
-        experimental: { todo: true, ...((options.config?.experimental as Record<string, unknown> | undefined) ?? {}) },
-      }),
-    },
-    instructions: { claude: false },
-    models: { fetch: options.fetchModels ?? false },
-    fs: { filewatcher: false },
-    log: {
-      level: "warn",
-      emit: (entry: { level?: string; message: string }) => options.log?.(entry.level ?? "warn", entry.message),
-    },
-  } as Parameters<typeof OpenCode.create>[0]);
-
+  const log = (m: string) => options.log?.("warn", m);
+  const gateway = await startLlmGateway({ log });
+  const sessions = new Map<string, AgentSession>();
+  const engine: EngineHost = {
+    dataDir, gateway, configDir, log,
+    ...(process.env.HARNESS_CLAUDE_PATH ? { executable: process.env.HARNESS_CLAUDE_PATH } : {}),
+  };
   return {
-    opencode,
-    dataDir,
+    dataDir, engine, gateway, sessions,
     agentDir: async (agentId) => {
       const dir = path.join(dataDir, "agents", safeSegment(agentId));
       await mkdir(dir, { recursive: true });
       return dir;
     },
-    close: () => opencode.close(),
+    close: async () => {
+      const open = [...sessions.values()];
+      for (const s of open) s.close(true);
+      await Promise.all(open.map((s) => s.done.catch(() => {})));
+      sessions.clear();
+      await gateway.close();
+    },
   };
 }
 
@@ -119,7 +90,7 @@ export function harness(): Promise<Harness> | null {
   return current;
 }
 
-/** Ferme l'hôte (arrêt du backend) : les sessions en cours seront reprises au redémarrage. */
+/** Ferme l'hôte (arrêt du backend) : les runs en cours seront repris au redémarrage. */
 export async function stopHarness(): Promise<void> {
   const h = current;
   current = null;

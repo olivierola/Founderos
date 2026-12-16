@@ -7,6 +7,7 @@ import {
   PencilSimpleIcon, PlusIcon, RobotIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { SwarmField } from "@/components/swarm/SwarmField";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
@@ -16,7 +17,8 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "@/features/tracker/pickers";
 import { useProjects, createProject, renameProject, deleteProject } from "@/hooks/useWorkspace";
-import { MonoChip, Monogram, SectionLabel, SelectionTopBar } from "./chrome";
+import { SectionLabel, SelectionTopBar } from "./chrome";
+import { accentFor, initialsOf, readableOn } from "@/lib/accent";
 
 interface ProjectRow {
   id: string;
@@ -83,6 +85,17 @@ export function ProjectsPage() {
   }
 
   const list = (projects ?? []) as ProjectRow[];
+  // Les trois chiffres de la bande. `counts` est deja charge par projet ; il
+  // ne manquait que la somme.
+  const totals = useMemo(() => {
+    const vals = Object.values(counts ?? {});
+    return {
+      projects: list.length,
+      agents: vals.reduce((n, c) => n + c.agents, 0),
+      missions: vals.reduce((n, c) => n + c.missions, 0),
+      ready: !!counts,
+    };
+  }, [counts, list.length]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -96,19 +109,55 @@ export function ProjectsPage() {
         }
       />
 
-      <main className="mx-auto w-full max-w-[1280px] px-6 pb-16 pt-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Monogram name={ws?.name ?? workspaceSlug ?? "?"} seed={ws?.id} size={52} className="rounded-2xl" />
-            <div>
-              <h1 className="text-[30px] font-medium leading-tight tracking-tight">{ws?.name ?? workspaceSlug}</h1>
-              <p className="mt-1 text-[15px] text-muted-foreground">Choisissez un projet</p>
+      <main className="mx-auto w-full max-w-[1280px] px-6 pb-16 pt-8">
+        {/* ── La bande de l'organisation ──
+            L'encre des panneaux Swarm, le nom, et les trois chiffres qu'on vient
+            chercher en arrivant. Une page qui ne disait que « Choisissez un
+            projet » laissait l'ecran vide aux deux tiers. */}
+        <section className="relative overflow-hidden rounded-[26px] border border-white/[0.06] bg-[#0b0c13] px-7 py-8 text-[#f1f2f6] sm:px-9 sm:py-10 [&>:not(canvas)]:relative">
+          <SwarmField
+            tone="dark"
+            density={0.0038}
+            maxCount={2600}
+            free={1}
+            style={{ maskImage: "linear-gradient(to right, transparent 25%, black 75%)", WebkitMaskImage: "linear-gradient(to right, transparent 25%, black 75%)" }}
+          />
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 text-[17px] font-semibold">
+                {initialsOf(ws?.name ?? workspaceSlug ?? "?")}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">Organisation</p>
+                <h1 className="mt-1 truncate text-[32px] font-semibold leading-tight tracking-[-0.03em]">
+                  {ws?.name ?? workspaceSlug}
+                </h1>
+              </div>
             </div>
+            <Button
+              className="h-10 shrink-0 rounded-full bg-[#f1f2f6] px-5 font-semibold text-[#0b0c13] hover:bg-white"
+              onClick={newProject}
+              disabled={!ws}
+            >
+              <PlusIcon weight="bold" className="h-4 w-4" /> Nouveau projet
+            </Button>
           </div>
-          <Button className="h-9 rounded-full px-4" onClick={newProject} disabled={!ws}>
-            <PlusIcon className="h-4 w-4" /> Nouveau projet
-          </Button>
-        </div>
+
+          <dl className="mt-9 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-3">
+            {[
+              { k: "Projets", v: totals.projects },
+              { k: "Agents", v: totals.agents },
+              { k: "Missions", v: totals.missions },
+            ].map((f) => (
+              <div key={f.k} className="bg-[#0b0c13] px-5 py-4">
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/55">{f.k}</dt>
+                <dd className="mt-1.5 text-[26px] font-semibold leading-none tabular-nums tracking-[-0.03em]">
+                  {f.k === "Projets" || totals.ready ? f.v : "–"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
         <div className="mt-10">
           {wsLoading || projLoading ? (
@@ -141,12 +190,19 @@ export function ProjectsPage() {
                       // La racine du projet choisit la page d'arrivée (PlaneLanding).
                       onClick={open}
                       onKeyDown={(e) => e.key === "Enter" && open()}
-                      className="group relative flex cursor-pointer flex-col rounded-2xl border border-border bg-card p-5 outline-none transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:border-primary"
+                      className="group relative flex cursor-pointer flex-col rounded-2xl border border-border/70 bg-card p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_1px_2px_rgba(10,14,31,0.04),0_24px_40px_-28px_rgba(10,14,31,0.4)] focus-visible:border-primary"
                     >
                       <div className="flex items-start gap-3.5">
-                        <Monogram name={p.name} seed={p.id} />
+                        {/* La couleur du projet, calculee sur son identifiant :
+                            la meme ici, sur sa machine et sur ses sets. */}
+                        <span
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-[13px] font-bold"
+                          style={{ background: accentFor(p.id), color: readableOn(accentFor(p.id)) }}
+                        >
+                          {initialsOf(p.name)}
+                        </span>
                         <div className="min-w-0 flex-1 pt-0.5">
-                          <div className="truncate text-[16px] font-medium tracking-tight">{p.name}</div>
+                          <div className="truncate text-[16px] font-semibold tracking-[-0.02em]">{p.name}</div>
                           <div className="truncate text-[12px] text-muted-foreground">Créé {formatRelative(p.created_at)}</div>
                         </div>
                         <div onClick={(e) => e.stopPropagation()}>
@@ -172,19 +228,26 @@ export function ProjectsPage() {
                         </div>
                       </div>
 
-                      <div className="mt-6 grid grid-cols-2 gap-2">
-                        <div className="rounded-xl bg-muted/50 px-3 py-2.5">
-                          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><RobotIcon className="h-3.5 w-3.5" /> Agents</div>
-                          <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.agents ?? "–"}</div>
-                        </div>
-                        <div className="rounded-xl bg-muted/50 px-3 py-2.5">
-                          <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><KanbanIcon className="h-3.5 w-3.5" /> Missions</div>
-                          <div className="mt-1 text-[18px] font-medium tabular-nums">{c?.missions ?? "–"}</div>
-                        </div>
-                      </div>
+                      {/* Les deux chiffres sur une feuille encadree plutot que
+                          dans deux rectangles gris qui flottaient. */}
+                      <dl className="mt-6 grid grid-cols-2 divide-x divide-border rounded-xl border border-border">
+                        {[
+                          { icon: RobotIcon, k: "Agents", v: c?.agents },
+                          { icon: KanbanIcon, k: "Missions", v: c?.missions },
+                        ].map((f) => (
+                          <div key={f.k} className="px-3.5 py-3">
+                            <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+                              <f.icon weight="bold" className="h-3.5 w-3.5" /> {f.k}
+                            </dt>
+                            <dd className="mt-1 text-[20px] font-semibold leading-none tabular-nums tracking-[-0.02em]">
+                              {f.v ?? "–"}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
 
-                      <div className="mt-4 flex items-center text-[13px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-                        Ouvrir <ArrowRightIcon className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      <div className="mt-5 flex items-center text-[13px] font-medium text-primary">
+                        Ouvrir <ArrowRightIcon weight="bold" className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                       </div>
                     </div>
                   );
@@ -193,10 +256,15 @@ export function ProjectsPage() {
                 <button
                   onClick={newProject}
                   disabled={!ws}
-                  className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/30 hover:text-foreground"
+                  className="group flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/[0.04] hover:text-foreground"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card"><PlusIcon className="h-4 w-4" /></span>
-                  <span className="text-[14px] font-medium">Nouveau projet</span>
+                  <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-muted text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                    <PlusIcon weight="bold" className="h-4 w-4" />
+                  </span>
+                  <span className="text-[14px] font-semibold tracking-[-0.01em]">Nouveau projet</span>
+                  <span className="max-w-[24ch] text-center text-[12px] text-muted-foreground">
+                    Ses agents, ses missions et ses outils, a part.
+                  </span>
                 </button>
               </div>
             </>

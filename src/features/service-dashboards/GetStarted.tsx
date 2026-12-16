@@ -61,14 +61,14 @@ export function useGetStarted(dashboardId: string) {
   });
 
   const items: GetStartedItem[] = [
-    { key: "agent", label: "Créez votre premier collaborateur", icon: RobotIcon, done: (data?.agents ?? 0) > 0, go: `${base}/agents/new` },
+    { key: "agent", label: "Créez votre premier agent", icon: RobotIcon, done: (data?.agents ?? 0) > 0, go: `${base}/agents/new` },
     {
       key: "connectors", label: "Connectez vos applications", icon: PlugsConnectedIcon,
       done: (data?.connectors ?? 0) > 0, go: `${base}/connectors`,
       logos: ["slack", "notion", "gmail", "google-calendar", "github"],
     },
-    { key: "room", label: "Lancez votre première room", icon: ChatsCircleIcon, done: (data?.rooms ?? 0) > 0, go: `${base}/home` },
-    { key: "schedule", label: "Planifiez un travail récurrent", icon: CalendarDotsIcon, done: (data?.schedules ?? 0) > 0, go: `${base}/schedules` },
+    { key: "room", label: "Ouvrez une discussion", icon: ChatsCircleIcon, done: (data?.rooms ?? 0) > 0, go: `${base}/projects/all-projects` },
+    { key: "schedule", label: "Planifiez un travail récurrent", icon: CalendarDotsIcon, done: (data?.schedules ?? 0) > 0, go: `${base}/workflows/new` },
     { key: "members", label: "Invitez vos coéquipiers", icon: UsersThreeIcon, done: (data?.members ?? 0) > 1, go: `/app/${workspaceSlug}/${projectSlug}/admin/members` },
   ];
   const done = items.filter((i) => i.done).length;

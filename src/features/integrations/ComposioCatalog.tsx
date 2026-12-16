@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/lib/supabase";
 import { callEdge } from "@/lib/edge";
 import { useCurrentContext } from "@/hooks/useCurrentContext";
+import { useComposioCatalog } from "@/features/service-dashboards/useToolkits";
 import { cn } from "@/lib/utils";
 
 export type ComposioAuthMode = "oauth" | "oauth_custom" | "api_key" | "none" | "unsupported";
@@ -120,13 +121,7 @@ export function ComposioCatalog({ serviceDashboardId, scope: scopeProp }: {
 
   // `configured: false` : le serveur n'a pas la clé Composio, le catalogue est
   // vide pour cette raison et pas parce que la recherche ne trouve rien.
-  const { data: catalog, isLoading } = useQuery({
-    queryKey: ["composio_toolkits"],
-    queryFn: async () => {
-      const res = await callEdge<{ toolkits: ComposioToolkit[]; configured?: boolean }>("composio-catalog", {});
-      return { toolkits: res.toolkits, configured: res.configured !== false };
-    },
-  });
+  const { data: catalog, isLoading } = useComposioCatalog();
   const toolkits = catalog?.toolkits;
 
   // Only the connections of the scope on screen. RLS already hides other

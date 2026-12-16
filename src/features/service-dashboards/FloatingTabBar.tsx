@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
  *
  * Every tab shows its icon AND its name. When the row can't fit the width it
  * is given, it wraps to a second line rather than scrolling: a tab you have to
- * discover by dragging the bar sideways may as well not be there.
+ * discover by dragging the bar sideways may as well not be there. The tabs are
+ * sized so that six of them hold on one line beside the agent's two pills
+ * (15/12/2026: the agent settings wrapped to two lines at 1440 px).
  */
 export function FloatingTabBar<T extends string>({
   sections, active, onSelect, trailing, className, style, variant = "main", onHeight,
@@ -50,7 +52,7 @@ export function FloatingTabBar<T extends string>({
         "absolute left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center backdrop-blur",
         sub
           ? "gap-0.5 rounded-2xl border border-border/60 bg-background/80 px-1.5 py-1 shadow-sm"
-          : "top-3 gap-1 rounded-3xl border border-border bg-background/95 px-2 py-1.5 shadow-md",
+          : "top-3 gap-0.5 rounded-3xl border border-border bg-background/95 px-1.5 py-1.5 shadow-md",
         className,
       )}
     >
@@ -64,13 +66,13 @@ export function FloatingTabBar<T extends string>({
             aria-pressed={on}
             className={cn(
               "flex shrink-0 items-center rounded-full transition-colors",
-              sub ? "gap-1.5 px-3 py-1.5 text-xs" : "gap-2 px-3.5 py-2 text-[13px]",
+              sub ? "gap-1.5 px-3 py-1.5 text-xs" : "gap-1.5 px-3 py-1.5 text-[13px]",
               on
                 ? sub ? "bg-muted font-medium text-foreground" : "bg-sidebar-accent font-medium text-foreground"
                 : "text-muted-foreground hover:bg-muted",
             )}
           >
-            <Icon className={sub ? "h-4 w-4" : "h-[18px] w-[18px]"} /> {s.label}
+            <Icon className={sub ? "h-4 w-4" : "h-[17px] w-[17px]"} /> {s.label}
           </button>
         );
       })}

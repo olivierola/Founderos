@@ -85,6 +85,7 @@ import {
   normalizePolicy as normalizeConnectorPolicy,
 } from "./custom-connector-model.ts";
 import { executeApprovalAction, approvalScope, approvalScopePrefix, approvalScopeLabel } from "./approval-exec.ts";
+import { safeFetch } from "./ssrf.ts";
 import { normalizeTrackerParams, precheckTrackerAction, runTrackerAction, trackerScope } from "./tracker-actions.ts";
 import { postApprovalToBoundChannel } from "./channel-approval.ts";
 import {
@@ -439,7 +440,7 @@ export class AwaitingApprovalError extends Error {
 const APPROVAL_POLL_MS = 120_000; // wait up to ~2 min inline for a decision
 const APPROVAL_POLL_STEP = 2_000;
 
-async function awaitInlineApproval(
+export async function awaitInlineApproval(
   ctx: InternalToolContext,
   req: ApprovalRequest,
   summary: string,
@@ -4543,13 +4544,12 @@ export function buildInternalToolset(
       if (!url) {
         return `ERROR: « ${str(args.url).slice(0, 80)} » n'est pas une URL. Passe une adresse complète, par exemple https://api.exemple.com/v1/data. Pour lire des données internes, utilise query_table ou un outil connecteur plutôt que http_get.`;
       }
-      // Block obvious internal/metadata targets (SSRF guard).
-      if (/(localhost|127\.0\.0\.1|169\.254\.169\.254|::1|metadata\.google)/i.test(url)) {
-        return "ERROR: that host is not allowed.";
-      }
       try {
         const headers = (args.headers && typeof args.headers === "object") ? args.headers as Record<string, string> : {};
-        const res = await fetch(url, { headers: { Accept: "application/json, text/*", ...headers }, signal: call?.signal });
+        // Garde anti-SSRF à l'aller ET à chaque redirection : une URL publique
+        // qui redirige vers une adresse interne (métadonnées du cloud, réseau
+        // privé) est refusée au saut où elle y mène.
+        const res = await safeFetch(url, { headers: { Accept: "application/json, text/*", ...headers }, signal: call?.signal });
         const body = await res.text();
         return cap(`HTTP ${res.status}\n${body}`, 8000);
       } catch (e) {

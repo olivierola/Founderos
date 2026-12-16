@@ -119,7 +119,7 @@ export interface EvalDefinition {
 }
 
 /**
- * Ouvrir un lot d'outils. Sur le moteur OpenCode, les outils d'un agent sont
+ * Ouvrir un lot d'outils. Sur le moteur (Claude Agent SDK), les outils d'un agent sont
  * rangés en lots fermés (harness/toolkit) : le modèle en ouvre un, et ses outils
  * sont proposés au tour suivant.
  */

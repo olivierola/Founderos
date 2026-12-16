@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
-import { BuildingsIcon, CircleNotchIcon as Loader2 } from "@phosphor-icons/react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { CircleNotchIcon as Loader2 } from "@phosphor-icons/react";
 // Phosphor everywhere in this dashboard — one icon family, consistent weights
 // (the app's Admin nav already uses it).
 import {
   HouseIcon, RobotIcon, BrainIcon, GearSixIcon, ChartBarIcon, CalendarDotsIcon, FilesIcon,
-  ChatsCircleIcon, GraphIcon, DatabaseIcon, SlidersIcon, SquaresFourIcon,
+  ChatsCircleIcon, ChatCircleDotsIcon, GraphIcon, DatabaseIcon, SlidersIcon, SquaresFourIcon,
   SparkleIcon, WarningIcon, MagnifyingGlassIcon, PlusIcon, CheckIcon, CaretDownIcon,
   DotsThreeIcon, PencilSimpleIcon, TrashIcon, HashIcon, SidebarSimpleIcon, UsersThreeIcon,
   TargetIcon, GlobeIcon, FlowArrowIcon, KanbanIcon, FlagIcon,
   NotePencilIcon, PushPinIcon, PackageIcon, CaretUpDownIcon, CubeIcon,
-  PushPinSlashIcon, BookOpenIcon, TrayIcon, WrenchIcon, StackIcon,
+  PushPinSlashIcon, BookOpenIcon, TrayIcon, WrenchIcon,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -28,6 +28,8 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { DASHBOARDS, dashboardLandingSlug } from "@/lib/navigation";
 import { ADMIN_LANDING } from "@/lib/admin-navigation";
 import { cn } from "@/lib/utils";
+import { accentFor, initialsOf, readableOn } from "@/lib/accent";
+import { ProductSwitcher } from "@/features/cyberlogie/ProductSwitcher";
 import { PAGE_PAD_X } from "@/components/PageHeader";
 import { useLockDocumentScroll } from "@/hooks/useLockDocumentScroll";
 import { usePressFeedback } from "@/hooks/usePressFeedback";
@@ -52,8 +54,12 @@ import { ProjectLogo } from "@/features/tracker/LogoPicker";
 import { ComposioCatalog } from "@/features/integrations/ComposioCatalog";
 import { CustomConnectorsPage } from "@/features/custom-connectors/CustomConnectorsPage";
 import { PoolsTab } from "@/features/resource-pools/PoolsTab";
+import { usePools } from "@/features/resource-pools/model";
+import { fetchWorkflows } from "@/features/workflows/model";
 import { TeamzTab } from "@/features/teamz/TeamzTab";
 import { WorkflowsList } from "@/features/workflows/WorkflowsList";
+import { CreationStudio, type StudioMode } from "./studio/CreationStudio";
+import { STUDIO_KINDS } from "./studio/routes";
 import { WorkflowDocument } from "@/features/workflows/WorkflowDocument";
 import { DashboardSettingsTab, type DashboardSettingsSection } from "./DashboardSettings";
 import { CreateAgentPage } from "./CreateAgent";
@@ -69,6 +75,7 @@ import { WorkbenchProvider, useWorkbench } from "./workbench";
 import { DashboardNavbar } from "./DashboardNavbar";
 import { WorkbenchPanelBody } from "./WorkbenchPanel";
 import { LiveSpaceTab } from "./live/LiveSpace";
+import { AssistantConsole } from "./AssistantConsole";
 import { DashboardsPage } from "@/features/agent-dashboards/DashboardsPage";
 import { DashboardPage } from "@/features/agent-dashboards/DashboardPage";
 import { useLiteAgents } from "./live/teams";
@@ -97,6 +104,9 @@ export function ServiceDashboardPage() {
   // Chaque bouton s'enfonce sous le doigt (voir usePressFeedback).
   usePressFeedback();
   const { workspaceSlug, projectSlug, dashboardId, tab, sub, leaf } = useParams();
+  // Le chemin choisi dans le studio (« avec l'IA » ou « composer ») vit dans
+  // l'adresse : un lien partagé rouvre le même écran.
+  const [searchParams, setSearchParams] = useSearchParams();
   const { workspaceId, projectId } = useCurrentContext();
   const navigate = useNavigate();
   const base = `/app/${workspaceSlug}/${projectSlug}/service/${dashboardId}`;
@@ -130,11 +140,14 @@ export function ServiceDashboardPage() {
   // a separate module route (/agent/builder/:id/:tab), now hosted here.
   const isPublicAgent = tab === "public" && !!sub;
   const isCreateAgent = tab === "agents" && sub === "new";
+  // Le studio : /workflows/new, /connectors/new, /pools/new — la page qui crée
+  // un workflow, un outil ou un set d'outils (studio/CreationStudio.tsx).
+  const studioKind = sub === "new" && tab ? STUDIO_KINDS[tab] ?? null : null;
   // /workflows/:id opens the canvas, which owns the whole content area.
-  const isWorkflowEditor = tab === "workflows" && !!sub;
+  const isWorkflowEditor = tab === "workflows" && !!sub && sub !== "new";
   // Unknown tabs (old links, e.g. the retired /new-room) fall back to the
   // dashboard's landing page rather than rendering an empty content area.
-  const KNOWN = ["home", "agents", "dashboards", "live", "teamz", "schedules", "dashboard", "missions", "projects", "memory", "artifacts", "connectors", "pools", "workflows", "machines", "embedded", "settings", "docs"];
+  const KNOWN = ["home", "agents", "dashboards", "live", "teamz", "schedules", "dashboard", "missions", "projects", "memory", "artifacts", "connectors", "pools", "workflows", "machines", "embedded", "settings", "docs", "assistant"];
   const activeTab = isRoom ? "room"
     : isAgent ? "agent"
     : isAgentConfig ? "agent-config"
@@ -191,13 +204,18 @@ export function ServiceDashboardPage() {
    * tout — le second défaut est bien plus grave, donc rien n'y entre sans
    * avoir été vérifié.
    */
-  const SELF_SCROLLING = ["projects", "memory", "room", "agent", "agent-config", "public", "live"];
+  // La console porte SA zone défilante (le fil) sous un composer ancré en
+  // bas : elle rejoint la seconde famille, sinon le composer s'éloigne au fil
+  // de la conversation au lieu de rester sous la main.
+  const SELF_SCROLLING = ["projects", "memory", "room", "agent", "agent-config", "public", "live", "assistant"];
   // L'éditeur de workflow rejoint la seconde famille depuis qu'il porte une vue
   // graphe et une console ancrée en bas : les deux ont besoin d'une hauteur
   // bornée, qu'un conteneur qui s'étire avec son contenu ne donne jamais. La
   // LISTE des workflows, elle, coule toujours normalement — d'où le test sur
   // l'éditeur et pas sur l'onglet.
-  const mainScrolls = !SELF_SCROLLING.includes(activeTab) && !isWorkflowEditor;
+  // Le studio porte ses propres zones défilantes (la colonne de l'agent et le
+  // canevas défilent chacune de leur côté) : il rejoint la seconde famille.
+  const mainScrolls = !SELF_SCROLLING.includes(activeTab) && !isWorkflowEditor && !studioKind;
 
   // La section de la page ouverte. Hors sections (réglages, documentation),
   // le panneau garde la dernière section vue.
@@ -237,11 +255,25 @@ export function ServiceDashboardPage() {
     // it (see ToolSetupReminder), and this is now the only place an agent opens.
     <AssistantProvider>
     <WorkbenchProvider dashboardId={dashboardId!} activeAgentId={isAgent || isAgentConfig ? sub! : null} agentConfigOpen={isAgentConfig} activeMissionId={activeMissionId}>
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[hsl(var(--sd-ground))] text-foreground">
+    {/* Le RAIL tient toute la hauteur de la page, détaché, et la barre du haut
+        commence à sa droite : c'est lui la première colonne, pas une barre
+        posée sous un bandeau. */}
+    <div className="flex h-screen w-full overflow-hidden bg-[hsl(var(--sd-ground))] text-foreground">
+      <SectionRail
+        dashboardId={dashboardId!} base={base}
+        active={activeSection}
+        panelOpen={!collapsed}
+        onTogglePanel={toggleCollapsed}
+      />
+
+      {/* UN SEUL BLOC : la barre du haut, le panneau de section et le contenu
+          y vivent ensemble, sur la même étendue bleue. Le contenu n'a pas de
+          fond de page à lui — il est posé sur le bleu du bloc. */}
+      <div className="sd-field my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
       {/* ── Navbar : sélecteur, agents ouverts, en-tête du panneau ── */}
       <DashboardNavbar
         selector={<DashboardSelector current={current} dashboards={dashboards ?? []} label={collapsed ? undefined : (current?.name ?? "Dashboard")} />}
-        leftWidth={collapsed ? 52 : 296}
+        leftWidth={collapsed ? 0 : 264}
         collapsed={collapsed}
         base={base}
         dashboardId={dashboardId!}
@@ -249,19 +281,11 @@ export function ServiceDashboardPage() {
       />
 
       <div className="flex min-h-0 flex-1">
-      {/* ── Navigation : le rail des sections, puis le panneau de la section ── */}
+      {/* ── Le panneau de la section, à droite du rail ── */}
       <aside className={cn(
-        // Ni fond ni bordure : la barre EST le fond, et seul le contenu est
-        // posé dessus.
         "flex h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out",
-        collapsed ? "w-[52px]" : "w-[296px]",
+        collapsed ? "w-0" : "w-[272px]",
       )}>
-        <SectionRail
-          dashboardId={dashboardId!} base={base}
-          active={activeSection}
-          panelOpen={!collapsed}
-          onTogglePanel={toggleCollapsed}
-        />
         {!collapsed && (
           <SectionPanel
             section={activeSection ?? panelSection}
@@ -277,7 +301,7 @@ export function ServiceDashboardPage() {
       {/* Le contenu, puis le panneau de droite : deux surfaces posées sur le
           fond, côte à côte. Sous la barre du haut, sans marge en haut — c'est
           elle qui donne l'air. */}
-      <div className="flex min-w-0 flex-1 gap-2 pb-2 pr-2">
+      <div className="flex min-w-0 flex-1 gap-2 p-2 pt-0">
         <div className="flex min-w-0 flex-1 overflow-hidden rounded-xl border border-border/60 bg-background">
 
       {/* ── Content ── */}
@@ -302,8 +326,28 @@ export function ServiceDashboardPage() {
           <PublicAgentInDashboard dashboardId={dashboardId!} agentId={sub!} />
         ) : isCreateAgent ? (
           <CreateAgentPage dashboardId={dashboardId!} workspaceId={workspaceId} projectId={projectId} />
+        ) : studioKind ? (
+          <CreationStudio
+            kind={studioKind}
+            dashboardId={dashboardId!} workspaceId={workspaceId} projectId={projectId} base={base}
+            mode={searchParams.get("mode") === "compose" ? "compose" : "ia"}
+            onMode={(m: StudioMode) => setSearchParams((prev) => {
+              const n = new URLSearchParams(prev);
+              if (m === "ia") n.delete("mode"); else n.set("mode", m);
+              return n;
+            }, { replace: true })}
+          />
         ) : (
           <>
+            {/* La console : tout l'écran, et la conversation dans l'adresse. */}
+            {activeTab === "assistant" && (
+              <AssistantConsole
+                key={sub ?? "new"}
+                workspaceId={workspaceId} projectId={projectId}
+                conversationId={sub && sub !== "new" ? sub : null}
+                onConversation={(id) => navigate(id ? `${base}/assistant/${id}` : `${base}/assistant`, { replace: true })}
+              />
+            )}
             {activeTab === "agents" && <AgentsTab dashboardId={dashboardId!} />}
             {activeTab === "dashboards" && (sub
               ? <DashboardPage key={sub} serviceId={dashboardId!} dashboardId={sub} sbase={base} />
@@ -325,9 +369,10 @@ export function ServiceDashboardPage() {
             )}
             {activeTab === "memory" && (
               <WorkspaceMemoryTab
-                workspaceId={workspaceId} dashboardId={dashboardId!} projectId={projectId} view={sub || "graph"}
-                part={leaf ?? null}
-                onPart={(p) => navigate(p ? `${base}/memory/graph/${p}` : `${base}/memory/graph`)}
+                workspaceId={workspaceId} dashboardId={dashboardId!} projectId={projectId}
+                view={sub === "rag" ? "graph" : sub || "graph"}
+                part={sub === "rag" ? "rag" : leaf ?? null}
+                onPart={(p) => navigate(p === "rag" ? `${base}/memory/rag` : p ? `${base}/memory/graph/${p}` : `${base}/memory/graph`)}
               />
             )}
             {/* La passerelle de ressources (0291) : /pools, /pools/:poolId,
@@ -349,6 +394,7 @@ export function ServiceDashboardPage() {
               <WorkflowsList
                 dashboardId={dashboardId!} workspaceId={workspaceId} projectId={projectId}
                 onOpen={(id) => navigate(`${base}/workflows/${id}`)}
+                onNew={() => navigate(`${base}/workflows/new`)}
               />
             )}
             {activeTab === "machines" && <MachinesTab dashboardId={dashboardId!} base={base} sub={sub ?? null} />}
@@ -376,6 +422,7 @@ export function ServiceDashboardPage() {
             contenu, comme le panneau de droite qu'il remplace le temps qu'il
             est ouvert ; son en-tête est dans la barre, au-dessus de lui. */}
         <AssistantPanel variant="docked" />
+      </div>
       </div>
       </div>
     </div>
@@ -470,16 +517,7 @@ function RoomsAndMessages({
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
 
-  const { data: agents } = useQuery({
-    queryKey: ["sd_panel_agents", dashboardId],
-    queryFn: async () => {
-      const { data } = await supabase.from("internal_agents")
-        .select("id, name, avatar_url, accent_color, is_orchestrator")
-        .eq("service_dashboard_id", dashboardId).eq("is_archived", false)
-        .order("is_orchestrator", { ascending: false }).order("created_at", { ascending: true });
-      return (data ?? []) as Array<{ id: string; name: string; avatar_url: string | null; accent_color: string | null; is_orchestrator: boolean }>;
-    },
-  });
+  const { data: agents } = useLiteAgents(dashboardId);
   const dms = (agents ?? []).filter((a) => !a.is_orchestrator);
   const [roomsOpen, toggleRooms] = useCollapsed(`sd-panel-rooms-${dashboardId}`);
   const [dmsOpen, toggleDms] = useCollapsed(`sd-panel-dms-${dashboardId}`);
@@ -669,25 +707,28 @@ function PanelItem({ active, onClick, leading, label, tone, trailing }: {
   return (
     <div
       className={cn(
-        "group/nav flex w-full items-center gap-2.5 rounded-lg pl-2.5 transition-colors",
-        trailing ? "pr-1" : "pr-2.5",
-        // La ligne active porte le violet de marque : un voile, et l'icône en
-        // couleur pleine. Le gris d'avant se confondait avec le survol.
-        active ? (tone === "danger" ? "bg-destructive/10 text-destructive" : "bg-primary/15 text-foreground")
+        "group/nav flex w-full items-center gap-3 rounded-xl pl-3 transition-colors",
+        trailing ? "pr-1" : "pr-3",
+        // (01/12/2026) `nav-on` / `nav-off` : la plaque grise en sombre comme
+        // sur la référence, le lavis bleu en clair. Seule une règle CSS peut
+        // dépendre du thème.
+        active ? (tone === "danger" ? "bg-destructive/10 text-destructive" : "nav-on")
           : tone === "danger" ? "text-destructive/80 hover:bg-destructive/10"
-          : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+          : "nav-off text-sidebar-foreground",
       )}
     >
       <button
         onClick={onClick}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left text-[13.5px]",
+          "flex min-w-0 flex-1 items-center gap-3 py-2 text-left text-[14.5px]",
           active && "font-medium",
         )}
       >
+        {/* L'icône HÉRITE de la couleur de la ligne : peinte en `text-primary`
+            elle sortait en citron sur la plaque grise du mode sombre. */}
         <span className={cn(
-          "flex h-[18px] w-[18px] shrink-0 items-center justify-center",
-          active && tone !== "danger" ? "text-primary" : "text-muted-foreground",
+          "flex h-5 w-5 shrink-0 items-center justify-center",
+          active && tone !== "danger" ? "text-current" : "text-muted-foreground",
         )}>{leading}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </button>
@@ -703,21 +744,21 @@ function PanelSection({ label, onAdd, menu, open, onToggle, count }: {
   open?: boolean; onToggle?: () => void; count?: number;
 }) {
   return (
-    <div className="flex items-center gap-1 px-4 pb-1.5 pt-6">
+    <div className="flex items-center gap-1 px-4 pb-2 pt-6">
       {onToggle ? (
         <button
           onClick={onToggle}
           aria-expanded={open}
           title={open ? `Replier · ${label}` : `Déplier · ${label}`}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
         >
-          <CaretDownIcon className={cn("h-3.5 w-3.5 shrink-0 transition-transform", !open && "-rotate-90")} />
-          <span className="min-w-0 truncate text-[11.5px] uppercase">{label}</span>
+          <CaretDownIcon className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />
+          <span className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.07em]">{label}</span>
           {count != null && count > 0 && <CountChip n={count} />}
         </button>
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
-          <span className="min-w-0 truncate text-[11.5px] uppercase">{label}</span>
+          <span className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.07em]">{label}</span>
           {count != null && count > 0 && <CountChip n={count} />}
         </span>
       )}
@@ -775,12 +816,12 @@ function RoomRow({ r, active, base, dashboardId }: { r: Room; active: boolean; b
   }
 
   return (
-    <div className={cn("group flex items-center rounded-lg pr-1 transition-colors", active ? "bg-primary/15" : "hover:bg-sidebar-accent/60")}>
+    <div className={cn("group flex items-center rounded-xl pr-1 transition-colors", active ? "nav-on" : "nav-off")}>
       <button
         onClick={() => navigate(`${base}/room/${r.id}`)}
-        className={cn("flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-[13.5px]", active ? "font-medium text-foreground" : "text-sidebar-foreground")}
+        className={cn("flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left text-[14.5px]", active ? "font-medium" : "text-sidebar-foreground")}
       >
-        <HashIcon className={cn("h-4 w-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
+        <HashIcon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-current" : "text-muted-foreground")} />
         <span className="min-w-0 flex-1 truncate">{r.title || "Sans titre"}</span>
       </button>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -842,7 +883,7 @@ function DashboardSelector({ current, dashboards, label }: {
     } finally { setSaving(false); }
   }
   async function remove(id: string) {
-    if (!(await confirm("Supprimer ce dashboard de service ? Les collaborateurs qu'il contient ne seront pas supprimés (juste dissociés)."))) return;
+    if (!(await confirm("Supprimer ce dashboard de service ? Les agents qu'il contient ne seront pas supprimés (juste dissociés)."))) return;
     await deleteServiceDashboard(id);
     queryClient.invalidateQueries({ queryKey: ["service_dashboards", projectId] });
     navigate(`${base}/${dashboardLandingSlug("workforce")}`);
@@ -1016,34 +1057,33 @@ function SectionRail({ dashboardId, base, active, panelOpen, onTogglePanel }: {
   dashboardId: string; base: string; active: SectionKey | null; panelOpen: boolean; onTogglePanel: () => void;
 }) {
   const navigate = useNavigate();
+  const { workspaceSlug, projectSlug } = useParams();
   const inboxCount = useCollaboratorInbox(dashboardId).data?.length ?? 0;
-  const go = (s: Section) => navigate(`${base}/${lastInSection(dashboardId, s.key) ?? s.items[0].path}`);
+  const go = (s: Section) => navigate(`${base}/${lastInSection(dashboardId, s.key) ?? s.landing ?? s.items[0].path}`);
   return (
-    <div className="flex h-full w-[68px] shrink-0 flex-col items-center gap-1 pb-3 pt-1">
+    <div className="sd-rail flex w-[68px] shrink-0 flex-col items-center gap-0.5 rounded-r-[22px] pb-4 pt-3">
+      {/* La marque, en tête du rail : c'est la seule surface colorée de la
+          coque, et c'est donc là qu'elle se tient. */}
+      {/* (11/12/2026) La marque ouvre le choix de l'outil de la suite Cyber :
+          Cyberpo (ici) ou Cyberlogie. */}
+      <ProductSwitcher current="po" workspaceSlug={workspaceSlug} projectSlug={projectSlug} />
       <button
         onClick={onTogglePanel}
         title={panelOpen ? "Replier le panneau" : "Déployer le panneau"}
         aria-label={panelOpen ? "Replier le panneau" : "Déployer le panneau"}
         aria-expanded={panelOpen}
-        className="mb-2 mt-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+        className="mb-1 mt-0.5 flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
       >
         <SidebarSimpleIcon className={cn("h-[18px] w-[18px] transition-transform", !panelOpen && "-scale-x-100")} />
       </button>
-      {MAIN_SECTIONS.map((s) => (
-        <RailButton key={s.key} section={s} on={active === s.key} onClick={() => go(s)}
-          dot={s.key === "accueil" && inboxCount > 0 ? `${inboxCount} en attente` : undefined} />
-      ))}
-      <div className="flex-1" />
-      {/* Ce que toute l'organisation partage (compétences, modèles, membres,
-          gouvernance) : l'autre coquille, à un clic. */}
-      <button
-        onClick={() => navigate(`${base.replace(/\/service\/[^/]+$/, "")}/hq/dashboard`)}
-        title="Organisation · réglages partagés, gouvernance et administration"
-        aria-label="Organisation"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
-      >
-        <BuildingsIcon className="h-[19px] w-[19px]" />
-      </button>
+      {/* Neuf sections depuis que les ateliers ont chacun la leur : sur un
+          portable court, elles défilent plutôt que d'être coupées. */}
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto scrollbar-hide">
+        {MAIN_SECTIONS.map((s) => (
+          <RailButton key={s.key} section={s} on={active === s.key} onClick={() => go(s)}
+            dot={s.key === "accueil" && inboxCount > 0 ? `${inboxCount} en attente` : undefined} />
+        ))}
+      </div>
       <RailButton section={SETTINGS_SECTION} on={active === "parametres"} onClick={() => go(SETTINGS_SECTION)} />
       <SidebarProfileFooter compact />
     </div>
@@ -1059,13 +1099,27 @@ function RailButton({ section: s, on, onClick, dot }: { section: Section; on: bo
       title={s.label}
       aria-current={on ? "page" : undefined}
       className={cn(
-        "relative flex w-[60px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 pb-1.5 pt-2 transition-colors",
-        on ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+        "group flex w-[62px] shrink-0 flex-col items-center gap-[3px] px-0.5 pb-1 pt-1 transition-colors",
+        on ? "text-white" : "text-white/70 hover:text-white",
       )}
     >
-      <s.icon weight={on ? "duotone" : "regular"} className={cn("h-[19px] w-[19px]", on && "text-primary")} />
-      <span className="w-full truncate text-center text-[10.5px] leading-tight">{s.label}</span>
-      {dot && <span className="absolute right-2.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" title={dot} />}
+      {/* Le fond ne tient qu'à l'icône : le nom reste du texte, comme sur la
+          planche. */}
+      <span className={cn(
+        // Le fond de l'icône est une PASTILLE pleine, pas un carré arrondi :
+        // c'est la forme qui se détache le mieux sur une colonne étroite.
+        "relative flex h-10 w-10 items-center justify-center rounded-full transition-colors",
+        on ? "bg-white/20" : "group-hover:bg-white/10",
+      )}>
+        {/* Trait épaissi et plein sur l'actif, en blanc : sur l'accent, la
+            pastille claire et la graisse suffisent à le distinguer. */}
+        <s.icon
+          weight={on ? "fill" : "bold"}
+          className={cn("h-5 w-5", on ? "text-white" : "text-white/70 group-hover:text-white")}
+        />
+        {dot && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#0b0c13]" title={dot} />}
+      </span>
+      <span className={cn("w-full truncate text-center text-[10.5px] font-medium leading-tight", on && "text-white")}>{s.label}</span>
     </button>
   );
 }
@@ -1081,10 +1135,11 @@ function SectionPanel({ section, base, dashboardId, tab, sub, leaf, onCollapse, 
   // Le nom de la section, sans sous-titre ni bouton : le bouton principal de
   // chaque page est dans son en-tête, le répéter ici le doublait.
   return (
-    <div className="flex h-full w-[244px] flex-col pt-1">
+    // Un filet sépare le rail du panneau : deux barres, deux rôles.
+    <div className="sd-nav-panel flex h-full w-[264px] flex-col pt-2">
       <PanelHeader dashboardId={dashboardId} base={base} onCollapse={onCollapse} />
       <div className="px-4 pb-2 pt-1">
-        <div className="text-[15px] font-semibold tracking-tight">{s.label}</div>
+        <div className="text-[15px] font-semibold tracking-tight">{s.panelLabel ?? s.label}</div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2 scrollbar-hide">
         <nav className="space-y-0.5 px-2.5 pt-1">
@@ -1117,6 +1172,11 @@ function SectionPanel({ section, base, dashboardId, tab, sub, leaf, onCollapse, 
             />
           </>
         )}
+        {s.key === "accueil" && (
+          <PanelConversations base={base} projectId={projectId} activeId={tab === "assistant" ? sub : undefined} />
+        )}
+        {s.key === "workflows" && <PanelWorkflows base={base} dashboardId={dashboardId} activeId={tab === "workflows" ? sub : undefined} />}
+        {s.key === "pools" && <PanelPools base={base} projectId={projectId} activeId={tab === "pools" ? sub : undefined} />}
         {s.key === "pilotage" && <PanelDashboards base={base} dashboardId={dashboardId} activeId={tab === "dashboards" ? sub : undefined} />}
       </div>
       {/* Les premiers pas : sur l'Accueil seulement, et plus du tout une fois faits. */}
@@ -1134,7 +1194,7 @@ function TeamList({ base, dashboardId, activeAgentId }: { base: string; dashboar
   const visible = open ? list : list.filter((a) => a.id === activeAgentId);
   return (
     <>
-      <PanelSection label="Collaborateurs" open={open} onToggle={toggle} count={list.length} />
+      <PanelSection label="Agents" open={open} onToggle={toggle} count={list.length} />
       <nav className="space-y-0.5 px-2.5">
         {visible.map((a) => (
           <PanelItem
@@ -1145,7 +1205,7 @@ function TeamList({ base, dashboardId, activeAgentId }: { base: string; dashboar
             label={a.name}
           />
         ))}
-        {open && !list.length && <p className="px-2.5 py-1.5 text-[12px] text-muted-foreground">Aucun collaborateur.</p>}
+        {open && !list.length && <p className="px-2.5 py-1.5 text-[12px] text-muted-foreground">Aucun agent.</p>}
       </nav>
     </>
   );
@@ -1176,6 +1236,140 @@ function MissionList({ base, dashboardId, activeProjectId, activeSection }: {
           />
         ))}
         {open && !list.length && <p className="px-2.5 py-1.5 text-[12px] text-muted-foreground">Aucune mission.</p>}
+      </nav>
+    </>
+  );
+}
+
+/** Workflows : les derniers ouverts, comme la planche de référence les montre
+ *  sous les deux premières lignes de la section. */
+/**
+ * Les conversations de la console, les plus récentes en tête.
+ *
+ * Elles sont lues sur `ai_conversations` comme l'historique du panneau, avec
+ * la MÊME clé de cache (`assistant_convos`) : une conversation ouverte ici et
+ * une conversation ouverte là sont la même chose, et la liste ne doit pas
+ * diverger selon la porte par laquelle on est entré.
+ */
+function PanelConversations({ base, projectId, activeId }: { base: string; projectId: string | null; activeId?: string }) {
+  const navigate = useNavigate();
+  const { data } = useQuery({
+    queryKey: ["assistant_convos", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("ai_conversations")
+        .select("id, title, updated_at")
+        .eq("project_id", projectId!)
+        .order("updated_at", { ascending: false })
+        .limit(25);
+      return (data ?? []) as Array<{ id: string; title: string | null; updated_at: string }>;
+    },
+  });
+  const list = data ?? [];
+  if (!list.length) return null;
+  return (
+    <>
+      <PanelSection label="Conversations" count={list.length} />
+      <nav className="space-y-0.5 px-2.5">
+        {list.map((c) => (
+          <PanelItem
+            key={c.id}
+            active={activeId === c.id}
+            onClick={() => navigate(`${base}/assistant/${c.id}`)}
+            leading={<ChatCircleDotsIcon className="h-4 w-4" />}
+            label={c.title?.trim() || "Sans titre"}
+          />
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function PanelWorkflows({ base, dashboardId, activeId }: { base: string; dashboardId: string; activeId?: string }) {
+  const navigate = useNavigate();
+  const { data } = useQuery({
+    queryKey: ["workflows", dashboardId],
+    queryFn: () => fetchWorkflows(dashboardId),
+  });
+  const list = (data ?? []).slice(0, 8);
+  if (!list.length) return null;
+  return (
+    <>
+      <PanelSection label="Routines récentes" count={list.length} />
+      <nav className="space-y-0.5 px-2.5">
+        {list.map((w) => (
+          <PanelItem
+            key={w.id}
+            active={activeId === w.id}
+            onClick={() => navigate(`${base}/workflows/${w.id}`)}
+            leading={<FlowArrowIcon className="h-3.5 w-3.5" />}
+            label={w.name}
+          />
+        ))}
+      </nav>
+    </>
+  );
+}
+
+/**
+ * Sets d'outils : ceux du projet, le plus souvent moins de dix.
+ *
+ * (30/11/2026) Une ligne par set, avec la même icône et le même gris, donnait
+ * dix lignes qu'on ne distinguait qu'en les lisant une à une — et les noms se
+ * ressemblent (« Accès de Camille », « Accès de Camille (1) »…). Chaque set
+ * porte donc sa pastille de couleur, calculée sur son identifiant : stable
+ * d'une session à l'autre, et c'est elle qu'on reconnaît avant le texte. La
+ * seconde ligne dit ce que le set CONTIENT, ce qui achève de les séparer.
+ */
+function PanelPools({ base, projectId, activeId }: { base: string; projectId: string | null; activeId?: string }) {
+  const navigate = useNavigate();
+  const { data } = usePools(projectId);
+  const list = (data ?? []).slice(0, 10);
+  if (!list.length) return null;
+  return (
+    <>
+      <PanelSection label="Profils d'accès" count={list.length} />
+      <nav className="space-y-px px-2.5">
+        {list.map((p) => {
+          const on = activeId === p.id;
+          const colour = accentFor(p.id);
+          const n = p.items.length;
+          const agents = p.agents.length;
+          return (
+            <button
+              key={p.id}
+              onClick={() => navigate(`${base}/pools/${p.id}`)}
+              aria-current={on ? "true" : undefined}
+              title={p.description || p.name}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors",
+                on ? "nav-on" : "nav-off",
+              )}
+            >
+              <span
+                className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[9px] text-[10px] font-bold leading-none tracking-tight"
+                style={{ background: colour, color: readableOn(colour) }}
+                aria-hidden
+              >
+                {initialsOf(p.name)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={cn(
+                  "block truncate text-[14px] font-medium leading-tight",
+                  !on && "text-sidebar-foreground",
+                )}>
+                  {p.name}
+                </span>
+                <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-muted-foreground">
+                  {n ? `${n} ressource${n > 1 ? "s" : ""}` : "vide"}
+                  {agents > 0 && ` · ${agents} agent${agents > 1 ? "s" : ""}`}
+                  {!p.service_dashboard_id && " · tout le projet"}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </nav>
     </>
   );

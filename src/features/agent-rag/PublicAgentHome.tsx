@@ -1,3 +1,4 @@
+import { SwarmField } from "@/components/swarm/SwarmField";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -123,10 +124,16 @@ export function PublicAgentHome({ agent, onOpen }: { agent: Agent; onOpen: (tab:
   return (
     <PaPage className="ah-root">
       {/* ── Le bandeau ── */}
-      <section
-        className="ah-hero grid items-center gap-6 overflow-hidden rounded-3xl p-6 text-white"
-        style={{ background: "color-mix(in oklab, hsl(var(--primary)) 28%, #09090f)" }}
-      >
+      {/* (10/12/2026) Le même panneau encre que l'accueil d'un agent interne,
+          les traits du registre Swarm derrière, plus denses vers la droite. */}
+      <section className="ah-hero relative grid items-center gap-6 overflow-hidden rounded-[26px] border border-white/[0.06] bg-[#0b0c13] p-6 text-[#f1f2f6] [&>:not(canvas)]:relative">
+        <SwarmField
+          tone="dark"
+          density={0.0038}
+          maxCount={2600}
+          free={1}
+          style={{ maskImage: "linear-gradient(to right, transparent 25%, black 75%)", WebkitMaskImage: "linear-gradient(to right, transparent 25%, black 75%)" }}
+        />
         <div className="ah-avatar relative h-[180px] items-center justify-center">
           <span aria-hidden className="absolute bottom-2 h-5 w-32 rounded-[50%]" style={{ background: "radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent)" }} />
           <span className="relative -translate-y-2">

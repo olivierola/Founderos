@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { AgentPoolsPanel } from "@/features/resource-pools/AgentPoolsPanel";
@@ -180,7 +181,7 @@ export function AgentTabContent({ agentId, tab, embedded }: { agentId: string; t
     },
   });
   if (isLoading) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
-  if (!agent) return <EmptyState icon={Bot} title="Collaborateur not found" />;
+  if (!agent) return <EmptyState icon={Bot} title="Agent introuvable" />;
   return (
     <>
       {tab === "chat" && <ChatTab agent={agent} workspaceId={workspaceId} projectId={projectId} />}
@@ -243,8 +244,8 @@ type CustomizeSection = "instructions" | "resources" | "memory" | "automation";
 const CUSTOMIZE_SECTIONS: { key: CustomizeSection; label: string; icon: any }[] = [
   { key: "instructions", label: "Fichiers", icon: FileText },
   { key: "resources", label: "Ressources", icon: Plug },
-  { key: "memory", label: "Memory", icon: Brain },
-  { key: "automation", label: "Automation", icon: Workflow },
+  { key: "memory", label: "Mémoire", icon: Brain },
+  { key: "automation", label: "Routines", icon: Workflow },
 ];
 
 // Tab slugs that now resolve to the Customize tab. The legacy slugs
@@ -323,7 +324,7 @@ export function AgentMcpTab({ agent }: { agent: InternalAgent }) {
         <div>
           <h2 className="flex items-center gap-1.5 text-lg font-semibold">
             Serveurs MCP
-            <InfoHint>Leurs outils deviennent utilisables pendant les runs de ce collaborateur.</InfoHint>
+            <InfoHint>Leurs outils deviennent utilisables pendant les runs de cet agent.</InfoHint>
           </h2>
         </div>
         <Button variant="outline" size="sm" className="rounded-md shrink-0" onClick={() => navigate(mcpHome)}>
@@ -544,7 +545,8 @@ export function AgentConnectorsTab({ agent }: { agent: InternalAgent }) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div>
+      <div className={HEADER_SWARM}>
+        <HeaderSwarm />
         <h2 className="text-2xl font-semibold tracking-tight">Connecteurs</h2>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
           Active les apps déjà connectées à ce projet (via Composio) pour {agent.name}. Pour connecter une nouvelle app, va dans Admin → Connecteurs.
@@ -555,7 +557,7 @@ export function AgentConnectorsTab({ agent }: { agent: InternalAgent }) {
           the Admin Connecteurs tab; click to connect (redirects to Admin). */}
       {suggested.length > 0 && (
         <div className="mt-6">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggérés pour ce collaborateur</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggérés pour cet agent</h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {suggested.map((s) => (
               <ToolkitCard
@@ -668,7 +670,7 @@ function ConnectorCapabilitiesDialog({
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant={enabled ? "outline" : "default"} onClick={onToggle}>
-            {enabled ? "Désactiver pour ce collaborateur" : "Activer pour ce collaborateur"}
+            {enabled ? "Désactiver pour cet agent" : "Activer pour cet agent"}
           </Button>
         </div>
       </DialogContent>
@@ -687,7 +689,7 @@ type MissionSection = "missions" | "deliverables" | "artifacts";
 const MISSION_SECTIONS: { key: MissionSection; label: string; icon: any }[] = [
   { key: "missions", label: "Missions", icon: Target },
   { key: "deliverables", label: "Livrables", icon: Package },
-  { key: "artifacts", label: "Artifacts", icon: FileCode },
+  { key: "artifacts", label: "Fichiers produits", icon: FileCode },
 ];
 
 const MISSION_TAB_SLUGS: InternalAgentTab[] = ["mission", "deliverables", "artifacts"];
@@ -1049,7 +1051,7 @@ export function ChatTab({
   }
 
   async function deleteConversation(id: string) {
-    if (!(await confirm("Delete this session and its messages?"))) return;
+    if (!(await confirm("Supprimer cette conversation et ses messages ?"))) return;
     await supabase.from("internal_agent_conversations").delete().eq("id", id);
     if (convoId === id) { setConvoId(null); setStartedFresh(true); }
     queryClient.invalidateQueries({ queryKey: ["internal_agent_conversations", agent.id] });
@@ -1152,7 +1154,7 @@ export function ChatTab({
     if (!user || !workspaceId || !projectId || !text.trim() || sending) return;
     // NB: sending is allowed WHILE a run is active — the message is folded into the
     // running agent on its next tick (mid-run steering), not queued as a new run.
-    if (!agent?.id) { setError("Le collaborateur est encore en chargement, réessayez dans un instant."); return; }
+    if (!agent?.id) { setError("L'agent est encore en chargement, réessayez dans un instant."); return; }
     setSending(true);
     setError(null);
     // Sending is a deliberate "I'm back at the live edge" gesture.
@@ -1280,7 +1282,7 @@ export function ChatTab({
               Recent sessions
             </DropdownMenuLabel>
             {!conversations || conversations.length === 0 ? (
-              <div className="px-2 py-3 text-center text-[11px] text-muted-foreground">No sessions yet.</div>
+              <div className="px-2 py-3 text-center text-[11px] text-muted-foreground">Aucune conversation.</div>
             ) : (
               <div className="max-h-72 overflow-y-auto">
                 {conversations.map((c) => (
@@ -1386,7 +1388,7 @@ export function ChatTab({
               disabled={isBusy}
               running={isBusy}
               onStop={activeRun ? stopRun : undefined}
-              placeholder={isBusy ? "Le collaborateur travaille…" : `Demandez à ${agent.name}…`}
+              placeholder={isBusy ? "L'agent travaille…" : `Demandez à ${agent.name}…`}
               models={AGENT_MODELS}
               className="max-w-full"
             />
@@ -1515,7 +1517,7 @@ export function ChatTab({
                   onClick={() => jumpToBottom(true)}
                   className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/60 bg-background/90 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur transition-colors hover:text-foreground"
                 >
-                  <ChevronDown className="h-3.5 w-3.5" /> {isBusy ? "Suivre le collaborateur" : "Revenir en bas"}
+                  <ChevronDown className="h-3.5 w-3.5" /> {isBusy ? "Suivre l'agent" : "Revenir en bas"}
                 </button>
               </div>
             )}
@@ -1530,7 +1532,7 @@ export function ChatTab({
                 disabled={false}
                 running={isBusy}
                 onStop={activeRun ? stopRun : undefined}
-                placeholder={isBusy ? "Le collaborateur travaille, écris pour ajouter ou corriger en cours de route…" : `Message ${agent.name}…`}
+                placeholder={isBusy ? "L'agent travaille, écris pour ajouter ou corriger en cours de route…" : `Message ${agent.name}…`}
                 models={AGENT_MODELS}
                 className="max-w-full"
               />
@@ -1894,7 +1896,7 @@ export function MissionTab({
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {view === "board"
-            ? "Drag cards between columns, the collaborateur moves them too as it works (running → In progress, output ready → Review)."
+            ? "Glissez les cartes d'une colonne à l'autre. L'agent les déplace aussi en travaillant."
             : "Toutes les missions en cartes. Cliquez une carte pour l'ouvrir."}
         </p>
         <div className="flex shrink-0 items-center gap-2">
@@ -1909,7 +1911,7 @@ export function MissionTab({
         <EmptyState
           icon={Target}
           title="Assign a mission"
-          description="Give this collaborateur a structured task with a brief, expected deliverables, an owner and a deadline."
+          description="Confiez à cet agent une tâche cadrée : un brief, les livrables attendus, un responsable et une échéance."
           action={<Button onClick={() => setWizardOpen(true)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Assign mission</Button>}
         />
       ) : view === "cards" ? (
@@ -2399,7 +2401,7 @@ function RunCard({ run }: { run: MissionRun }) {
   });
 
   async function cancelRun() {
-    if (!(await confirm("Cancel this run? The collaborateur stops before its next action."))) return;
+    if (!(await confirm("Arrêter cette exécution ? L'agent s'arrête avant sa prochaine action."))) return;
     await supabase
       .from("internal_agent_runs")
       .update({ status: "cancelled", finished_at: new Date().toISOString() })
@@ -2568,26 +2570,26 @@ interface AgentTool {
   requires_approval: boolean;
 }
 
-const TOOL_CATALOGUE: Array<{ kind: AgentTool["kind"]; label: string; icon: any; description: string }> = [
-  { kind: "web_search", label: "Web search", icon: Globe, description: "Search the web for fresh information." },
-  { kind: "web_fetch", label: "Fetch URL", icon: Globe, description: "Download and extract text from a URL." },
-  { kind: "rag_search", label: "Knowledge search", icon: BookOpen, description: "Semantic search over the project's indexed/ingested knowledge base." },
-  { kind: "crm", label: "CRM", icon: Database, description: "Read and write the in-house CRM, contacts, deals, companies. Writes need approval unless the collaborateur is on autopilot." },
-  { kind: "support", label: "Support desk", icon: Database, description: "The support queue triaged by ResolveAI from your public collaborateurs: read requests and transcripts, update their status, pull real figures for reports." },
-  { kind: "leads", label: "LeadSense", icon: Target, description: "Qualify inbound prospects on the company's own grid, spot the ones to call now, assign the right sales rep, and publish the LeadSense board." },
-  { kind: "soc", label: "SentinelFlow (SOC)", icon: ShieldCheck, description: "Triage security alerts from every connected source: investigate with correlation, close proven false positives, propose remediations for human validation, publish the SOC board." },
-  { kind: "governance", label: "Policy audit", icon: ShieldCheck, description: "Read-only PolicyGuard figures: risk levels of the collaborateurs' actions, decisions, human validations, for compliance reports." },
-  { kind: "edge_function", label: "Internal action", icon: Zap, description: "Invoke an internal Agent company function (notifications, email, marketing…)." },
-  { kind: "vault_connector", label: "Connector inventory", icon: KeyRound, description: "List connected integrations (provider, status, no secrets)." },
-  { kind: "connector_action", label: "Integration", icon: Plug, description: "Read data from a connected integration (CRM, HR, data lake) via its official API." },
-  { kind: "security_scan", label: "Security scan", icon: ShieldCheck, description: "Run a consented security scan against a registered target." },
+const TOOL_CATALOGUE: Array<{ kind: AgentTool["kind"]; name: string; label: string; hint: string; icon: any; description: string }> = [
+  { kind: "web_search", name: "Web search", label: "Recherche web", hint: "Chercher des informations récentes sur le web.", icon: Globe, description: "Search the web for fresh information." },
+  { kind: "web_fetch", name: "Fetch URL", label: "Lire une page", hint: "Télécharger une page et en extraire le texte.", icon: Globe, description: "Download and extract text from a URL." },
+  { kind: "rag_search", name: "Knowledge search", label: "Recherche dans les connaissances", hint: "Recherche sémantique dans la base de connaissances du projet.", icon: BookOpen, description: "Semantic search over the project's indexed/ingested knowledge base." },
+  { kind: "crm", name: "CRM", label: "CRM", hint: "Lire et écrire dans le CRM interne : contacts, affaires, sociétés. Les écritures demandent une validation, sauf en pilote automatique.", icon: Database, description: "Read and write the in-house CRM, contacts, deals, companies. Writes need approval unless the agent is on autopilot." },
+  { kind: "support", name: "Support desk", label: "Support", hint: "La file de support triée depuis vos agents publics : lire les demandes, changer leur statut, sortir des chiffres réels.", icon: Database, description: "The support queue triaged by ResolveAI from your public agents: read requests and transcripts, update their status, pull real figures for reports." },
+  { kind: "leads", name: "LeadSense", label: "LeadSense", hint: "Qualifier les prospects entrants, repérer ceux à appeler, choisir le bon commercial et publier le tableau LeadSense.", icon: Target, description: "Qualify inbound prospects on the company's own grid, spot the ones to call now, assign the right sales rep, and publish the LeadSense board." },
+  { kind: "soc", name: "SentinelFlow (SOC)", label: "SentinelFlow (SOC)", hint: "Trier les alertes de sécurité, clore les faux positifs prouvés, proposer des remédiations à valider.", icon: ShieldCheck, description: "Triage security alerts from every connected source: investigate with correlation, close proven false positives, propose remediations for human validation, publish the SOC board." },
+  { kind: "governance", name: "Policy audit", label: "Audit des règles", hint: "Chiffres PolicyGuard en lecture : risques des actions des agents, décisions, validations humaines.", icon: ShieldCheck, description: "Read-only PolicyGuard figures: risk levels of the agents' actions, decisions, human validations, for compliance reports." },
+  { kind: "edge_function", name: "Internal action", label: "Action interne", hint: "Appeler une fonction interne de Cyber (notifications, e-mail, marketing…).", icon: Zap, description: "Invoke an internal Cyber function (notifications, email, marketing…)." },
+  { kind: "vault_connector", name: "Connector inventory", label: "Inventaire des connexions", hint: "Lister les intégrations connectées (fournisseur, statut, aucun secret).", icon: KeyRound, description: "List connected integrations (provider, status, no secrets)." },
+  { kind: "connector_action", name: "Integration", label: "Intégration", hint: "Lire les données d'une intégration connectée (CRM, RH, data lake) par son API officielle.", icon: Plug, description: "Read data from a connected integration (CRM, HR, data lake) via its official API." },
+  { kind: "security_scan", name: "Security scan", label: "Scan de sécurité", hint: "Lancer un scan de sécurité consenti sur une cible déclarée.", icon: ShieldCheck, description: "Run a consented security scan against a registered target." },
   // Studio engines — these are what turn an agent into a Vibe Code / QA /
   // Simulations specialist. Each one drives a real engine and is expected to
   // close with its structured session artifact.
-  { kind: "vibe_code", label: "Vibe Code", icon: GitPullRequest, description: "Write code on a connected repository and open the pull request. Actions configurable below." },
-  { kind: "testing", label: "End-to-end testing", icon: FlaskConical, description: "Run real browser tests against the app and read the verdict." },
-  { kind: "simulation", label: "Population simulation", icon: Atom, description: "Simulate how a realistic population reacts to an idea or a change." },
-  { kind: "custom", label: "Custom webhook tool", icon: Wrench, description: "Call an external webhook with model-provided arguments." },
+  { kind: "vibe_code", name: "Vibe Code", label: "Vibe Code", hint: "Écrire du code sur un dépôt connecté et ouvrir la pull request.", icon: GitPullRequest, description: "Write code on a connected repository and open the pull request. Actions configurable below." },
+  { kind: "testing", name: "End-to-end testing", label: "Tests de bout en bout", hint: "Lancer de vrais tests navigateur sur l'application et lire le verdict.", icon: FlaskConical, description: "Run real browser tests against the app and read the verdict." },
+  { kind: "simulation", name: "Population simulation", label: "Simulation de population", hint: "Simuler la réaction d'une population réaliste à une idée ou un changement.", icon: Atom, description: "Simulate how a realistic population reacts to an idea or a change." },
+  { kind: "custom", name: "Custom webhook tool", label: "Webhook sur mesure", hint: "Appeler un webhook externe avec les arguments fournis par le modèle.", icon: Wrench, description: "Call an external webhook with model-provided arguments." },
 ];
 
 // Per-studio actions an agent may be granted. Unchecking `merge_pr` is the
@@ -2613,14 +2615,14 @@ function grantedActions(t: AgentTool): string[] {
 
 // Curated internal connections the agent can be granted as edge_function
 // tools — pre-configured slug + description, one click to add.
-const EDGE_FUNCTION_CATALOGUE: Array<{ slug: string; label: string; description: string }> = [
-  { slug: "send-notification", label: "Send notification", description: "Send an in-app notification to the team." },
-  { slug: "send-email", label: "Send email", description: "Send a transactional email." },
-  { slug: "send-bulk-email", label: "Send bulk email", description: "Send an email campaign to a list of recipients." },
-  { slug: "run-workflow", label: "Run ops workflow", description: "Trigger an automation workflow." },
-  { slug: "analytics-query", label: "Analytics query", description: "Run a product-analytics query on tracked events." },
-  { slug: "calculate-metrics", label: "Recompute metrics", description: "Recalculate the project metrics snapshot." },
-  { slug: "daily-briefing", label: "Daily briefing", description: "Generate the project's daily briefing." },
+const EDGE_FUNCTION_CATALOGUE: Array<{ slug: string; name: string; label: string; hint: string; description: string }> = [
+  { slug: "send-notification", name: "Send notification", label: "Envoyer une notification", hint: "Notifier l'équipe dans l'application.", description: "Send an in-app notification to the team." },
+  { slug: "send-email", name: "Send email", label: "Envoyer un e-mail", hint: "Envoyer un e-mail transactionnel.", description: "Send a transactional email." },
+  { slug: "send-bulk-email", name: "Send bulk email", label: "Envoyer une campagne", hint: "Envoyer un e-mail à une liste de destinataires.", description: "Send an email campaign to a list of recipients." },
+  { slug: "run-workflow", name: "Run ops workflow", label: "Lancer une routine", hint: "Déclencher une routine d'automatisation.", description: "Trigger an automation workflow." },
+  { slug: "analytics-query", name: "Analytics query", label: "Requête analytics", hint: "Interroger les événements suivis du produit.", description: "Run a product-analytics query on tracked events." },
+  { slug: "calculate-metrics", name: "Recompute metrics", label: "Recalculer les métriques", hint: "Recalculer l'instantané des métriques du projet.", description: "Recalculate the project metrics snapshot." },
+  { slug: "daily-briefing", name: "Daily briefing", label: "Briefing du jour", hint: "Générer le briefing quotidien du projet.", description: "Generate the project's daily briefing." },
 ];
 
 export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; variant?: "full" | "tools" | "connectors" }) {
@@ -2709,7 +2711,7 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
     const { error } = await supabase.from("internal_agent_tools").insert({
       agent_id: agent.id,
       kind,
-      name: name || def.label,
+      name: name || def.name,
       description: overrides?.description ?? def.description,
       config: overrides?.config ?? {},
       // Action tools start approval-gated — safe by default; owners can relax it.
@@ -2759,7 +2761,7 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
             // Les outils internes ont leur propre section (AgentInternalToolsTab).
             const builtinTools = (tools ?? []).filter((t) => t.kind !== "connector_action" && t.kind !== "custom_connector");
             return builtinTools.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">No tools yet. Add one to give this collaborateur capabilities.</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">Aucun outil. Ajoutez-en un pour donner des capacités à cet agent.</p>
             ) : (
               <div className="space-y-2">
                 {builtinTools.map((t) => {
@@ -2773,31 +2775,31 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
                           <Icon className="h-4 w-4 text-muted-foreground" />
                           <div>
                             <div className="flex items-center gap-2 text-sm font-medium">
-                              {t.name}
+                              {def && t.name === def.name ? def.label : t.name}
                               {configIssue && t.enabled && (
                                 <span
                                   className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600"
                                   title={configIssue}
                                 >
-                                  <AlertCircle className="h-2.5 w-2.5" /> Needs configuration
+                                  <AlertCircle className="h-2.5 w-2.5" /> À configurer
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-muted-foreground">{def?.description ?? t.description}</div>
+                            <div className="text-[11px] text-muted-foreground">{def?.hint ?? t.description}</div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           {(t.kind === "edge_function" || t.kind === "custom") && (
                             <button
                               onClick={() => toggleApproval(t)}
-                              title="When on, the collaborateur's calls to this tool wait for human approval before executing."
+                              title="Activé, chaque appel de l'agent à cet outil attend une validation humaine."
                               className={cn(
                                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
                                 t.requires_approval ? "bg-amber-500/15 text-amber-600" : "bg-muted text-muted-foreground",
                               )}
                             >
                               <ShieldCheck className="h-2.5 w-2.5" />
-                              {t.requires_approval ? "Approval required" : "Auto-execute"}
+                              {t.requires_approval ? "Validation requise" : "Exécution directe"}
                             </button>
                           )}
                           <button
@@ -2807,7 +2809,7 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
                               t.enabled ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground",
                             )}
                           >
-                            {t.enabled ? "Enabled" : "Disabled"}
+                            {t.enabled ? "Activé" : "Désactivé"}
                           </button>
                           <Button size="sm" variant="ghost" onClick={() => remove(t.id)}>
                             <Trash2 className="h-3 w-3 text-destructive" />
@@ -2928,13 +2930,13 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
                   return (
                     <button
                       key={t.kind}
-                      onClick={() => (hasCatalogue ? setAddStep(t.kind as "edge_function" | "vault_connector") : addTool(t.kind, t.label))}
+                      onClick={() => (hasCatalogue ? setAddStep(t.kind as "edge_function" | "vault_connector") : addTool(t.kind, t.name))}
                       className="flex items-start gap-3 rounded-md border border-border p-3 text-left transition-colors hover:bg-muted/40"
                     >
                       <Icon className="mt-0.5 h-4 w-4 text-muted-foreground" />
                       <div className="flex-1">
                         <div className="text-sm font-medium">{t.label}</div>
-                        <div className="text-xs text-muted-foreground">{t.description}</div>
+                        <div className="text-xs text-muted-foreground">{t.hint}</div>
                       </div>
                       {hasCatalogue && <ChevronDown className="mt-1 h-3.5 w-3.5 -rotate-90 text-muted-foreground" />}
                     </button>
@@ -2948,13 +2950,13 @@ export function ToolsTab({ agent, variant = "full" }: { agent: InternalAgent; va
                 {EDGE_FUNCTION_CATALOGUE.map((fn) => (
                   <button
                     key={fn.slug}
-                    onClick={() => addTool("edge_function", fn.label, { description: fn.description, config: { slug: fn.slug } })}
+                    onClick={() => addTool("edge_function", fn.name, { description: fn.description, config: { slug: fn.slug } })}
                     className="flex w-full items-start gap-3 rounded-md border border-border p-3 text-left transition-colors hover:bg-muted/40"
                   >
                     <Zap className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div>
                       <div className="text-sm font-medium">{fn.label}</div>
-                      <div className="text-xs text-muted-foreground">{fn.description}</div>
+                      <div className="text-xs text-muted-foreground">{fn.hint}</div>
                       <div className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">{fn.slug}</div>
                     </div>
                   </button>
@@ -3106,7 +3108,7 @@ function StudioToolConfig({ tool, onSave }: { tool: AgentTool; onSave: (c: Recor
             value={scopeValue}
             onChange={(v) => onSave({ ...tool.config, [scopeKey]: v || undefined })}
             options={[
-              { value: "", label: "Laisser le collaborateur choisir" },
+              { value: "", label: "Laisser l'agent choisir" },
               ...(scopes ?? []).map((s) => ({ value: s.id, label: s.label })),
             ]}
           />
@@ -3314,7 +3316,7 @@ export function MemoryTab({ agent }: { agent: InternalAgent }) {
   }
 
   async function removeMemory(id: string) {
-    if (!(await confirm("Forget this memory? The collaborateur will no longer see it."))) return;
+    if (!(await confirm("Oublier ce souvenir ? L'agent ne le verra plus."))) return;
     await supabase.from("internal_agent_memories").delete().eq("id", id);
     invalidate();
   }
@@ -3344,7 +3346,7 @@ export function MemoryTab({ agent }: { agent: InternalAgent }) {
           value={newContent}
           onChange={(e) => setNewContent(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") addMemory(); }}
-          placeholder="Apprendre quelque chose de durable au collaborateur…"
+          placeholder="Apprendre quelque chose de durable à l'agent…"
           className="flex-1"
         />
         <SoftSelect
@@ -3370,7 +3372,7 @@ export function MemoryTab({ agent }: { agent: InternalAgent }) {
           <Brain className="h-6 w-6 text-muted-foreground/40" />
           <p className="text-sm font-medium">{hasMemories ? "Aucun résultat" : "Aucune mémoire"}</p>
           <p className="text-xs text-muted-foreground">
-            {hasMemories ? "Essayez un autre terme." : "Le collaborateur en enregistre au fil de son travail, ou ajoutez-en une ci-dessus."}
+            {hasMemories ? "Essayez un autre terme." : "L'agent en enregistre au fil de son travail, ou ajoutez-en une ci-dessus."}
           </p>
         </div>
       ) : (
@@ -3408,7 +3410,7 @@ function MemoryRow({
         <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
           <span className="capitalize">{MEMORY_KIND_META[m.kind].label}</span>
           <span>·</span>
-          <span>{m.source === "agent" ? "par le collaborateur" : "par l'équipe"}</span>
+          <span>{m.source === "agent" ? "par l'agent" : "par l'équipe"}</span>
           <span>·</span>
           <span>{relativeDate(m.updated_at)}</span>
         </div>
@@ -3495,11 +3497,11 @@ function MembersTab({ agent }: { agent: InternalAgent }) {
   return (
     <div className="space-y-1">
       <h3 className="flex items-center gap-2 text-sm font-semibold"><UsersIcon className="h-4 w-4 text-muted-foreground" /> Members</h3>
-      <p className="text-xs text-muted-foreground">Who on your team can see and use this collaborateur.</p>
+      <p className="text-xs text-muted-foreground">Qui, dans votre équipe, peut voir et utiliser cet agent.</p>
 
       <div className="grid gap-6 pt-3 lg:grid-cols-2">
         <div>
-          <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">Members with access</div>
+          <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">Membres qui y ont accès</div>
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-md bg-muted/40 px-3 py-2">
               <div className="text-sm">
@@ -3542,7 +3544,7 @@ function MembersTab({ agent }: { agent: InternalAgent }) {
           <div>
             <div className="mb-2 text-[11px] font-medium uppercase text-muted-foreground">Invite from workspace</div>
             {!candidates || candidates.length === 0 ? (
-              <p className="py-4 text-center text-xs text-muted-foreground">No more members to add.</p>
+              <p className="py-4 text-center text-xs text-muted-foreground">Tous les membres ont déjà accès.</p>
             ) : (
               <div className="space-y-2">
                 {candidates.map((c) => (
@@ -3810,7 +3812,7 @@ export function SettingsTab({ agent, embedded }: { agent: InternalAgent; embedde
   }
 
   async function archive() {
-    if (!(await confirm("Archive this collaborateur? Members will lose access. You can restore it later from the database."))) return;
+    if (!(await confirm("Archiver cet agent ? Les membres n'y auront plus accès."))) return;
     await supabase.from("internal_agents").update({ is_archived: true }).eq("id", agent.id);
     queryClient.invalidateQueries({ queryKey: ["internal_agents"] });
     // Back to the agent list of the service dashboard we're inside (the agent
@@ -3827,18 +3829,30 @@ export function SettingsTab({ agent, embedded }: { agent: InternalAgent; embedde
 
   return (
     <div className="mx-auto max-w-4xl">
-      {/* Save only — the page already says where you are (no "Settings" title
-          repeating the tab you clicked). */}
-      <div className="flex items-center justify-end gap-2 pb-1">
-        {savedAt && Date.now() - savedAt < 4000 && (
-          <span className="text-xs text-muted-foreground"><Check className="mr-1 inline h-3 w-3" /> Enregistré</span>
+      {/* (11/12/2026) Dans le tableau de service, l'onglet Général a son en-tête
+          comme les autres onglets de l'agent (Avatar, Ressources…), avec les
+          traits du registre Swarm derrière ; ailleurs, l'enregistrement seul. */}
+      <div className={embedded ? `${HEADER_SWARM} mb-4 flex flex-wrap items-start gap-4` : "flex items-center justify-end gap-2 pb-1"}>
+        {embedded && <HeaderSwarm />}
+        {embedded && (
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl font-semibold tracking-tight">Général</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Qui est {agent.name}, le modèle qui le fait penser, la machine où il travaille.
+            </p>
+          </div>
         )}
-        {showSave && (
-          <Button size="sm" onClick={save} disabled={saving || !isOwner} className="rounded-md">
-            {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-            <span className="ml-1">Enregistrer</span>
-          </Button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {savedAt && Date.now() - savedAt < 4000 && (
+            <span className="text-xs text-muted-foreground"><Check className="mr-1 inline h-3 w-3" /> Enregistré</span>
+          )}
+          {showSave && (
+            <Button size="sm" onClick={save} disabled={saving || !isOwner} className="rounded-md">
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+              <span className="ml-1">Enregistrer</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* GÉNÉRAL — the whole of what makes a working agent: who it is, which
@@ -3936,7 +3950,7 @@ export function SettingsTab({ agent, embedded }: { agent: InternalAgent; embedde
           {/* Essaim — parallel sub-agents. The switch only OFFERS the capability;
               the agent still decides, per task, whether to fan out. */}
           <div className="grid gap-4 md:grid-cols-2">
-            <SoftToggle icon={Atom} label="Mode essaim (sous-collaborateurs en parallèle)" checked={swarmEnabled} onChange={setSwarmEnabled} disabled={!isOwner} />
+            <SoftToggle icon={Atom} label="Mode essaim (sous-agents en parallèle)" checked={swarmEnabled} onChange={setSwarmEnabled} disabled={!isOwner} />
             {swarmEnabled && (
               <SoftField label="Instances en parallèle (2–6)">
                 <SoftInput
@@ -3951,7 +3965,7 @@ export function SettingsTab({ agent, embedded }: { agent: InternalAgent; embedde
 
           {/* Collaboration profile — how other agents find this one (A2A). */}
           <SoftToggle
-            icon={Network} label="Collaborer avec les autres collaborateurs"
+            icon={Network} label="Collaborer avec les autres agents"
             checked={collabEnabled} onChange={setCollabEnabled} disabled={!isOwner}
           />
           <div className="grid gap-4 md:grid-cols-2">
@@ -4009,7 +4023,7 @@ export function SettingsTab({ agent, embedded }: { agent: InternalAgent; embedde
       {(embedded ? openSections.has("danger") : section === "danger") && isOwner && (
         <SettingsSection>
           <Button variant="outline" onClick={archive} className="rounded-md text-destructive">
-            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Archiver le collaborateur
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Archiver l'agent
           </Button>
         </SettingsSection>
       )}
@@ -4108,7 +4122,7 @@ function MobileAccessSection({ agent }: { agent: InternalAgent }) {
     <SettingsSection>
       <SoftToggle icon={Smartphone} label="Accès depuis l'app mobile" checked={enabled} onChange={toggleEnabled} />
 
-      <SoftField label="Collaborateur ID">
+      <SoftField label="Agent ID">
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-xl bg-muted/50 px-3.5 py-2.5 font-mono text-xs">{agent.id}</code>
           <Button size="sm" variant="outline" className="rounded-md" onClick={() => copy(agent.id, "id")}>
@@ -4304,7 +4318,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
       <EmptyState
         icon={Network}
         title="Collaboration is disabled"
-        description="Enable collaboration in Settings so this collaborateur can message, delegate to and learn from teammate collaborateurs."
+        description="Activez la collaboration dans les réglages pour que cet agent puisse écrire aux autres agents, leur déléguer et apprendre d'eux."
       />
     );
   }
@@ -4345,7 +4359,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
               <MessagesSquare className="h-4 w-4 text-muted-foreground" />
               <span className="font-medium">#{channelName}-collab</span>
               <span className="text-muted-foreground">|</span>
-              <span className="flex-1 truncate text-muted-foreground">Messages &amp; délégations entre collaborateurs</span>
+              <span className="flex-1 truncate text-muted-foreground">Messages &amp; délégations entre agents</span>
             </div>
           </div>
 
@@ -4397,7 +4411,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
             <AgentIdentity url={agent.avatar_url} seed={agent.name} size={36} rounded="rounded-lg" />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold">#{channelName}-collab</div>
-              <div className="truncate text-[11px] text-muted-foreground">{agent.role ?? "Collaboration inter-collaborateurs"}</div>
+              <div className="truncate text-[11px] text-muted-foreground">{agent.role ?? "Collaboration inter-agents"}</div>
             </div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -4434,7 +4448,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
         {/* Agents concernés — participants in this agent's feed */}
         {participants.length > 0 && (
           <div className="rounded-xl border border-border bg-card/40 p-4">
-            <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Collaborateurs concernés</div>
+            <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Agents concernés</div>
             <div className="space-y-2">
               {participants.map((p) => {
                 const c = a2aColor(p.id);
@@ -4445,7 +4459,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className={cn("truncate text-sm font-medium", c.text)}>{p.name}</span>
-                        {isSelf && <Badge variant="outline" className="shrink-0 text-[9px]">ce collaborateur</Badge>}
+                        {isSelf && <Badge variant="outline" className="shrink-0 text-[9px]">cet agent</Badge>}
                       </div>
                       <div className="text-[10px] text-muted-foreground">{p.sent} envoyé{p.sent > 1 ? "s" : ""} · {p.received} reçu{p.received > 1 ? "s" : ""}</div>
                     </div>
@@ -4461,7 +4475,7 @@ function CollaborationTab({ agent }: { agent: InternalAgent }) {
         <div className="rounded-xl border border-border bg-card/40 p-4">
           <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Coéquipiers</div>
           {!peers || peers.length === 0 ? (
-            <p className="py-2 text-center text-xs text-muted-foreground">Aucun autre collaborateur collaboratif sur ce projet.</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">Aucun autre agent collaboratif sur ce projet.</p>
           ) : (
             <div className="space-y-2">
               {peers.map((p) => (
@@ -4517,8 +4531,8 @@ const SKILL_FILTERS: { key: "all" | "mine" | "examples"; label: string }[] = [
 // scripts/gen-skills-repo-migrations.mjs).
 const PACK_LABELS: Record<string, string> = {
   cybersecurity: "Cybersécurité",
-  data: "Data & Analytics",
-  engineering: "Engineering",
+  data: "Données et analyse",
+  engineering: "Ingénierie",
   productivity: "Documents & Design",
 };
 
@@ -4743,7 +4757,8 @@ export function SkillsTab({ agentId, customOnly }: { agentId?: string; customOnl
     <div className="mx-auto max-w-5xl">
       {/* Header — the title only outside a config tab (the tab already names
           it there); search on the right. */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className={`${HEADER_SWARM} flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between`}>
+        {customOnly && <HeaderSwarm />}
         <div>
           {customOnly && <h2 className="text-2xl font-semibold tracking-tight">Compétences</h2>}
         </div>
@@ -5192,11 +5207,11 @@ function AgentArtifactsTab({ agentId }: { agentId: string }) {
 
   return (
     <div className="space-y-6 px-6 py-6 lg:px-10">
-      <h3 className="text-sm font-semibold">Collaborateur Activity & Artifacts</h3>
+      <h3 className="text-sm font-semibold">Activité et fichiers produits</h3>
 
       {/* Live runs */}
       {planningCards.filter((r) => r.status === "running").map((r) => (
-        <AgentPlanning key={r.runId} title="Collaborateur is working" steps={r.steps} />
+        <AgentPlanning key={r.runId} title="L'agent travaille" steps={r.steps} />
       ))}
 
       {/* Recent completed runs */}
@@ -5227,7 +5242,7 @@ function AgentArtifactsTab({ agentId }: { agentId: string }) {
       )}
 
       {runs.length === 0 && deliverables.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">No activity yet. Assign a mission to this collaborateur to see its work here.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">Aucune activité. Confiez une mission à cet agent pour voir son travail ici.</p>
       )}
     </div>
   );

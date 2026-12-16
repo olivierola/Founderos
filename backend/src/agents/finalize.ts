@@ -329,30 +329,54 @@ export async function postReplyToBoundChannel(
 
     // External channel (Slack thread / Teams conversation).
     if (convo.channel_id && convo.external_channel_ref) {
-      const { data: ch } = await admin
-        .from("internal_agent_channels").select("provider, service_url").eq("id", convo.channel_id).maybeSingle();
-      if (ch?.provider === "teams") {
-        await teamsSendMessage(ch.service_url, convo.external_channel_ref, text.slice(0, 12000));
-      } else if (isMessagingProvider(ch?.provider)) {
-        // Telegram, Discord, WhatsApp (messaging-gateway).
-        await sendMessagingText(admin, convo.channel_id, convo.external_channel_ref, convo.external_thread_ref ?? null, text);
-      } else if (ch?.provider === "slack") {
-        const { data: tok } = await admin
-          .from("internal_agent_channel_tokens").select("access_token").eq("channel_id", convo.channel_id).maybeSingle();
-        if (tok?.access_token) {
-          await fetch("https://slack.com/api/chat.postMessage", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json; charset=utf-8" },
-            body: JSON.stringify({
-              channel: convo.external_channel_ref,
-              thread_ts: convo.external_thread_ref || undefined,
-              text: text.slice(0, 3500),
-            }),
-          }).catch(quiet("agents/finalize"));
-        }
-      }
+      await postToChannel(admin, {
+        channelId: convo.channel_id, channelRef: convo.external_channel_ref, threadRef: convo.external_thread_ref ?? null,
+      }, text, { username: agent.name });
     }
   } catch { /* best-effort */ }
+}
+
+/**
+ * Poster un texte dans un canal externe lié (fil Slack, conversation Teams,
+ * Telegram, Discord, WhatsApp) : la réponse d'un tour, le compte rendu d'une
+ * réunion. Sur Slack, avec la portée chat:write.customize, le message porte le
+ * nom de l'agent (une seule app Slack, plusieurs agents). Au mieux : un canal
+ * en panne ne bloque jamais l'appelant.
+ */
+export async function postToChannel(
+  admin: ReturnType<typeof createServiceClient>,
+  b: { channelId: string; channelRef: string; threadRef: string | null },
+  text: string,
+  opts: { username?: string; iconUrl?: string | null } = {},
+): Promise<void> {
+  try {
+    const { data: ch } = await admin
+      .from("internal_agent_channels").select("provider, service_url").eq("id", b.channelId).maybeSingle();
+    if (ch?.provider === "teams") {
+      await teamsSendMessage(ch.service_url, b.channelRef, text.slice(0, 12000));
+    } else if (isMessagingProvider(ch?.provider)) {
+      // Telegram, Discord, WhatsApp (messaging-gateway).
+      await sendMessagingText(admin, b.channelId, b.channelRef, b.threadRef, text);
+    } else if (ch?.provider === "slack") {
+      const { data: tok } = await admin
+        .from("internal_agent_channel_tokens").select("access_token, scope").eq("channel_id", b.channelId).maybeSingle();
+      if (tok?.access_token) {
+        const custom = !!opts.username && /chat:write\.customize/.test(String(tok.scope ?? ""));
+        await fetch("https://slack.com/api/chat.postMessage", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tok.access_token}`, "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            channel: b.channelRef,
+            thread_ts: b.threadRef || undefined,
+            text: text.slice(0, 3500),
+            ...(custom ? { username: opts.username, ...(opts.iconUrl ? { icon_url: opts.iconUrl } : {}) } : {}),
+          }),
+        }).catch(quiet("agents/finalize"));
+      }
+    }
+  } catch (err) {
+    quiet("agents/finalize")(err);
+  }
 }
 
 // Mark the run's todo checklist complete on a successful finish (blocked items

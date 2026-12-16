@@ -24,7 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { formatRelative } from "@/features/tracker/pickers";
 import { useLiteAgents, type LiteAgent } from "@/features/service-dashboards/live/teams";
 import { agentAskHref } from "@/features/service-dashboards/agentView";
@@ -185,7 +185,8 @@ export function DashboardPage({ serviceId, dashboardId, sbase }: { serviceId: st
     <div className="min-h-full">
       <div className={cn(PAGE_PAD, "pb-12")}>
         {/* ── En-tête ── */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={`${HEADER_SWARM} flex flex-wrap items-center gap-3`}>
+          <HeaderSwarm />
           <button onClick={() => navigate(`${sbase}/dashboards`)} className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" title="Tous les dashboards">
             <ArrowLeftIcon className="h-4 w-4" />
           </button>
@@ -204,7 +205,7 @@ export function DashboardPage({ serviceId, dashboardId, sbase }: { serviceId: st
                   <AgentIdentity url={agent.avatar_url} seed={agent.name} size={16} rounded="rounded-md" interactive={false} />
                   {agent.name}
                 </button>
-              ) : !dashboard.is_template && <span className="text-amber-700 dark:text-amber-400">Aucun collaborateur ne le remplit</span>}
+              ) : !dashboard.is_template && <span className="text-amber-700 dark:text-amber-400">Aucun agent ne le remplit</span>}
               <span>{REFRESH_LABEL[dashboard.refresh]}</span>
               <span>{dashboard.last_filled_at ? `Rempli ${formatRelative(dashboard.last_filled_at)}` : "Jamais rempli"}</span>
               {params.filter((p) => p.value).map((p) => (
@@ -497,7 +498,7 @@ function NoDataDiagnosis({ note, sources, agent, sbase, onChooseAgent }: {
                 </Button>
               ) : (
                 <Button size="sm" variant="outline" className="h-8 justify-start rounded-lg text-[12px]" onClick={onChooseAgent}>
-                  <GearSixIcon className="mr-1.5 h-3.5 w-3.5" /> Confier le dashboard à un collaborateur
+                  <GearSixIcon className="mr-1.5 h-3.5 w-3.5" /> Confier le dashboard à un agent
                 </Button>
               )}
             </div>

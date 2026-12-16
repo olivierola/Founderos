@@ -96,16 +96,11 @@ export const env = {
       storageDir: process.env.STORAGE_DIR || "./.data/storage",
     }
     : null,
-  /** Le harnais OpenCode embarqué (docs/harness-opencode), seul moteur des
-   *  agents depuis le 23/11/2026 : démarré dans les deux modes, éteint par
-   *  HARNESS_OPENCODE=0 (les runs répondent alors 503). Il lui faut un disque
-   *  qui dure (HARNESS_DIR) et un seul processus : voir deploy/helm/founderos. */
-  harness: process.env.HARNESS_OPENCODE !== "0"
-    ? {
-      dataDir: process.env.HARNESS_DIR || "./.data/opencode",
-      /** Modèle par défaut des sessions (« fournisseur/modèle »), le temps
-       *  que le plugin des modèles décide par agent et par palier. */
-      model: process.env.HARNESS_MODEL || null,
-    }
+  /** Le moteur des agents, le Claude Agent SDK (docs/harness-claude-sdk) :
+   *  démarré dans les deux modes, éteint par HARNESS_AGENTS=0 (les runs
+   *  répondent alors 503). Il lui faut un disque qui dure (HARNESS_DIR) et un
+   *  seul processus : voir deploy/helm/founderos. */
+  harness: process.env.HARNESS_AGENTS !== "0"
+    ? { dataDir: process.env.HARNESS_DIR || "./.data/harness" }
     : null,
 };

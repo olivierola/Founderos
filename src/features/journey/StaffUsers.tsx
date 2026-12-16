@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -124,7 +125,8 @@ export function StaffUsersPage() {
       </header>
 
       <div className="mx-auto w-full max-w-[1400px] space-y-5 px-6 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className={`${HEADER_SWARM} flex flex-wrap items-end justify-between gap-3`}>
+          <HeaderSwarm />
           <div>
             <h1 className="text-[26px] font-medium tracking-tight">Utilisateurs</h1>
             <p className="mt-1 text-[13px] text-muted-foreground">Leurs réponses au parcours d'arrivée</p>

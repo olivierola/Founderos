@@ -33,7 +33,7 @@ process.env.AGENT_EVALS = "1";
 const LLM_PORT = PORT + 1;
 if (!live) {
   // Mode simulé : aucun appel sortant vers un vrai modèle ni un vrai service.
-  // Le harnais OpenCode passe par la connexion de la plateforme : elle pointe
+  // Le harnais (Claude Agent SDK) passe par la connexion de la plateforme : elle pointe
   // sur la fausse passerelle (startFakeModel), jamais sur OpenRouter ou Azure,
   // même si backend/.env en porte les clés.
   process.env.DEEPSEEK_API_KEY = "eval";
@@ -187,13 +187,13 @@ async function main(): Promise<number> {
   }, () => {});
   const server = createServer(undefined, { platform });
   await new Promise<void>((r) => server.listen(PORT, r));
-  // Le moteur des agents, comme dans index.ts : le harnais OpenCode et son outillage.
+  // Le moteur des agents, comme dans index.ts : le Claude Agent SDK et l'outillage.
   const { startHarness, stopHarness } = await import("../harness/host.ts");
   const { agentSupport, startRuntime, stopRuntime } = await import("../harness/runtime.ts");
   const { createServiceClient } = await import("../edge/_shared/supabase-admin.ts");
   const harnessAdmin = createServiceClient();
-  const agents = agentSupport(harnessAdmin, { kit: true, skillsDir: `${env.harness!.dataDir}/skills` });
-  const harness = await startHarness({ instances: agents.instances, dataDir: `${env.harness!.dataDir}-evals`, fetchModels: false });
+  const agents = agentSupport(harnessAdmin, { kit: true });
+  const harness = await startHarness({ dataDir: `${env.harness!.dataDir}-evals` });
   startRuntime(harness, harnessAdmin, env.supabaseServiceRoleKey, agents.support);
   const stopEngine = async () => { await stopRuntime(); await stopHarness(); };
   const opts = { auth: { persistSession: false, autoRefreshToken: false } };

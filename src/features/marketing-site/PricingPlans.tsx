@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import {
-  BuildingsIcon,
-  CheckCircleIcon,
-  CalendarCheckIcon,
-  CoinsIcon,
-  CrownSimpleIcon,
-  CubeIcon,
-  ShieldCheckIcon,
-  UserIcon,
-} from "@phosphor-icons/react";
-import { Reveal } from "./LandingKit";
-import { Btn } from "./hn/HnKit";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { Btn } from "./vx/VxKit";
+import { GlyphTile } from "./vx/VxSwarmKit";
+
 import { fetchPlans, type BillingPlan } from "@/lib/billing";
 
 /**
@@ -31,15 +24,14 @@ import { fetchPlans, type BillingPlan } from "@/lib/billing";
  * débiter à la souscription est le genre de promesse qui se règle en litige.
  *
  * ── La forme ────────────────────────────────────────────────────────────────
- * Le registre Hunar : trois cartes à angles courts, le palier mis en avant
- * cerné de bleu avec son badge « Popular », une rangée de faits, puis
- * Enterprise en bandeau — il ne se compare pas, il se négocie. La comparaison
- * ligne à ligne vit dans le tableau de /pricing#compare.
+ * Les cartes de twingate.com/pricing (09/12/2026), voir PlanCard.
  */
 
 type Plan = {
   name: string;
-  /** La ligne sous le nom : ce que le palier inclut d'emblée. */
+  /** La ligne sous le nom : ce que CE palier apporte de plus que le
+   *  precedent. Elle portait « Includes the full collaborator runtime » sur
+   *  les trois cartes — trois fois la meme phrase, sur deux lignes. */
   includes: string;
   description: string;
   /** null = sur devis. */
@@ -57,7 +49,7 @@ type Plan = {
 const PLANS: Plan[] = [
   {
     name: "Individual",
-    includes: "Includes the full collaborator runtime",
+    includes: "The full runtime",
     description: "One operator, their Cloud collaborators, one service.",
     price: 29,
     yearlyPrice: 290,
@@ -75,7 +67,7 @@ const PLANS: Plan[] = [
   },
   {
     name: "Pro",
-    includes: "Includes the full collaborator runtime",
+    includes: "Adds approvals and export",
     description: "A team running a supervised fleet of Cloud collaborators.",
     price: 99,
     yearlyPrice: 990,
@@ -95,7 +87,7 @@ const PLANS: Plan[] = [
   },
   {
     name: "Agencies",
-    includes: "Includes the full collaborator runtime",
+    includes: "Adds white-label",
     description: "Several clients, several services, defensible governance.",
     price: 349,
     yearlyPrice: 3490,
@@ -188,102 +180,6 @@ function reconcile(plan: Plan, row: BillingPlan | undefined): Plan {
   };
 }
 
-/* ── The billing switch ─────────────────────────────────────────────────────
-   A two-segment control, square-cornered like the rest of the register. */
-function PeriodSwitch({ yearly, onChange }: { yearly: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="inline-flex rounded-full border border-[#e8e8ee] bg-white p-1 text-[15px]">
-      {[
-        { on: false, label: "Monthly" },
-        { on: true, label: "Yearly · 2 months free" },
-      ].map((opt) => {
-        const active = opt.on === yearly;
-        return (
-          <button
-            key={opt.label}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(opt.on)}
-            className={`rounded-full px-4 py-2 transition-colors ${active ? "bg-[#4f1ad6] text-white" : "text-[#0d0d0d] hover:text-[#4f1ad6]"}`}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-const PLAN_ICON: Record<string, typeof UserIcon> = {
-  Individual: UserIcon,
-  Pro: CrownSimpleIcon,
-  Agencies: BuildingsIcon,
-};
-
-function Tick() {
-  return <CheckCircleIcon weight="fill" className="mt-[2px] h-[18px] w-[18px] shrink-0 text-[#4f1ad6]" />;
-}
-
-function PlanCard({ plan, yearly }: { plan: Plan; yearly: boolean }) {
-  const hot = !!plan.popular;
-  const Icon = PLAN_ICON[plan.name] ?? UserIcon;
-  const amount = yearly ? plan.yearlyPrice : plan.price;
-  /* Annual is billed at ten months, so the struck figure is the twelve months
-     it replaces — a real comparison, not a decorative strike. */
-  const struck = yearly && plan.price !== null ? plan.price * 12 : null;
-
-  return (
-    <div
-      className={`flex h-full flex-col rounded-[24px] border bg-white p-6 ${
-        hot ? "border-[#4f1ad6] shadow-[0_24px_50px_-30px_rgba(79,26,214,0.55)]" : "border-[#e8e8ee]"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-[14px] border border-[#e8e8ee] text-[#4f1ad6]">
-          <Icon className="h-6 w-6" />
-        </span>
-        {hot && (
-          <span className="rounded-full bg-[#4f1ad6] px-3 py-1.5 text-[13px] font-medium leading-none text-white">
-            Popular
-          </span>
-        )}
-      </div>
-      <div className="mt-6 text-[22px] font-medium tracking-[-0.03em] text-[#0d0d0d]">{plan.name}</div>
-      <p className="mt-1 text-[16px] leading-[1.4] text-[#5c5c66]">{plan.description}</p>
-      {amount === null ? (
-        <div className="mt-6 text-[36px] font-medium leading-none tracking-[-0.04em] text-[#0d0d0d]">Custom</div>
-      ) : (
-        <div className="mt-6 flex items-baseline gap-2">
-          {struck !== null && <span className="text-[18px] text-[#8f8f99] line-through tabular-nums">€{struck}</span>}
-          <span className="text-[36px] font-medium leading-none tracking-[-0.04em] text-[#0d0d0d] tabular-nums">
-            €<NumberFlow value={amount} />
-          </span>
-          <span className="text-[16px] text-[#5c5c66]">/{yearly ? "year" : "month"}</span>
-        </div>
-      )}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <Btn to={plan.href} variant={hot ? "blue" : "secondary"}>
-          {plan.buttonText}
-        </Btn>
-        {plan.secondary && (
-          <Btn to={plan.secondary.href} variant="link" className="px-2">
-            {plan.secondary.label}
-          </Btn>
-        )}
-      </div>
-      <div className="mt-8 border-t border-[#e8e8ee] pt-6 text-[14px] text-[#5c5c66]">{plan.featuresLabel}</div>
-      <ul className="mt-4 space-y-3">
-        {plan.features.map((f) => (
-          <li key={f} className="flex items-start gap-2.5 text-[16px] leading-[1.4] text-[#0d0d0d]">
-            <Tick />
-            {f}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** Reconciled plans, for any page that shows the grid. */
 export function usePlans() {
   const byCode = usePlanPricing();
@@ -293,70 +189,121 @@ export function usePlans() {
   };
 }
 
-/** The grid: three plan cards, the facts row, and Enterprise as a banner —
-    it does not compare, it negotiates. `compact` drops the switch and the
-    closing note. */
-export function PricingPlans({ compact = false }: { compact?: boolean }) {
-  const [yearly, setYearly] = useState(false);
+/* ── One plan card ──────────────────────────────────────────────────────────
+   swarm-ai.framer.website/pricing (10/12/2026): a tile on top where a figure
+   is drawn in strokes with a mono caption under it, the plan's name in a
+   small label, the price large with its unit beside it, a line, a list run
+   with short pink dashes, and the pill at the foot. The plan the reference
+   wants read is the dark one. Our figure is how many collaborators the plan
+   runs, read from the plan's own quota line. */
+function collaboratorsOf(plan: Plan): string {
+  const m = plan.features.join(" ").match(/(\d[\d,]*)\s+(?:Cloud\s+)?collaborators/i);
+  return m ? m[1] : "∞";
+}
+
+function PlanCard({ plan, yearly }: { plan: Plan; yearly: boolean }) {
+  const amount = yearly ? plan.yearlyPrice : plan.price;
+  /* Annual is billed at ten months, so the struck figure is the twelve months
+     it replaces: a real comparison, not a decorative strike. */
+  const struck = yearly && plan.price !== null ? plan.price * 12 : null;
+  const custom = amount === null;
+  const dark = !!plan.popular;
+  const figure = collaboratorsOf(plan);
+
+  return (
+    <div
+      className={cn(
+        "flex h-full flex-col rounded-[20px] p-3",
+        dark ? "vx-dark bg-[color:var(--vx-page)] text-[color:var(--vx-text)]" : "border border-[color:var(--vx-line)] bg-[color:var(--vx-card)]",
+      )}
+    >
+      <GlyphTile text={figure} dark={dark} className="aspect-[16/9]" caption={figure === "∞" ? "collaborators, no cap" : "collaborators in the plan"} />
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-5">
+        <div className="flex items-center gap-2.5">
+          <p className="vx-label text-[color:var(--vx-muted)]">{plan.name}</p>
+          {dark && <span className="vx-label rounded-full bg-[color:var(--vx-inv)] px-2 py-0.5 text-[color:var(--vx-on-inv)]">Most popular</span>}
+        </div>
+        <div className="mt-3 flex min-h-[52px] items-baseline gap-2.5">
+          {custom ? (
+            <span className="text-[40px] leading-none tracking-[-0.035em]">Custom</span>
+          ) : (
+            <>
+              <span className="text-[44px] leading-none tracking-[-0.035em] tabular-nums">
+                €<NumberFlow value={amount ?? 0} />
+              </span>
+              <span className="vx-label text-[color:var(--vx-muted)]">
+                {yearly ? "a year" : "a month"}
+                {struck !== null && <span className="ml-1.5 tabular-nums line-through">€{struck}</span>}
+              </span>
+            </>
+          )}
+        </div>
+        <p className="mt-3 min-h-[44px] text-[14px] leading-[1.45] text-[color:var(--vx-muted)]">{plan.description}</p>
+
+        <ul className="mt-5 flex flex-col border-t border-[color:var(--vx-line)]">
+          {plan.features.map((f) => (
+            <li key={f} className="flex items-start gap-3 border-b border-[color:var(--vx-line)] py-2.5 text-[13.5px] leading-[1.4]">
+              <span className="mt-[9px] h-[1.5px] w-2.5 shrink-0 bg-[color:var(--vx-hot)]" aria-hidden />
+              {f}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-7">
+          <Btn to={plan.href} variant={dark ? "accent" : "white"}>
+            {plan.buttonText}
+          </Btn>
+          {plan.secondary && (
+            <Link to={plan.secondary.href} className="px-2 text-[14px] text-[color:var(--vx-muted)] transition-colors hover:text-[color:var(--vx-text)]">
+              {plan.secondary.label}
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The switch the reference sets beside its title: two words and a toggle. */
+export function YearlySwitch({ yearly, onChange }: { yearly: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-2.5 text-[15px]">
+      <span className={yearly ? "text-[color:var(--vx-muted)]" : "text-[color:var(--vx-text)]"}>Monthly</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={yearly}
+        aria-label="Bill yearly"
+        onClick={() => onChange(!yearly)}
+        className={cn(
+          "flex h-[22px] w-[38px] items-center rounded-full p-[3px] transition-colors",
+          yearly ? "justify-end vx-fill-hot" : "bg-[color:var(--vx-fill-3)]",
+        )}
+      >
+        <span className={cn("h-4 w-4 rounded-full", yearly ? "bg-[color:var(--vx-page)]" : "bg-[color:var(--vx-inv)]")} />
+      </button>
+      <span className={yearly ? "text-[color:var(--vx-hot-ink)]" : "text-[color:var(--vx-muted)]"}>Yearly, 2 months free</span>
+    </div>
+  );
+}
+
+/** The row of plan cards. The switch lives in the page's opening and is
+    passed down; on its own the grid keeps its own state. */
+export function PricingPlans({ yearly: controlled }: { yearly?: boolean } = {}) {
+  const [own] = useState(false);
+  const yearly = controlled ?? own;
   const { plans, enterprise } = usePlans();
 
   return (
-    <div className="text-[#0d0d0d]">
-      {!compact && (
-        <Reveal>
-          <PeriodSwitch yearly={yearly} onChange={setYearly} />
-        </Reveal>
-      )}
-
-      <div className={`grid gap-6 lg:grid-cols-3 ${compact ? "" : "mt-8"}`}>
-        {plans.map((p, i) => (
-          <Reveal key={p.name} delay={i * 80} className="h-full">
-            <PlanCard plan={p} yearly={yearly} />
-          </Reveal>
+    <div>
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        {[...plans, enterprise].map((p) => (
+          <PlanCard key={p.name} plan={p} yearly={yearly} />
         ))}
       </div>
-
-      <Reveal delay={120}>
-        <div className="mt-6 grid gap-6 rounded-[24px] border border-[#e8e8ee] bg-[#f5f5f8] p-6 sm:grid-cols-3">
-          {[
-            { icon: CalendarCheckIcon, t: "Pay yearly", d: "Two months free on every plan." },
-            { icon: CoinsIcon, t: "Usage in credits", d: "From 20 credits per collaborator reply." },
-            { icon: ShieldCheckIcon, t: "Cancel any time", d: "Your data leaves with you." },
-          ].map((f) => (
-            <div key={f.t} className="flex items-start gap-3">
-              <f.icon className="mt-0.5 h-6 w-6 shrink-0 text-[#4f1ad6]" />
-              <div>
-                <div className="text-[17px] font-medium tracking-[-0.02em]">{f.t}</div>
-                <div className="text-[15px] text-[#5c5c66]">{f.d}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Reveal>
-
-      <Reveal delay={160}>
-        <div className="mt-6 flex flex-col gap-5 rounded-[24px] border border-[#e8e8ee] bg-white p-6 sm:flex-row sm:items-center sm:p-8">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] border border-[#e8e8ee] text-[#4f1ad6]">
-            <CubeIcon className="h-6 w-6" />
-          </span>
-          <div className="flex-1">
-            <div className="text-[20px] font-medium tracking-[-0.02em]">
-              Enterprise <span className="text-[#8f8f99]">·</span> {enterprise.includes}
-            </div>
-            <p className="mt-1 text-[16px] leading-[1.4] text-[#5c5c66]">
-              {enterprise.description} {enterprise.features.slice(0, 2).join(" · ")}.
-            </p>
-          </div>
-          <Btn to={enterprise.href}>{enterprise.buttonText}</Btn>
-        </div>
-      </Reveal>
-
-      {!compact && (
-        <p className="mt-6 max-w-[70ch] text-[15px] leading-[1.55] text-[#5c5c66]">
-          Every plan includes the encrypted secrets vault, the governance registry and the audit log. There is no
-          free trial: you are billed at subscription, you can cancel any time, and your data leaves with you.
-        </p>
-      )}
+      <p className="vx-label mt-6 max-w-[90ch] normal-case text-[color:var(--vx-quiet)]">
+        Every plan includes the encrypted secrets vault, the governance registry and the audit log. No free trial: you
+        are billed at subscription, you can cancel any time, and your data leaves with you.
+      </p>
     </div>
   );
 }

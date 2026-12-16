@@ -1,0 +1,23 @@
+// Les textes en français. Ajoutez vos clés ici ET dans en.ts.
+export const fr = {
+  "nav.dashboard": "Tableau de bord",
+  "nav.notes": "Notes",
+  "nav.settings": "Réglages",
+  "nav.members": "Membres",
+  "nav.billing": "Facturation",
+  "nav.apiKeys": "Clés d'API",
+  "nav.admin": "Administration",
+  "auth.signIn": "Se connecter",
+  "auth.signUp": "Créer un compte",
+  "auth.signOut": "Se déconnecter",
+  "auth.email": "E-mail",
+  "auth.password": "Mot de passe",
+  "auth.name": "Nom",
+  "home.title": "Votre produit, prêt pour la production.",
+  "home.subtitle": "Comptes, organisations, paiements et API : tout est là. Il ne reste que votre métier.",
+  "home.cta": "Commencer",
+  "dashboard.welcome": "Bonjour {name}",
+  "onboarding.title": "Créer votre organisation",
+  "billing.plan": "Plan actuel : {plan}",
+  "billing.disabled": "Les paiements ne sont pas configurés sur cet environnement.",
+} as const;

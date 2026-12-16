@@ -75,6 +75,16 @@ export function normalizeConfig(raw) {
   if ((clientCert.issuer || clientCert.secretName) && !internalHosts.length) issues.push("mcp.clientCert : sans mcp.internalHosts, le certificat ne serait présenté à aucun serveur.");
   if (target === "vm" && internalHosts.length) issues.push("mcp : réservé aux cibles kubernetes et openshift.");
 
+  // Les réunions des agents (backend/src/meeting) : notre bot navigateur par défaut,
+  // ou un Attendee auto-hébergé ; les clés (Deepgram, ElevenLabs, Attendee) viennent
+  // de l'environnement, jamais du fichier.
+  const meetRaw = r.meetings ?? {};
+  const meetTransport = meetRaw.transport ?? "browser";
+  if (!["browser", "attendee"].includes(meetTransport)) issues.push("meetings.transport : browser ou attendee.");
+  if (meetTransport === "attendee" && !URL_RE.test(String(meetRaw.attendee?.url ?? ""))) issues.push("meetings.attendee.url : l'URL de l'API Attendee (ex. http://attendee.reunions.svc:8000).");
+  if (meetRaw.publicUrl && !URL_RE.test(String(meetRaw.publicUrl))) issues.push("meetings.publicUrl : une URL https joignable par Attendee.");
+  if (meetTransport === "attendee" && !String(meetRaw.publicUrl ?? urls.api).startsWith("https://")) issues.push("meetings.publicUrl : Attendee exige une adresse https (webhooks et audio).");
+
   if (issues.length) throw new ConfigError(issues);
   return {
     target, domain, urls,
@@ -104,6 +114,12 @@ export function normalizeConfig(raw) {
       },
     },
     migrationsBaseline: r.migrations?.baseline ? String(r.migrations.baseline) : "",
+    meetings: {
+      transport: meetTransport,
+      attendeeUrl: meetRaw.attendee?.url ? String(meetRaw.attendee.url).replace(/\/+$/, "") : "",
+      publicUrl: meetRaw.publicUrl ? String(meetRaw.publicUrl).replace(/\/+$/, "") : "",
+      reflexModel: meetRaw.reflexModel ? String(meetRaw.reflexModel) : "",
+    },
   };
 }
 
@@ -132,6 +148,14 @@ export function generateSecrets(cfg, previous = {}, { rotate = false } = {}) {
     // La machine d'équipe (0296, team-machine/) : le backend signe ses appels avec, la machine les vérifie.
     TEAM_MACHINE_TOKEN: keep("TEAM_MACHINE_TOKEN", () => b64url(randomBytes(32))),
   };
+  // Les jetons des webhooks et de l'audio d'Attendee (backend/src/meeting/manager.ts) ;
+  // sans Attendee, personne ne les vérifie.
+  if (cfg.meetings?.transport === "attendee") s.MEETING_TOKEN_SECRET = keep("MEETING_TOKEN_SECRET", () => b64url(randomBytes(32)));
+  // Les clés de la voix et d'Attendee : de l'environnement, sinon celles déjà générées.
+  for (const k of MEETING_KEYS) {
+    const v = process.env[k] || prev[k];
+    if (v) s[k] = v;
+  }
   if (cfg.llm.gateway === "openrouter") {
     if (process.env.OPENROUTER_API_KEY) s.OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
     else if (prev.OPENROUTER_API_KEY) s.OPENROUTER_API_KEY = prev.OPENROUTER_API_KEY;
@@ -156,6 +180,18 @@ export function generateSecrets(cfg, previous = {}, { rotate = false } = {}) {
 }
 
 /** Variables non secrètes du backend, réglées par founderos.yaml (verrouillées à l'écran Installation). */
+/** Les réglages non secrets des réunions, pour le backend. */
+function meetingEnv(cfg) {
+  const m = cfg.meetings;
+  return {
+    // Le bot navigateur est le défaut du backend : rien à écrire dans ce cas.
+    ...(m.transport !== "browser" ? { MEETING_TRANSPORT: m.transport } : {}),
+    ...(m.attendeeUrl ? { ATTENDEE_URL: m.attendeeUrl } : {}),
+    ...(m.transport === "attendee" || m.publicUrl ? { MEETING_PUBLIC_URL: m.publicUrl || cfg.urls.api } : {}),
+    ...(m.reflexModel ? { MEETING_REFLEX_MODEL: m.reflexModel } : {}),
+  };
+}
+
 function llmEnv(cfg) {
   const { gateway, litellm, azure, openrouter } = cfg.llm;
   if (gateway === "litellm") {
@@ -208,7 +244,7 @@ export function helmValues(cfg) {
     supabase: { url: cfg.urls.supabase, internalUrl: cfg.supabase.internalUrl, existingSecret: cfg.secrets.existing.supabase },
     backend: {
       publicUrl: cfg.urls.api, existingSecret: cfg.secrets.existing.backend,
-      installationAdmins: cfg.admins.join(","), ssoMode: cfg.ssoMode, env: llmEnv(cfg),
+      installationAdmins: cfg.admins.join(","), ssoMode: cfg.ssoMode, env: { ...llmEnv(cfg), ...meetingEnv(cfg) },
     },
     web: { publicUrl: cfg.urls.web },
     migrations: { enabled: true, baseline: cfg.migrationsBaseline },
@@ -220,7 +256,8 @@ export function helmValues(cfg) {
 
 // TEAM_MACHINE_TOKEN n'y est pas : c'est le jeton du conteneur de la machine
 // (compose), que l'on branche ensuite dans l'onglet Machines ; le backend ne le lit pas.
-const BACKEND_KEYS = ["CREDENTIAL_ENCRYPTION_KEY", "APPROVAL_SIGNING_KEY", "LLM_API_KEY", "OPENROUTER_API_KEY"];
+const MEETING_KEYS = ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "ATTENDEE_API_KEY", "ATTENDEE_WEBHOOK_SECRET"];
+const BACKEND_KEYS = ["CREDENTIAL_ENCRYPTION_KEY", "APPROVAL_SIGNING_KEY", "LLM_API_KEY", "OPENROUTER_API_KEY", "MEETING_TOKEN_SECRET", ...MEETING_KEYS];
 
 /** Les Secrets attendus par le chart, quand l'installateur les génère. */
 export function k8sSecrets(cfg, s) {
@@ -274,6 +311,7 @@ export function composeEnv(cfg, s) {
     envLine("INSTALLATION_ADMINS", cfg.admins.join(",")), envLine("SSO_MODE", cfg.ssoMode),
     ...BACKEND_KEYS.filter((k) => s[k]).map((k) => envLine(k, s[k])),
     ...Object.entries(llmEnv(cfg)).map(([k, v]) => envLine(k, v)),
+    ...Object.entries(meetingEnv(cfg)).map(([k, v]) => envLine(k, v)),
   ];
   return `${lines.join("\n")}\n`;
 }

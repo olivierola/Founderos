@@ -4,9 +4,9 @@
 #   docker build -t registry.interne/founderos/backend:0.1.0 backend
 #   docker run -p 8787:8787 --env-file backend/.env registry.interne/founderos/backend:0.1.0
 #
-# Node 24 sur Debian (glibc), pas Alpine : le moteur d'agents (harnais OpenCode)
-# utilise le SQLite intégré à Node et un binaire PTY précompilé pour glibc. Il a
-# été validé sous Node 24 (docs/harness-opencode/01-plan-implementation.md).
+# Node 24 sur Debian (glibc), pas Alpine : le moteur d'agents (Claude Agent SDK,
+# docs/harness-claude-sdk) lance le binaire Claude Code du paquet
+# @anthropic-ai/claude-agent-sdk-linux-x64, installé par npm ci pour glibc.
 
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
@@ -19,7 +19,7 @@ RUN npm run build && npm prune --omit=dev
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production \
     PORT=8787 \
-    HARNESS_DIR=/var/lib/founderos/opencode \
+    HARNESS_DIR=/var/lib/founderos/harness \
     HOME=/var/lib/founderos
 WORKDIR /app
 COPY --from=build --chown=node:node /app/package.json ./
@@ -29,7 +29,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 # volume en production (deploy/helm/founderos, backend.harness.persistence).
 # Groupe 0 et droits de groupe : OpenShift lance le conteneur sous un UID
 # arbitraire du groupe root.
-RUN mkdir -p /var/lib/founderos/opencode && chown -R node:0 /var/lib/founderos && chmod -R g=u /var/lib/founderos
+RUN mkdir -p /var/lib/founderos/harness && chown -R node:0 /var/lib/founderos && chmod -R g=u /var/lib/founderos
 USER node
 EXPOSE 8787
 # Arrêt propre sur SIGTERM : index.ts laisse 25 s aux tâches de fond

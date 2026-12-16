@@ -347,7 +347,7 @@ export function WorkflowDocument({ workflowId, onBack }: { workflowId: string; o
     return <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   }
   if (!workflow) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Workflow introuvable.</div>;
+    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Routine introuvable.</div>;
   }
 
   const ctx: Ctx = {

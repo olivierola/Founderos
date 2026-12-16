@@ -21,7 +21,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ||= "embedded";
 process.env.PLATFORM = "supabase";
 
 const { createHarness } = await import("../harness/host.ts");
-const { agentPlugin, newAgentState } = await import("../harness/agent-plugin.ts");
+const { newAgentState, sessionEngine } = await import("../harness/agent-session.ts");
 const { modelForRoute } = await import("../harness/agent-profile.ts");
 const { startBridge } = await import("../harness/bridge.ts");
 const { startChatTurn } = await import("../harness/chat.ts");
@@ -30,7 +30,9 @@ const { fromJsonl, localIndex } = await import("./knowledge.ts");
 const { localStore } = await import("./local-store.ts");
 const { startLocalServer } = await import("./local-server.ts");
 type AgentProfile = import("../harness/agent-profile.ts").AgentProfile;
-type Kit = import("../harness/toolkit/plugin.ts").Kit;
+type Kit = import("../harness/toolkit/mcp.ts").Kit;
+type AgentSupport = import("../harness/agent-session.ts").AgentSupport;
+type Bridge = import("../harness/bridge.ts").Bridge;
 
 const log = (msg: string) => console.log(`[agent isolé] ${new Date().toISOString()} ${msg}`);
 const env = (k: string, d = "") => process.env[k] || d;
@@ -74,7 +76,7 @@ const profile: AgentProfile = {
   connection: { baseURL: String(manifest.llm.base_url).replace(/\/+$/, ""), apiKey: env("LLM_API_KEY"), headers: {}, openrouter: false, source: "connector" },
   routes: manifest.routes.standard ? manifest.routes : { ...manifest.routes, standard: manifest.llm.model ?? "" },
 };
-const self = { id: manifest.agent.id, name: manifest.agent.name, workspace_id: manifest.agent.workspace_id, project_id: manifest.agent.project_id, harness: "opencode" as const };
+const self = { id: manifest.agent.id, name: manifest.agent.name, workspace_id: manifest.agent.workspace_id, project_id: manifest.agent.project_id, harness: "claude-sdk" as const };
 
 const local = await localStore({ agent: self, file: path.join(dataDir, "isolated.jsonl"), instanceName: env("INSTANCE_NAME", os.hostname()) });
 
@@ -92,32 +94,28 @@ const kit = async (): Promise<Kit> => ({
   legacy: { defs: [], run: async (name) => `L'outil ${name} n'est pas disponible : cet agent travaille sans liaison avec FounderOS.` },
   search: { grep: (p) => knowledge.grep(p), read: (ids, whole) => knowledge.read(ids, whole) },
 });
-const permissions = [
-  { action: "*", resource: "*", effect: "allow" as const },
-  ...(manifest.machine.shell ? [] : [{ action: "shell", resource: "*", effect: "deny" as const }]),
-  { action: "external_directory", resource: "*", effect: "deny" as const },
-];
-const plugin = agentPlugin(self.id, async () => profile, state, { kit, skillsDir: path.join(dataDir, "skills"), permissions, log });
 const harness = await createHarness({
-  dataDir: path.join(dataDir, "opencode"),
-  fetchModels: false,
-  instances: { key: () => self.id, configure: () => ({ plugins: [plugin] }) },
+  dataDir: path.join(dataDir, "harness"),
   log: (level, message) => log(`${level} ${message}`),
 });
-const bridge = startBridge(harness.opencode, local.store, { log, question: (run, q) => local.question(run, q) });
-const deps = {
-  harness: { ...harness, agentDir: async () => workspaceDir },
-  store: local.store,
-  bridge,
-  agents: {
-    state,
-    load: async () => profile,
-    choose: async (p: AgentProfile, text: string) => {
-      const tier = classifyRequest(text, { mode: "chat" }).model;
-      return { model: modelForRoute(p, tier), tier, need: null };
-    },
+const host = { ...harness, agentDir: async () => workspaceDir };
+const agents: AgentSupport = {
+  state,
+  load: async () => profile,
+  choose: async (p: AgentProfile, text: string) => {
+    const tier = classifyRequest(text, { mode: "chat" }).model;
+    return { model: modelForRoute(p, tier), tier, need: null };
   },
+  kit: () => kit(),
+  // Le conteneur est la machine de l'agent : son shell est permis (fichiers : seulement /workspace).
+  extraTools: manifest.machine.shell ? ["Bash"] : [],
+  log,
 };
+let bridgeRef: Bridge | null = null;
+const sessions = sessionEngine(host, agents, () => bridgeRef!);
+const bridge = startBridge(sessions.engine, local.store, { log, question: (run, q) => local.question(run, q) });
+bridgeRef = bridge;
+const deps = { harness: host, store: local.store, bridge, agents };
 
 const server = startLocalServer({
   agentName: manifest.agent.name,

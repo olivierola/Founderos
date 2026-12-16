@@ -13,6 +13,7 @@ import { AGENT_TEMPLATES } from "@/features/internal-agents/agentTemplates";
 import { QUESTIONS, choiceLabel, type Question, type QuestionKey } from "./questions";
 import { useJourneyProfile, useSaveJourney, type JourneyPatch, type JourneyProfile } from "./api";
 import { recommendedTemplates } from "./personalize";
+import { SwarmBackdrop } from "@/components/swarm/SwarmField";
 
 /**
  * Le parcours d'arrivée d'une personne : qui elle est, ce qu'elle fait,
@@ -183,7 +184,8 @@ export function WelcomeJourneyPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="relative flex min-h-screen flex-col bg-background text-foreground [&>:not(canvas)]:relative">
+      <SwarmBackdrop density={0.0022} from={50} className="fixed" />
       <header className="flex h-16 shrink-0 items-center gap-4 px-6">
         <span className="flex items-center gap-2.5">
           <Logo size={20} color="currentColor" />

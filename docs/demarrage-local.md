@@ -2,7 +2,7 @@
 
 En local, FounderOS tourne en **mode auto-hébergé** (`PLATFORM=self`), sans Supabase ni Docker. Il y a deux processus :
 
-- **le backend** (`backend/`, port 8787) : base PostgreSQL embarquée (PGlite, dans `backend/.data/pg`), authentification, stockage, temps réel, les fonctions edge portées et le harnais OpenCode ;
+- **le backend** (`backend/`, port 8787) : base PostgreSQL embarquée (PGlite, dans `backend/.data/pg`), authentification, stockage, temps réel, les fonctions edge portées et le moteur des agents (Claude Agent SDK) ;
 - **le front** (Vite, port 5173), branché sur ce backend.
 
 ## En une commande
@@ -18,11 +18,11 @@ Le script `scripts/start-local.mjs` enchaîne :
 3. Il prépare `backend/.env.self` :
    - il le crée depuis `.env.self.example` s'il n'existe pas ;
    - il génère `JWT_SECRET` s'il est vide ;
-   - il pose `PLATFORM=self` et `HARNESS_OPENCODE=1`.
+   - il pose `PLATFORM=self` et `HARNESS_AGENTS=1`.
 4. Il applique les migrations à la base locale.
 5. Il importe une base Supabase, si `--import` est donné.
 6. Il écrit l'URL du backend et la clé anon dans `.env.local` à la racine. Vite les préfère à `.env`, qui reste celui du mode cloud.
-7. Il démarre le backend, attend qu'il réponde sur `/health` (environ 20 s au premier démarrage du harnais), puis démarre le front.
+7. Il démarre le backend, attend qu'il réponde sur `/health` (quelques secondes), puis démarre le front.
 
 Ensuite :
 - ouvre http://localhost:5173 ;
@@ -35,7 +35,7 @@ Ensuite :
 | `--import "<URL Postgres>"` | Copie d'abord une base Supabase : comptes, schéma public, storage, secrets du vault. L'index de recherche des agents est reconstruit à la fin |
 | `--force` | Avec `--import` : écrase une base locale qui a déjà des comptes |
 | `--source-url <https://ref.supabase.co> --source-key <service_role>` | Avec `--import` : copie aussi les fichiers du storage |
-| `--no-harness` | Éteint le moteur d'agents (le harnais OpenCode, seul moteur) : l'API répond, les agents non |
+| `--no-harness` | Éteint le moteur d'agents (Claude Agent SDK, seul moteur) : l'API répond, les agents non |
 | `--backend-only` | Ne démarre pas le front |
 | `--setup-only` | Prépare tout sans rien démarrer |
 | `--skip-install` | Ne vérifie pas les dépendances (démarrages suivants) |
@@ -49,15 +49,10 @@ Les options passent après `--` : `npm run dev:local -- --import "postgresql://p
    LLM_UPSTREAM=openrouter
    OPENROUTER_API_KEY=sk-or-…
    ```
-   Pour le harnais, `HARNESS_MODEL` donne un modèle par défaut (voir `.env.self.example`).
+   Les agents passent par cette connexion, sauf ceux qui ont leur propre connecteur AI Ops.
 2. **Des données.** Une base locale neuve est vide. Deux possibilités :
    - importer le cloud, une fois, avec `--import` ;
    - créer un compte depuis l'écran d'inscription du front.
-3. **Passer des agents sur OpenCode.** Les agents restent sur l'ancien moteur tant que leur colonne `harness` n'est pas changée. Cette mise à jour se fait en SQL sur la base locale :
-   ```sql
-   update public.internal_agents set harness = 'opencode' where id = '<agent>';
-   ```
-
 ## Les machines des équipes d'agents
 
 Les équipes d'agents travaillent sur des machines Linux (voir [team-machine.md](team-machine.md)). En local, elles se **créent à la demande** : onglet **Machines** d'un service, **Ajouter une machine**, puis **Créer une machine**. Le backend lance alors un conteneur dédié sur le Docker de ton poste, avec son port (8100 à 8199) et son propre jeton, et la machine apparaît dans le parc dès qu'elle répond.

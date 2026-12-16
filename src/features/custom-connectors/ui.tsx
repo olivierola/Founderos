@@ -129,7 +129,7 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
 
 export const RISK_META: Record<string, { label: string; tone: Tone; hint: string }> = {
   read: { label: "Lecture", tone: "green", hint: "S'exécute directement." },
-  write: { label: "Écriture", tone: "amber", hint: "Peut demander une approbation selon l'autonomie du collaborateur." },
+  write: { label: "Écriture", tone: "amber", hint: "Peut demander une approbation selon l'autonomie de l'agent." },
   destructive: { label: "Irréversible", tone: "red", hint: "Attend toujours une approbation humaine." },
 };
 

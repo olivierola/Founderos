@@ -252,13 +252,88 @@ const UI_TAG = /\[\[ui:\d+\]\]/g;
 export const stripUiTags = (s?: string | null) => (s ?? "").replace(UI_TAG, "");
 
 /**
+ * RATTRAPAGE : un bloc `ui` écrit SANS sa clôture.
+ *
+ * (05/12/2026) Vu en vrai dans la console : au lieu d'une barre de choix, la
+ * réponse affichait la ligne
+ *
+ *     {"component":"options","props":{"options":["DevOps","Data"]}}
+ *
+ * en toutes lettres, au milieu d'un paragraphe. Le modèle avait écrit le bon
+ * objet au bon endroit et oublié les trois accents graves autour. Le lecteur,
+ * lui, se retrouvait devant du JSON et devant une question qu'il ne pouvait
+ * pas cliquer.
+ *
+ * La règle est rappelée côté prompt, mais une règle de prompt se perd une fois
+ * sur vingt, et la panne est trop laide pour être laissée au hasard. On relève
+ * donc ici toute LIGNE ENTIÈRE qui est un objet `{"component":…,"props":…}` et
+ * on la referme dans sa clôture avant le rendu.
+ *
+ * Deux garde-fous : la ligne doit être seule (rien d'autre autour), et l'objet
+ * doit s'analyser et porter les deux clés attendues. Un JSON qu'on cite
+ * volontairement dans une phrase n'est donc pas touché, et un bloc de code
+ * déjà clôturé ne passe pas ici puisqu'il est indenté par sa clôture.
+ */
+const FENCED = /```[\s\S]*?```/g;
+const FENCE_SLOT = /\u0000F(\d+)\u0000/g;
+/** Au-delà, ce n'est plus un bloc oublié, c'est autre chose. */
+const MAX_BLOCK_LINES = 40;
+
+/** L'objet, s'il commence à cette ligne : on étend ligne à ligne jusqu'à ce que
+ *  JSON.parse accepte. Un seul motif ne pouvait pas couvrir à la fois l'objet
+ *  écrit sur une ligne et l'objet mis en forme sur plusieurs sans se tromper
+ *  sur l'un des deux. */
+function uiObjectAt(lines: string[], i: number): { json: string; last: number } | null {
+  if (!lines[i].trimStart().startsWith("{")) return null;
+  let candidate = "";
+  for (let j = i; j < Math.min(lines.length, i + MAX_BLOCK_LINES); j++) {
+    candidate += (j > i ? "\n" : "") + lines[j];
+    if (!lines[j].trimEnd().endsWith("}")) continue;
+    const json = candidate.trim();
+    if (!json.includes('"component"')) continue;
+    try {
+      const v = JSON.parse(json) as { component?: unknown; props?: unknown };
+      if (typeof v.component === "string" && v.props && typeof v.props === "object") {
+        return { json, last: j };
+      }
+    } catch { /* pas encore complet : on continue d'étendre */ }
+  }
+  return null;
+}
+
+export function closeBareUiBlocks(text: string): string {
+  if (!text.includes('"component"')) return text;
+  // Les clôtures déjà présentes sont mises de côté : une ligne à l'intérieur
+  // d'un bloc déjà clôturé est au bon endroit, et la ré-encadrer la casserait.
+  const fences: string[] = [];
+  const masked = text.replace(FENCED, (m) => {
+    fences.push(m);
+    return "\u0000F" + (fences.length - 1) + "\u0000";
+  });
+
+  const lines = masked.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const hit = uiObjectAt(lines, i);
+    if (hit) {
+      out.push("", "```ui", hit.json, "```", "");
+      i = hit.last;
+    } else {
+      out.push(lines[i]);
+    }
+  }
+
+  return out.join("\n").replace(FENCE_SLOT, (_m, k: string) => fences[Number(k)]);
+}
+
+/**
  * Shared markdown renderer for agent output: GFM + a real {@link CodeBlock} for
  * fenced code. Callers keep their own prose wrapper (`chat-prose`, `prose`, …).
  */
 export const AgentMarkdown = memo(function AgentMarkdown({ content }: { content: string }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS as any}>
-      {(content ?? "").replace(UI_TAG, "").trim()}
+      {closeBareUiBlocks((content ?? "").replace(UI_TAG, "")).trim()}
     </ReactMarkdown>
   );
 });

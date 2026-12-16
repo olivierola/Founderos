@@ -13,6 +13,9 @@ import { platformRouter, type Platform } from "./platform/platform.ts";
 import { harnessRouter } from "./harness/route.ts";
 import { harnessRuntime } from "./harness/runtime.ts";
 import { embeddedGateway } from "./embedded/gateway.ts";
+import { meetingRouter } from "./meeting/routes.ts";
+import { cyberbuildRouter } from "./cyberbuild/routes.ts";
+import { cyberlogieRouter } from "./cyberlogie/routes.ts";
 
 export interface AppOptions {
   /** Par défaut, GATEWAY_VERIFY_JWT. */
@@ -30,6 +33,18 @@ export function createApp(registry: EdgeRegistry = edgeFunctions, options: AppOp
   // Avant le CORS des fonctions : les API de Supabase ont le leur (méthodes et
   // en-têtes de PostgREST, de GoTrue et du storage).
   if (options.platform) app.use(platformRouter(options.platform));
+
+  // Cyberlogie (suite Cyber) : son API REST se sert aussi de PUT, PATCH et DELETE.
+  app.use(
+    "/cyberlogie/v1",
+    cors({ origin: "*", methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["authorization", "x-client-info", "apikey", "content-type"] }),
+    cyberlogieRouter(),
+  );
+  app.use(
+    "/cyberbuild/v1",
+    cors({ origin: "*", methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["authorization", "x-client-info", "apikey", "content-type"] }),
+    cyberbuildRouter(),
+  );
 
   // Même politique que les edge functions (_shared/cors.ts) : origine libre,
   // car le widget et le SDK tournent sur les sites des clients. L'auth passe par
@@ -65,11 +80,13 @@ export function createApp(registry: EdgeRegistry = edgeFunctions, options: AppOp
     llmCallerStore.run({ userId }, next);
   });
 
-  // Le harnais OpenCode (éteint par HARNESS_OPENCODE=0) prend les tours
-  // de chat des agents marqués « opencode » ; le reste passe, intact.
+  // Le moteur des agents (éteint par HARNESS_AGENTS=0) prend les tours des
+  // agents ; le reste passe, intact.
   app.use("/functions/v1", harnessRouter(harnessRuntime));
   // La passerelle des agents embarqués : leurs conteneurs, avec leur clé d'API.
   app.use("/embedded/v1", embeddedGateway());
+  // Les réunions des agents (Teams, Meet, Zoom, salle d'essai) : meeting/routes.ts.
+  app.use("/meeting/v1", meetingRouter());
   app.use("/functions/v1", functionsRouter);
   app.all("/functions/v1/deepgram-stream", deepgramStreamHttp);
   app.use("/functions/v1", edgeRouter(registry));

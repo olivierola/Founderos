@@ -179,3 +179,49 @@ describe("sorties", () => {
     assert.ok(createPrivateKey(pem.replace(/\\n/g, "\n")));
   });
 });
+
+describe("réunions des agents", () => {
+  const base = { domain: "acme.fr", admins: ["a@acme.fr"] };
+
+  it("notre bot navigateur par défaut, sans rien à régler", () => {
+    const c = normalizeConfig(base);
+    assert.deepEqual(c.meetings, { transport: "browser", attendeeUrl: "", publicUrl: "", reflexModel: "" });
+    assert.equal(helmValues(c).backend.env.MEETING_TRANSPORT, undefined);
+    assert.equal(helmValues(c).backend.env.ATTENDEE_URL, undefined);
+  });
+
+  it("Attendee : son URL est exigée, l'adresse publique est l'API par défaut, en https", () => {
+    assert.throws(() => normalizeConfig({ ...base, meetings: { transport: "attendee" } }), /meetings\.attendee\.url/);
+    assert.throws(() => normalizeConfig({ ...base, meetings: { transport: "zoom-sdk" } }), /meetings\.transport/);
+    const c = normalizeConfig({ ...base, meetings: { transport: "attendee", attendee: { url: "http://attendee.reunions.svc:8000/" } } });
+    const env = helmValues(c).backend.env;
+    assert.equal(env.MEETING_TRANSPORT, "attendee");
+    assert.equal(env.ATTENDEE_URL, "http://attendee.reunions.svc:8000");
+    assert.equal(env.MEETING_PUBLIC_URL, "https://founderos-api.acme.fr");
+    assert.throws(() => normalizeConfig({ ...base, meetings: { transport: "attendee", attendee: { url: "http://a" }, publicUrl: "http://interne" } }), /https/);
+  });
+
+  it("les clés de la voix viennent de l'environnement ; le jeton des réunions est généré puis gardé", () => {
+    const saved = { dg: process.env.DEEPGRAM_API_KEY, el: process.env.ELEVENLABS_API_KEY };
+    try {
+      process.env.DEEPGRAM_API_KEY = "dg-123";
+      delete process.env.ELEVENLABS_API_KEY;
+      const c = normalizeConfig({ ...base, target: "vm" });
+      const s = generateSecrets(c);
+      assert.equal(s.DEEPGRAM_API_KEY, "dg-123");
+      assert.equal(s.ELEVENLABS_API_KEY, undefined);
+      assert.equal(s.MEETING_TOKEN_SECRET, undefined, "sans Attendee, pas de jeton à vérifier");
+      const a = normalizeConfig({ ...base, target: "vm", meetings: { transport: "attendee", attendee: { url: "http://attendee:8000" } } });
+      const sa = generateSecrets(a);
+      assert.ok(sa.MEETING_TOKEN_SECRET.length >= 40);
+      assert.equal(generateSecrets(a, sa).MEETING_TOKEN_SECRET, sa.MEETING_TOKEN_SECRET);
+      const env = composeEnv(c, s);
+      assert.match(env, /^DEEPGRAM_API_KEY=dg-123$/m);
+      assert.doesNotMatch(env, /MEETING_TRANSPORT/);
+      assert.equal(k8sSecrets(c, s)[0].stringData.DEEPGRAM_API_KEY, "dg-123");
+    } finally {
+      if (saved.dg === undefined) delete process.env.DEEPGRAM_API_KEY; else process.env.DEEPGRAM_API_KEY = saved.dg;
+      if (saved.el !== undefined) process.env.ELEVENLABS_API_KEY = saved.el;
+    }
+  });
+});

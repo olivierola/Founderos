@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { wantsList } from "./landing";
@@ -61,7 +62,8 @@ export function OrganisationsPage() {
       <SelectionTopBar crumbs={<span className="text-muted-foreground">Organisations</span>} />
 
       <main className="mx-auto w-full max-w-[1280px] px-6 pb-16 pt-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className={`${HEADER_SWARM} flex flex-wrap items-end justify-between gap-4`}>
+          <HeaderSwarm />
           <div>
             <h1 className="text-[30px] font-medium leading-tight tracking-tight">
               {greeting()}{firstName ? `, ${firstName}` : ""}

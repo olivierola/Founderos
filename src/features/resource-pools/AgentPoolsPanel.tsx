@@ -4,6 +4,7 @@
 // un agent n'atteint que l'union de ses pools. Sans pool, il n'a que les outils
 // de base. Ce qu'on lui donnait directement va désormais dans son pool
 // personnel (« Accès de … »), un pool comme les autres.
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -70,7 +71,7 @@ export function AgentPoolsPanel({ agent, dashboardId }: {
       refresh();
       queryClient.invalidateQueries({ queryKey: qk.registry(projectId) });
       if (out.assigned) {
-        toast.success(`« ${out.name} » créé et donné à ${agent.name}`, "Il n'atteint plus que ses pools.");
+        toast.success(`« ${out.name} » créé et donné à ${agent.name}`, "Il n'atteint plus que ses profils d'accès.");
       } else {
         toast.error(`« ${out.name} » créé, mais pas encore donné`, out.errors[0] ?? "Il n'est pas cohérent : corrigez-le avant de le donner.");
         openPools(out.pool_id);
@@ -84,18 +85,19 @@ export function AgentPoolsPanel({ agent, dashboardId }: {
 
   return (
     <section className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`${HEADER_SWARM} flex flex-wrap items-start justify-between gap-3`}>
+        <HeaderSwarm />
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-2xl font-semibold tracking-tight">Ressources</h2>
             {poolMode
               ? <Pill tone="violet"><StackIcon weight="fill" className="h-3 w-3" /> {mine.length} pool{mine.length > 1 ? "s" : ""}</Pill>
-              : <Pill>Aucun pool</Pill>}
+              : <Pill>Aucun profil</Pill>}
           </div>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {poolMode
-              ? <>{agent.name} n'atteint que ce que ses pools lui donnent : outils, applications, compétences, connaissances et collègues.</>
-              : <>{agent.name} n'a que les outils de base. Donnez-lui un pool pour lui ouvrir des outils, des applications, des compétences ou des connaissances.</>}
+              ? <>{agent.name} n'atteint que ce que ses profils d'accès lui donnent : outils, applications, compétences, connaissances et collègues.</>
+              : <>{agent.name} n'a que les outils de base. Donnez-lui un profil d'accès pour lui ouvrir des outils, des applications, des compétences ou des connaissances.</>}
           </p>
         </div>
         {poolsBase && (
@@ -162,7 +164,7 @@ export function AgentPoolsPanel({ agent, dashboardId }: {
         <div className="mt-4">
           <IssuesList
             issues={issues ?? []}
-            empty="Ses pools sont cohérents : tout ce qu'on lui confie est à sa portée, et ses collègues peuvent lui répondre."
+            empty="Ses profils sont cohérents : tout ce qu'on lui confie est à sa portée, et ses collègues peuvent lui répondre."
           />
         </div>
       )}
@@ -189,7 +191,7 @@ function AgentPoolCard({ pool, counts, onOpen, onRemove }: {
           </span>
         </button>
         {onRemove && (
-          <button onClick={onRemove} title="Retirer ce pool" aria-label="Retirer ce pool"
+          <button onClick={onRemove} title="Retirer ce profil" aria-label="Retirer ce profil"
             className={cn("rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100")}>
             <XIcon className="h-3.5 w-3.5" />
           </button>

@@ -1,0 +1,23 @@
+# Déploiement sur un hôte Docker (formule « chez le client », petite échelle).
+#   docker compose -f deploy/compose.yaml up -d
+# Cyberlogie le pose sur l'hôte du client par SSH (cible « compose ») avec
+# IMAGE, DB_PASSWORD et WEB_PORT dans .cyber.env, les variables dans .env.
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: "${DB_PASSWORD:?}", POSTGRES_DB: app }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "app"], interval: 5s }
+  migrate:
+    image: "${IMAGE:?}"
+    command: ["node", "scripts/migrate.mjs"]
+    environment: { DATABASE_URL: "postgres://app:${DB_PASSWORD}@db:5432/app" }
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    image: "${IMAGE:?}"
+    env_file: .env
+    environment: { DATABASE_URL: "postgres://app:${DB_PASSWORD}@db:5432/app" }
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+volumes: { db: {} }

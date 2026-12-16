@@ -383,7 +383,7 @@ function EcommerceTab({ agent, sub, workspaceId }: {
   const grantedCount = (attached ?? []).reduce((n, a) => n + (a.allowed_tools?.length ?? 0), 0);
   const inertReason = !needsMigration && (attached ?? []).length > 0
     ? (!agent.tool_use_enabled
-        ? "« Autoriser ce collaborateur à appeler des outils » est désactivé (onglet Boutique)."
+        ? "« Autoriser cet agent à appeler des outils » est désactivé (onglet Boutique)."
         : grantedCount === 0
           ? "Aucun outil n'est coché (onglet Outils), une liste vide n'autorise rien."
           : null)
@@ -480,7 +480,7 @@ function McpStoreServers({ agent, workspaceId, servers, attached, onChanged }: {
       if (attErr) throw attErr;
 
       setInput(""); setName(""); setAuthHeader("");
-      setOkMsg(`${test.count ?? 0} outil(s) détecté(s). Choisissez ceux que le collaborateur peut utiliser dans l'onglet Outils.`);
+      setOkMsg(`${test.count ?? 0} outil(s) détecté(s). Choisissez ceux que l'agent peut utiliser dans l'onglet Outils.`);
       onChanged();
     } catch (e) {
       setError(writeError(e));
@@ -548,7 +548,7 @@ function McpStoreServers({ agent, workspaceId, servers, attached, onChanged }: {
 
       <PaCard
         title="Serveurs MCP de l'espace"
-        sub="Partagés avec les collaborateurs internes ; l'interrupteur attache à cet agent seulement"
+        sub="Partagés avec les agents internes ; l'interrupteur attache à cet agent seulement"
         icon={Store}
         bodyClassName="pt-3"
       >

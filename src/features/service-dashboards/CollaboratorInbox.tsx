@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   TrayIcon, ShieldCheckIcon, ChatCircleDotsIcon, LightbulbIcon, PackageIcon, WarningCircleIcon,
   CheckIcon, XIcon, PaperPlaneRightIcon, ArrowSquareOutIcon, ArrowClockwiseIcon, CaretDownIcon,
-  RocketLaunchIcon, EyeIcon, SealCheckIcon, TargetIcon, CircleNotchIcon as Loader2,
+  RocketLaunchIcon, EyeIcon, SealCheckIcon, TargetIcon, VideoCameraIcon, CircleNotchIcon as Loader2,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { type ArtifactOpenTarget } from "@/features/internal-agents/UiBlocks";
 import { ArtifactViewer } from "./RoomArtifacts";
 import { postRoomMessage } from "./model";
 import { failureText } from "@/lib/failures";
+import { agentMeetingsHref } from "./agentView";
 
 /**
  * « À valider » : tout ce que les collaborateurs du service attendent d'un humain.
@@ -37,7 +38,7 @@ import { failureText } from "@/lib/failures";
  * refuser ou écarter.
  */
 
-export type InboxKind = "approval" | "question" | "proposal" | "deliverable" | "failed" | "trust" | "goal";
+export type InboxKind = "approval" | "question" | "proposal" | "deliverable" | "failed" | "trust" | "goal" | "meeting";
 
 export interface InboxItem {
   kind: InboxKind;
@@ -82,12 +83,13 @@ export const KIND_META: Record<InboxKind, { label: string; icon: PhosphorIcon; t
   failed: { label: "Échec", icon: WarningCircleIcon, tone: "bg-red-500/10 text-red-700 dark:text-red-400" },
   trust: { label: "Confiance", icon: SealCheckIcon, tone: "bg-sky-500/10 text-sky-700 dark:text-sky-400" },
   goal: { label: "Objectif en écart", icon: TargetIcon, tone: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
+  meeting: { label: "Réunion", icon: VideoCameraIcon, tone: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" },
 };
 
 // Urgency first: an approval blocks a live run, a question blocks the work, a
 // failure will repeat; trust, proposals and deliverables can wait for a calm
 // moment.
-export const KIND_ORDER: InboxKind[] = ["approval", "question", "failed", "goal", "trust", "proposal", "deliverable"];
+export const KIND_ORDER: InboxKind[] = ["approval", "question", "meeting", "failed", "goal", "trust", "proposal", "deliverable"];
 
 type Filter = "all" | InboxKind;
 
@@ -131,7 +133,7 @@ function goalBody(item: InboxItem): string {
   const unit = m.unit ? ` ${m.unit}` : "";
   const dir = m.direction === "decrease" ? "au plus" : m.direction === "maintain" ? "autour de" : "au moins";
   const head = `${m.metric ?? "Valeur"} : ${m.current ?? "?"}${unit} pour une cible ${dir} ${m.target ?? "?"}${unit}.`;
-  const tail = m.watched ? " Le collaborateur veille dessus et agit dans les limites de son autonomie." : " Aucune veille : activez-la pour qu'il agisse seul.";
+  const tail = m.watched ? " L'agent veille dessus et agit dans les limites de son autonomie." : " Aucune veille : activez-la pour qu'il agisse seul.";
   return `${head}${item.body ? ` ${item.body}` : ""}${tail}`;
 }
 
@@ -158,8 +160,13 @@ function splitBrief(brief: string | null): { text: string; value: string | null 
   return { text, value: m ? m[1].trim() : null };
 }
 
+const MEETING_PLATFORM: Record<string, string> = {
+  teams: "Microsoft Teams", meet: "Google Meet", zoom: "Zoom", webex: "Webex", web: "Salle d'essai",
+};
+
 function sourceOf(item: InboxItem, sbase: string): { label: string; href?: string } {
   const via = String(item.meta?.triggered_via ?? "");
+  if (item.kind === "meeting") return { label: MEETING_PLATFORM[String(item.meta?.platform ?? "")] ?? "Visio", href: agentMeetingsHref(sbase, item.agent_id, item.ref_id) };
   if (item.room_id) return { label: "Dans une discussion", href: `${sbase}/room/${item.room_id}` };
   if (item.conversation_id) return { label: "Dans une conversation", href: `${sbase}/agent/${item.agent_id}?c=${item.conversation_id}` };
   if (via === "schedule") return { label: "Mission planifiée" };
@@ -366,6 +373,7 @@ export function InboxSidePanel({ actions, item, onClose }: {
           onOpenDeliverable={() => actions.openDeliverable(item)}
           onTrust={() => void actions.trust(item)}
           onOpenGoal={() => navigate(`${sbase}/agent-config/${item.agent_id}?t=automations`)}
+          onOpenMeeting={() => navigate(agentMeetingsHref(sbase, item.agent_id, item.ref_id))}
           onDismiss={() => void actions.ignore(item)}
         />
       ) : null}
@@ -407,6 +415,7 @@ export function CollaboratorInbox({ dashboardId }: { dashboardId: string }) {
     else if (item.kind === "deliverable") actions.openDeliverable(item);
     else if (item.kind === "trust") void actions.trust(item);
     else if (item.kind === "goal") navigate(`${sbase}/agent-config/${item.agent_id}?t=automations`);
+    else if (item.kind === "meeting") navigate(agentMeetingsHref(sbase, item.agent_id, item.ref_id));
     else void actions.retry(item);
   }
   function secondary(item: InboxItem) {
@@ -446,11 +455,15 @@ export function CollaboratorInbox({ dashboardId }: { dashboardId: string }) {
     { key: "approval", label: "Autorisations", count: count("approval") },
     { key: "question", label: "Questions", count: count("question") },
     { key: "failed", label: "Échecs", count: count("failed") },
+    { key: "meeting", label: "Réunions", count: count("meeting") },
     { key: "goal", label: "Objectifs", count: count("goal") },
     { key: "proposal", label: "Propositions", count: count("proposal") },
     { key: "deliverable", label: "Livrables", count: count("deliverable") },
     { key: "trust", label: "Confiance", count: count("trust") },
   ];
+  /* Seules les catégories qui ont quelque chose se montrent (et celle qu'on
+     regarde) : neuf onglets à zéro poussaient le titre sur deux lignes. */
+  const shownFilters = FILTERS.filter((f) => f.key === "all" || f.key === filter || (f.count ?? 0) > 0);
 
   const opened = openKey ? all.find((i) => keyOf(i) === openKey) ?? null : null;
 
@@ -459,9 +472,11 @@ export function CollaboratorInbox({ dashboardId }: { dashboardId: string }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-header shrink-0 items-center gap-2 px-3">
           <TrayIcon className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-14 font-medium">À valider</h2>
-          <Tabs className="ml-3 hidden md:inline-flex" value={filter} onChange={(v) => { setFilter(v); setSelected(0); }} options={FILTERS} />
-          <span className="ml-auto hidden text-11 text-muted-foreground lg:block">
+          <h2 className="shrink-0 whitespace-nowrap text-14 font-medium">À valider</h2>
+          {shownFilters.length > 1 && (
+            <Tabs className="ml-3 hidden min-w-0 md:inline-flex" value={filter} onChange={(v) => { setFilter(v); setSelected(0); }} options={shownFilters} />
+          )}
+          <span className={cn("ml-auto hidden shrink-0 whitespace-nowrap text-11 text-muted-foreground", all.length > 0 && "xl:block")}>
             <kbd className="rounded border border-border px-1">j</kbd> <kbd className="rounded border border-border px-1">k</kbd> naviguer ·{" "}
             <kbd className="rounded border border-border px-1">↵</kbd> ouvrir ·{" "}
             <kbd className="rounded border border-border px-1">a</kbd> valider · <kbd className="rounded border border-border px-1">x</kbd> refuser
@@ -480,7 +495,7 @@ export function CollaboratorInbox({ dashboardId }: { dashboardId: string }) {
               <EmptyState
                 illustration={<DoneIllustration className="w-full" />}
                 title={filter === "all" ? "Rien ne vous attend" : "Rien dans cette catégorie"}
-                hint="Quand un collaborateur aura besoin d'une autorisation, d'une réponse ou d'un regard sur ce qu'il a produit, ce sera ici."
+                hint="Quand un agent aura besoin d'une autorisation, d'une réponse ou d'un regard sur ce qu'il a produit, ce sera ici."
               />
             </div>
           ) : (
@@ -516,16 +531,36 @@ function describe(item: InboxItem) {
     : item.kind === "failed" ? `« ${item.title ?? "Mission"} » a échoué`
     : item.kind === "trust" ? `Laisser passer seul : ${actionLabel(item.meta?.tool, item.meta?.action)}`
     : item.kind === "goal" ? `Objectif en écart : ${item.title ?? ""}`
+    : item.kind === "meeting" ? meetingTitle(item)
     : item.title ?? "";
   const body = item.kind === "approval" ? (item.body ? `Motif : ${item.body}` : null)
     : item.kind === "failed" ? item.body ?? ""
     : item.kind === "proposal" ? brief!.text
     : item.kind === "deliverable" ? item.body
     : item.kind === "goal" ? goalBody(item)
+    : item.kind === "meeting" ? meetingBody(item)
     : item.kind === "trust"
       ? `Vous l'avez validé ${approved} fois sans jamais refuser. Jev continuera de noter le risque de chaque action : une action irréversible vous sera toujours demandée.`
     : null;
   return { title, body, value: brief?.value ?? null };
+}
+
+/** Une réunion qui demande quelqu'un (0331) : l'admettre, voir un échec, classer des actions. */
+function meetingTitle(item: InboxItem): string {
+  const title = item.title ?? "Réunion";
+  const state = String(item.meta?.state ?? "");
+  if (state === "waiting_room") return `${item.agent_name} attend d'être admis : ${title}`;
+  if (state === "failed") return `Réunion échouée : ${title}`;
+  return `Compte rendu : ${title}`;
+}
+
+function meetingBody(item: InboxItem): string | null {
+  const state = String(item.meta?.state ?? "");
+  if (state === "waiting_room") return "Quelqu'un dans la réunion doit le faire entrer depuis la salle d'attente.";
+  if (state === "failed") return item.body ?? null;
+  const n = Number(item.meta?.open_actions ?? 0);
+  const actions = n ? `${n} action${n > 1 ? "s" : ""} à classer dans le suivi.` : "";
+  return [actions, item.body ?? ""].filter(Boolean).join(" ");
 }
 
 function KindBadge({ kind }: { kind: InboxKind }) {
@@ -613,6 +648,7 @@ interface DetailProps {
   onOpenDeliverable: () => void;
   onTrust: () => void;
   onOpenGoal: () => void;
+  onOpenMeeting: () => void;
   onDismiss: () => void;
 }
 
@@ -765,7 +801,15 @@ function InboxDetail(p: DetailProps) {
             <Button size="sm" className="h-8 text-12" onClick={p.onOpenGoal}>
               <TargetIcon className="mr-1 h-3.5 w-3.5" /> Voir l'objectif
             </Button>
-            <Button size="sm" variant="outline" className="h-8 text-12" onClick={p.onOpenAgent}>Parler au collaborateur</Button>
+            <Button size="sm" variant="outline" className="h-8 text-12" onClick={p.onOpenAgent}>Parler à l'agent</Button>
+            <Button size="sm" variant="ghost" className="h-8 text-12" disabled={p.disabled} onClick={p.onDismiss}>Ignorer</Button>
+          </>
+        )}
+        {item.kind === "meeting" && (
+          <>
+            <Button size="sm" className="h-8 text-12" onClick={p.onOpenMeeting}>
+              <VideoCameraIcon className="mr-1 h-3.5 w-3.5" /> Ouvrir la réunion
+            </Button>
             <Button size="sm" variant="ghost" className="h-8 text-12" disabled={p.disabled} onClick={p.onDismiss}>Ignorer</Button>
           </>
         )}
@@ -782,7 +826,7 @@ function InboxDetail(p: DetailProps) {
             <Button size="sm" className="h-8 text-12" disabled={p.disabled} onClick={p.onRetry}>
               {p.busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <ArrowClockwiseIcon className="mr-1 h-3.5 w-3.5" />} Relancer
             </Button>
-            <Button size="sm" variant="outline" className="h-8 text-12" onClick={p.onOpenAgent}>Voir le collaborateur</Button>
+            <Button size="sm" variant="outline" className="h-8 text-12" onClick={p.onOpenAgent}>Voir l'agent</Button>
             <Button size="sm" variant="ghost" className="h-8 text-12" disabled={p.disabled} onClick={p.onDismiss}>Ignorer</Button>
           </>
         )}

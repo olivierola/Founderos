@@ -65,6 +65,12 @@ interface CallOpts {
   systemPrompt: string;
   userPrompt: string;
   jsonMode?: boolean;
+  /**
+   * Une sortie structurée par schéma (response_format json_schema, strict) au
+   * lieu d'une consigne en phrase. Un fournisseur qui la refuse (400) est
+   * rappelé en json_object, comme avant.
+   */
+  jsonSchema?: { name: string; schema: Record<string, unknown> };
   maxTokens?: number;
   temperature?: number;
   /** Override the model for this call (e.g. a stronger reasoning model). */
@@ -150,14 +156,28 @@ export async function callAi(opts: CallOpts): Promise<{ content: string; provide
     temperature: opts.temperature ?? 0.2,
     max_tokens: opts.maxTokens ?? 1500,
   };
-  if (opts.jsonMode) body.response_format = { type: "json_object" };
+  if (opts.jsonSchema) {
+    body.response_format = { type: "json_schema", json_schema: { name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true } };
+  } else if (opts.jsonMode) body.response_format = { type: "json_object" };
+  const single = !!(opts.jsonMode || opts.jsonSchema);
 
   // Plain text goes through completeChat so a max_tokens cut-off
   // (finish_reason==="length") is transparently continued and stitched. jsonMode
   // can't be safely stitched across continuations, so it stays single-shot.
   // Both reuse postChat's retry/backoff + malformed-call recovery.
-  const send = (u: string, k: string, b: Record<string, unknown>) =>
-    (opts.jsonMode ? postChat(u, k, b, { registered: !!opts.endpoint }) : completeChat(u, k, b, { registered: !!opts.endpoint }));
+  const sendOnce = (u: string, k: string, b: Record<string, unknown>) =>
+    (single ? postChat(u, k, b, { registered: !!opts.endpoint }) : completeChat(u, k, b, { registered: !!opts.endpoint }));
+  // Un fournisseur qui ne connaît pas json_schema (modèle local, certains
+  // modèles gratuits) : le même appel en json_object.
+  const send = async (u: string, k: string, b: Record<string, unknown>) => {
+    try {
+      return await sendOnce(u, k, b);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!opts.jsonSchema || !/\b(400|422)\b|response_format|json_schema|schema/i.test(msg)) throw e;
+      return sendOnce(u, k, { ...b, response_format: { type: "json_object" } });
+    }
+  };
 
   let json: ToolChatResponse;
   try {

@@ -147,7 +147,7 @@ export function ToolMark({ tool, size = 18 }: { tool: Tool; size?: number }) {
 }
 
 /* ── The card ───────────────────────────────────────────────────────────────
-   One tool, on its own surface: a white plate with a hairline, the mark at
+   One tool, on its own surface: a marine plate with a hairline, the mark at
    display size, the name under it. Grey at rest, the brand's colour under the
    pointer — every logo coloured at once is a sticker sheet, none of them
    coloured is the grey wall this section started as, and one at a time is how
@@ -155,11 +155,11 @@ export function ToolMark({ tool, size = 18 }: { tool: Tool; size?: number }) {
 function ToolCard({ tool }: { tool: Tool }) {
   return (
     <div
-      className="group/card flex items-center gap-4 rounded-[14px] border border-black/[0.07] bg-white px-5 py-4 text-[#9A9A9A] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[color,border-color,box-shadow] duration-200 hover:border-[var(--brand)]/35 hover:text-[var(--brand)] hover:shadow-[0_10px_24px_-14px_rgba(0,0,0,0.30)]"
+      className="group/card flex items-center gap-4 rounded-[14px] border border-[color:var(--vx-line)] bg-[color:var(--vx-card)] px-5 py-4 text-[color:var(--vx-quiet)] shadow-[0_1px_2px_rgba(0,0,0,0.3)] transition-[color,border-color,box-shadow] duration-200 hover:border-[var(--brand)]/35 hover:text-[var(--brand)] hover:shadow-[0_10px_24px_-14px_rgba(0,0,0,0.30)]"
       style={{ ["--brand" as string]: `#${tool.hex}` }}
     >
       <ToolMark tool={tool} size={28} />
-      <span className="truncate text-[15.5px] tracking-[-0.01em] text-[#2A2A2A] transition-colors duration-200 group-hover/card:text-[#0E0E0E]">
+      <span className="truncate text-[15.5px] tracking-[-0.01em] text-[color:var(--vx-text)] transition-colors duration-200 group-hover/card:text-[color:var(--vx-text)]">
         {tool.name}
       </span>
     </div>
@@ -184,45 +184,3 @@ function ToolCard({ tool }: { tool: Tool }) {
    earlier cut of this section — a `w-max` track inside a grid column sized the
    column to the whole track — so the rail here is also `w-full min-w-0`, and
    the growth axis is one the page does not scroll. */
-const COLUMN_SPEEDS = ["34s", "44s", "39s"];
-
-/** Fades top and bottom, so cards dissolve at the rails instead of being cut. */
-const RAIL_FADE = "linear-gradient(180deg, transparent, #000 9%, #000 91%, transparent)";
-
-export function ToolMarquee({ columns = 3 }: { columns?: number }) {
-  // Dealt round-robin rather than sliced: consecutive entries in the catalogue
-  // are from the same category, so slicing would put all six identity tools in
-  // one column and all six databases in another — the grouping we just removed,
-  // reintroduced by the layout.
-  const cols = Array.from({ length: columns }, (_, c) =>
-    ALL_TOOLS.filter((_, i) => i % columns === c),
-  );
-
-  return (
-    <div className="grid w-full min-w-0 grid-cols-2 gap-4 sm:grid-cols-3">
-      {cols.map((slice, c) => {
-        const track = [...slice, ...slice];
-        return (
-          <div
-            key={c}
-            /* The third column is one card's worth of information more than a
-               phone needs beside the text, so it only appears from `sm`. */
-            className={`relative h-[440px] overflow-hidden ${c === 2 ? "hidden sm:block" : ""}`}
-            style={{ WebkitMaskImage: RAIL_FADE, maskImage: RAIL_FADE }}
-          >
-            <div
-              className={`flex flex-col gap-4 hover:[animation-play-state:paused] ${
-                c % 2 ? "amp-ticker-reverse" : "amp-ticker"
-              }`}
-              style={{ animationDuration: COLUMN_SPEEDS[c % COLUMN_SPEEDS.length] }}
-            >
-              {track.map((t, i) => (
-                <ToolCard key={`${t.name}-${i}`} tool={t} />
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}

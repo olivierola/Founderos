@@ -70,7 +70,7 @@ export function AccessLog({ workspaceId, connectors }: { workspaceId: string | n
   }
 
   function exportCsv() {
-    const head = ["date", "source", "collaborateur_ou_personne", "outil", "version", "operation", "methode", "cible", "transport", "profil", "identite", "decision", "risque", "http", "duree_ms", "octets", "masques", "erreur", "approbation", "run", "empreinte"];
+    const head = ["date", "source", "agent_ou_personne", "outil", "version", "operation", "methode", "cible", "transport", "profil", "identite", "decision", "risque", "http", "duree_ms", "octets", "masques", "erreur", "approbation", "run", "empreinte"];
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [head.join(","), ...rows.map((c) => [
       c.created_at, c.source, who(c), c.connector_name, c.connector_version, c.operation, c.method, c.target, c.transport,
@@ -88,7 +88,7 @@ export function AccessLog({ workspaceId, connectors }: { workspaceId: string | n
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <input className={cn(inputCls, "max-w-xs")} placeholder="Collaborateur, opération, chemin…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className={cn(inputCls, "max-w-xs")} placeholder="Agent, opération, chemin…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className={cn(selectCls, "w-auto")} value={connector} onChange={(e) => setConnector(e.target.value)}>
           <option value="">Tous les outils</option>
           {connectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -108,7 +108,7 @@ export function AccessLog({ workspaceId, connectors }: { workspaceId: string | n
       {isLoading ? (
         <EmptyState icon={Loader2} title="Chargement du journal…" />
       ) : rows.length === 0 ? (
-        <EmptyState icon={ListSearch} title="Aucun appel" description="Chaque appel d'un collaborateur, chaque essai et chaque refus s'inscrira ici." />
+        <EmptyState icon={ListSearch} title="Aucun appel" description="Chaque appel d'un agent, chaque essai et chaque refus s'inscrira ici." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[860px] text-left text-xs">

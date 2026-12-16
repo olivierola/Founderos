@@ -29,10 +29,6 @@ import { loadActivatedSkills, loadAgentAndTools, type AgentRow } from "../agents
 import { buildAgentSystem, isSecurityAgent, loadCompanySection } from "../agents/prompt.ts";
 import { quietAs } from "./quiet.ts";
 
-/** Le fournisseur et l'agent OpenCode d'une instance (une instance = un agent). */
-export const PROVIDER_ID = "founderos";
-export const AGENT_ID = "founderos";
-
 export interface AgentConnection {
   baseURL: string;
   apiKey: string;
@@ -50,9 +46,29 @@ export interface AgentProfile {
   connection: AgentConnection;
   /** Route → « modèle » ou « a,b,c ». `standard` est toujours présente. */
   routes: Record<string, string>;
+  /**
+   * Ce que l'agent sait de lui et qui change d'un run à l'autre (son bilan, son
+   * dernier échec) : hors du prompt système, qui doit rester identique pour que
+   * le cache de préfixe serve. Il rejoint le contexte du run.
+   */
+  runNotes?: string;
 }
 
-/** Ce que l'agent a sous la main, en attendant les outils FounderOS (phase 3). */
+/** Les lignes du self-model qui bougent à chaque run : elles cassaient le cache du prompt système. */
+const VOLATILE_SELF = /^\s*-\s*Ton (bilan|dernier échec)\b/;
+
+/** Le self-model en deux : ce qui est stable (rôle, équipe, flux) et ce qui bouge (bilan, dernier échec). */
+export function splitSelfModel(text: string): { stable: string; volatile: string } {
+  const stable: string[] = [];
+  const volatile: string[] = [];
+  for (const line of String(text ?? "").split("\n")) (VOLATILE_SELF.test(line) ? volatile : stable).push(line);
+  return { stable: stable.join("\n").trim(), volatile: volatile.join("\n").trim() };
+}
+
+/**
+ * La place des capacités dans le prompt de l'agent : systemFor (agent-session.ts)
+ * la remplace par le guide de ses outils et de ses lots. Le texte sert de repère.
+ */
 export const BUILTIN_CAPABILITIES = [
   "- read, glob, grep : lire et chercher dans ton dossier de travail.",
   "- write, edit : créer et modifier des fichiers dans ton dossier de travail.",
@@ -129,8 +145,9 @@ export async function loadAgentProfile(admin: SupabaseClient, agentId: string, o
     }),
     loadActivatedSkills(admin as never, agent.id).catch(quietAs("harness/agent-profile", [])),
   ]);
+  const self = splitSelfModel(selfModel);
   const prompt = buildAgentSystem(agent, BUILTIN_CAPABILITIES, {
-    company, selfModel, securityDoctrine: isSecurityAgent(skills as never),
+    company, selfModel: self.stable, securityDoctrine: isSecurityAgent(skills as never),
   });
   const steps = Number(agent.max_steps);
   return {
@@ -140,6 +157,7 @@ export async function loadAgentProfile(admin: SupabaseClient, agentId: string, o
     steps: Number.isFinite(steps) && steps > 0 ? Math.min(Math.max(Math.round(steps * 15), 60), 400) : undefined,
     connection: link.connection,
     routes: link.routes,
+    ...(self.volatile ? { runNotes: `## Ton bilan récent\n${self.volatile}` } : {}),
   };
 }
 

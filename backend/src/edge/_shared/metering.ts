@@ -241,7 +241,7 @@ export async function meterUnits(entries: MeterEntry | MeterEntry[]): Promise<vo
 export interface MeterLlmInput extends MeterScope {
   provider: string;
   model: string;
-  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number; cached_tokens?: number } | null;
   /** Endpoint auto-hébergé : facturé sur la grille `hosted`, pas celle du modèle. */
   custom?: boolean;
   billable?: boolean;
@@ -253,7 +253,11 @@ export interface MeterLlmInput extends MeterScope {
 /** Un appel LLM = deux lignes de journal (entrée et sortie n'ont pas le même
  *  tarif chez aucun fournisseur ; les fusionner rendrait la marge illisible). */
 export async function meterLlm(input: MeterLlmInput): Promise<void> {
-  const prompt = input.usage?.prompt_tokens ?? 0;
+  const raw = input.usage?.prompt_tokens ?? 0;
+  // L'entrée lue dans le cache du fournisseur coûte un dixième : facturée comme
+  // un dixième de token d'entrée, sur la même grille.
+  const cached = Math.min(Math.max(0, input.usage?.cached_tokens ?? 0), raw);
+  const prompt = Math.round(raw - cached + cached * 0.1);
   const completion = input.usage?.completion_tokens ?? 0;
   if (prompt <= 0 && completion <= 0) return;
 
@@ -263,7 +267,7 @@ export async function meterLlm(input: MeterLlmInput): Promise<void> {
     run_id: input.run_id, agent_id: input.agent_id, user_id: input.user_id,
     feature: input.feature, task: input.task,
     provider, sku: input.model, unit: "token_in", quantity: prompt,
-    billable: input.billable, metadata: { ...(input.metadata ?? {}), model: input.model },
+    billable: input.billable, metadata: { ...(input.metadata ?? {}), model: input.model, ...(cached ? { input_tokens: raw, cached_tokens: cached } : {}) },
   };
 
   await meterUnits([

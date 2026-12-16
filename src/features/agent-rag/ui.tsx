@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import type { ReactNode } from "react";
 import {
   ArrowRightIcon, CheckIcon, CircleNotchIcon as Loader2, type Icon as PhosphorIcon,
@@ -36,7 +37,8 @@ export function PaPage({ children, className, width = "wide" }: {
 /** Le titre d'un onglet, à gauche ; ses actions à droite. */
 export function PaHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
+    <header className={`${HEADER_SWARM} flex flex-wrap items-end justify-between gap-3`}>
+      <HeaderSwarm />
       <div className="min-w-0">
         <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-1 text-[13px] text-muted-foreground">{sub}</p>}

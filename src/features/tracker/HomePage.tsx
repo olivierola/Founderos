@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useAssistant } from "@/lib/assistant-context";
 import { supabase } from "@/lib/supabase";
 import { useCurrentContext } from "@/hooks/useCurrentContext";
+import { SwarmField, useDocumentTone } from "@/components/swarm/SwarmField";
 import { HomeCockpit } from "@/features/service-dashboards/HomeCockpit";
 import {
   InboxSidePanel, SIDE_PANEL_CLASS, inboxKey, useCollaboratorInbox, useInboxActions,
@@ -277,7 +278,7 @@ function AttentionQueue({
 }
 
 function attentionTitle(item: AttentionItem) {
-  const who = item.agent_name ?? "Un collaborateur";
+  const who = item.agent_name ?? "Un agent";
   return item.kind === "approval"
     ? `${who} veut ${TRACKER_ACTION_LABEL[item.detail ?? ""] ?? item.detail ?? "agir"}`
     : `${who} est en pause après trois échecs`;
@@ -376,31 +377,37 @@ function AttentionPanel({
 function Greeting({ name }: { name: string | null }) {
   const now = new Date();
   const hour = now.getHours();
+  const tone = useDocumentTone();
 
   // Trois moments seulement, coupés à midi et 18 h, comme dans Plane : un
   // « bonne nuit » à 3 h du matin s'adresse à quelqu'un qui travaille, et lui
   // souhaiter de dormir tombe à côté.
-  const { label, glyph } = hour < 12 ? { label: "Bonjour", glyph: "🌤️" }
-    : hour < 18 ? { label: "Bon après-midi", glyph: "🌥️" }
-    : { label: "Bonsoir", glyph: "🌙" };
+  const label = hour < 12 ? "Bonjour" : hour < 18 ? "Bon après-midi" : "Bonsoir";
 
   const weekDay = now.toLocaleDateString("fr-FR", { weekday: "long" });
   const date = now.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
   const time = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
+  // Le bandeau du registre Swarm (10/12/2026) : les particules du site
+  // passent dans la moitié droite, le salut se lit à gauche.
   return (
-    <div className="mb-6 mt-4 flex flex-col items-center">
-      <h2 className="text-center text-[30px] font-medium leading-[1.05] tracking-[-0.045em]">
-        {label}
-        {name ? "," : ""}
-        {name && <span className="serif-accent ml-2">{name}</span>}
-      </h2>
-      <h5 className="flex items-center gap-2 text-14 font-medium text-placeholder">
-        <span aria-hidden>{glyph}</span>
-        <span>
-          <span className="capitalize">{weekDay}</span>, {date} {time}
-        </span>
-      </h5>
+    <div className="relative mb-6 mt-3 min-h-[170px] overflow-hidden rounded-[22px] border border-border bg-card px-7 pb-7 pt-9">
+      <SwarmField
+        tone={tone}
+        density={0.0042}
+        maxCount={3500}
+        style={{ maskImage: "linear-gradient(to left, black 25%, transparent 70%)", WebkitMaskImage: "linear-gradient(to left, black 25%, transparent 70%)" }}
+      />
+      <div className="relative">
+        <p className="font-mono text-12 text-muted-foreground">
+          <span className="capitalize">{weekDay}</span>, {date} · {time}
+        </p>
+        <h2 className="mt-3 text-[40px] font-medium leading-[1.02] tracking-[-0.035em]">
+          {label}
+          {name ? "," : ""}
+          {name && <span className="sd-swarm-text ml-2">{name}</span>}
+        </h2>
+      </div>
     </div>
   );
 }
@@ -461,8 +468,8 @@ function AskTeam({
         workspaceId={workspaceId}
         projectId={projectId}
         agents={agents ?? []}
-        placeholder="Décrivez ce qu'il y a à faire, ou mentionnez un collaborateur avec @…"
-        hint="Mentionnez un collaborateur avec @ pour qu'il rejoigne la conversation. Une nouvelle discussion est créée."
+        placeholder="Décrivez ce qu'il y a à faire, ou mentionnez un agent avec @…"
+        hint="Mentionnez un agent avec @ pour qu'il rejoigne la conversation. Une nouvelle discussion est créée."
       />
     </section>
   );

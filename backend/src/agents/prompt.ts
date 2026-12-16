@@ -408,6 +408,36 @@ export function safeParsePlan(content: string): ExecutionPlan | null {
   }
 }
 
+/** Le plan par schéma strict (json_schema) : chaque champ requis, rien en plus. */
+const str = { type: "string" } as const;
+export const PLAN_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["understanding", "reasoning", "tasks", "risks", "done_when"],
+  properties: {
+    understanding: str,
+    reasoning: str,
+    tasks: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["title", "detail", "tools"],
+        properties: {
+          title: str,
+          detail: str,
+          tools: {
+            type: "array",
+            items: { type: "object", additionalProperties: false, required: ["tool", "how"], properties: { tool: str, how: str } },
+          },
+        },
+      },
+    },
+    risks: str,
+    done_when: str,
+  },
+};
+
 export async function produceExecutionPlan(opts: {
   /** Le fournisseur de l'appel ; par défaut celui de la plateforme. */
   provider?: Provider;
@@ -464,6 +494,7 @@ export async function produceExecutionPlan(opts: {
       provider: p,
       model: Deno.env.get("AGENT_MODEL_PLANNER") || modelForTier("heavy", p),
       jsonMode: true,
+      jsonSchema: { name: "execution_plan", schema: PLAN_SCHEMA },
       maxTokens: 1800,
       temperature: 0.3,
     });
@@ -670,7 +701,7 @@ export function loadCompanySection(
 }
 
 // ---------------------------------------------------------------------------
-// Le prompt du harnais OpenCode
+// Le prompt du harnais (Claude Agent SDK)
 // ---------------------------------------------------------------------------
 //
 // Deux morceaux, pour que le cache de préfixe du fournisseur serve :

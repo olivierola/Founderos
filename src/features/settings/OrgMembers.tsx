@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -149,7 +150,8 @@ export function OrgMembersPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-6">
-      <header>
+      <header className={HEADER_SWARM}>
+        <HeaderSwarm />
         <h1 className="text-[26px] font-semibold tracking-tight">Membres de l'organisation</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {workspace?.name ?? "Organisation"} · {(members ?? []).length} membre(s){pending.length > 0 && `, ${pending.length} invitation(s) en attente`}

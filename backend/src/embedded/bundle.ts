@@ -35,7 +35,7 @@ const shellList = (xs: string[]) => xs.map((x) => x.replace(/[^A-Za-z0-9._=@+\-/
 export function dockerfile(manifest: EmbeddedManifest, config: EmbeddedConfig): string {
   const m = manifest.machine;
   return [
-    `# L'agent embarqué « ${manifest.agent.name} » : son moteur (OpenCode et les plugins FounderOS),`,
+    `# L'agent embarqué « ${manifest.agent.name} » : son moteur (Claude Agent SDK et les outils FounderOS),`,
     "# sa configuration (manifest.json) et sa machine (ce conteneur). Aucun secret dans l'image :",
     "# FOUNDEROS_API_KEY (et LLM_API_KEY en accès direct) arrivent par l'environnement.",
     `ARG RUNTIME_IMAGE=${RUNTIME_IMAGE}:${config.runtime_version}`,
@@ -141,7 +141,7 @@ export function readme(manifest: EmbeddedManifest, version: number, sha: string)
     "",
     "## Ce que fait le conteneur",
     "",
-    "- Le moteur OpenCode et les plugins FounderOS tournent dans ce conteneur ; `/workspace` est le dossier de travail de l'agent, `/data` l'état de ses sessions.",
+    "- Le moteur (Claude Agent SDK) et les outils FounderOS tournent dans ce conteneur ; `/workspace` est le dossier de travail de l'agent, `/data` l'état de ses sessions.",
     `- Le modèle : ${manifest.llm.route === "founderos" ? "par la passerelle FounderOS (clés et crédits de la plateforme)" : `en direct sur ${manifest.llm.base_url} (clé LLM_API_KEY)`}.`,
     `- Les outils de la plateforme (${manifest.tools.length} : connecteurs, livrables, mémoire, recherche…) passent par la passerelle avec la clé de l'instance, dans les pools de l'agent (${manifest.pools.join(", ") || "aucun"}). Aucun secret de connecteur n'entre dans le conteneur.`,
     `- Les conversations remontent : ${manifest.sync_level === "full" ? "en entier" : manifest.sync_level === "summary" ? "en résumé" : "statuts et coûts seulement"}.`,

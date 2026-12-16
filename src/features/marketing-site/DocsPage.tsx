@@ -1,13 +1,8 @@
 import { useMemo, useState } from "react";
-import { MagnifyingGlassIcon as Search, CheckCircleIcon as CheckCircle } from "@phosphor-icons/react";
-import { LandingNav } from "./LandingNav";
-import { LandingFooter } from "./LandingFooter";
-import { LandingClose } from "./LandingClose";
-import { Reveal } from "./LandingKit";
-import { PaperHero } from "./PaperHero";
-import { MonoLabel, SectionTitle } from "./PaperKit";
-import { ToneCanvas, ToneSection } from "./LandingTone";
-import { Btn, useHnSkin } from "./hn/HnKit";
+import { CheckIcon as Check } from "@phosphor-icons/react";
+
+import { Container, SearchField, Section } from "./vx/VxKit";
+import { VxPage, VxPageHero, splitTitle } from "./vx/VxPage";
 
 /* ═══ Documentation ══════════════════════════════════════════════════════════
    L'ancienne page était une façade. Un champ de recherche qui n'était relié à
@@ -24,7 +19,12 @@ import { Btn, useHnSkin } from "./hn/HnKit";
 
    Chaque affirmation ci-dessous décrit un comportement vérifié dans le produit
    au moment de l'écriture (23/09/2026), limites comprises. Traduite en anglais
-   le 01/10/2026 pour que tout le site parle une seule langue. */
+   le 01/10/2026 pour que tout le site parle une seule langue.
+
+   La forme (25/11/2026) suit les pages ressources de deepgram.com : un titre
+   avec son fil d'Ariane, une table des matières collante à gauche en étiquettes
+   mono, la prose en Work Sans à droite, et les points à retenir dans des
+   cartes vitrées. */
 
 interface Topic {
   id: string;
@@ -175,150 +175,80 @@ const TOPICS: Topic[] = [
 
 const SECTIONS = Array.from(new Set(TOPICS.map((t) => t.section)));
 
-/* Each section heading in the two voices: the sans line, then the serif. */
-const SECTION_TITLE: Record<string, { frame: string; claim: string }> = {
-  "The objects": { frame: "What the product", claim: "is made of" },
-  "Getting started": { frame: "Where", claim: "to start" },
-  "Day to day": { frame: "What happens", claim: "next" },
-  Governance: { frame: "What", claim: "protects you" },
-  "Models & costs": { frame: "What it costs,", claim: "and on which model" },
+/* Each section's heading, in one sentence. */
+const SECTION_TITLE: Record<string, string> = {
+  "The objects": "What the product is made of",
+  "Getting started": "Where to start",
+  "Day to day": "What happens next",
+  Governance: "What protects you",
+  "Models & costs": "What it costs, and on which model",
 };
 
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 export function DocsPage() {
-  useHnSkin();
   const [query, setQuery] = useState("");
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return TOPICS;
-    return TOPICS.filter((t) =>
-      [t.title, t.body, t.section, ...(t.points ?? [])].join(" ").toLowerCase().includes(q),
-    );
-  }, [query]);
-
-  const sections = SECTIONS.filter((s) => shown.some((t) => t.section === s));
+  const q = query.trim().toLowerCase();
+  const topics = q
+    ? TOPICS.filter((t) => (t.title + " " + t.body + " " + t.section).toLowerCase().includes(q))
+    : TOPICS;
+  const sections = SECTIONS.filter((sec) => topics.some((t) => t.section === sec));
+  const [head, tail] = splitTitle("How it works, on one page", 2);
 
   return (
-    <div className="amplify hn min-h-screen" style={{ backgroundColor: "transparent" }}>
-      <LandingNav />
-      <ToneCanvas initial="paper">
-        <PaperHero
-          label="Documentation"
-          frame={["How it works,"]}
-          claim="on one page"
-          lead={
-            <>
-              The product's objects, getting started, what happens day to day and what governance covers.
-              Everything is here, the search only filters what is written.
-            </>
-          }
-          align="left"
-        />
+    <VxPage>
+      <VxPageHero
+        chip="Docs"
+        title={head}
+        lit={tail}
+        lead="The product's objects, getting started, what happens day to day and what governance covers. Everything is here; the search only filters what is written."
+      />
 
-        <ToneSection tone="paper">
-          <div className="px-5 pb-10 sm:px-8 lg:px-12">
-            {/* ── Search ───────────────────────────────────────────────────── */}
-            <Reveal>
-              <div className="relative max-w-md">
-                <Search
-                  aria-hidden
-                  className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f8f99]"
-                />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  aria-label="Search the documentation"
-                  placeholder="Search, approval, credits, MCP…"
-                  className="h-12 w-full rounded-[10px] border border-[#e8e8ee] bg-white pl-11 pr-4 text-[14.5px] text-[#0d0d0d]  outline-none transition-colors placeholder:text-[#8f8f99] focus:border-[#4f1ad6]"
-                />
-              </div>
-              <p className="mt-3 pl-1 text-[13px] text-[#5c5c66]" role="status">
-                {query.trim()
-                  ? `${shown.length} topic${shown.length > 1 ? "s" : ""} out of ${TOPICS.length}`
-                  : `${TOPICS.length} topics`}
-              </p>
-            </Reveal>
+      <Section>
+        <Container>
+          <div data-rise className="mx-auto max-w-[560px]">
+            <SearchField value={query} onChange={setQuery} placeholder="Search: approval, credits, MCP…" label="Search the docs" />
+          </div>
 
-            {shown.length === 0 ? (
-              <div className="mt-12 rounded-[24px] bg-[#f8f8fa] p-8">
-                <p className="text-[15.5px] leading-[1.6] text-[#0d0d0d]">
-                  Nothing on “{query.trim()}” yet. Write to us: what is missing here is usually what we should
-                  have explained first.
-                </p>
-                <div className="mt-6">
-                  <Btn to="/contact" variant="primary">
-                    Ask the question
-                  </Btn>
-                </div>
-              </div>
-            ) : (
-              sections.map((section) => (
-                <section key={section} className="mt-20 first:mt-14">
-                  <Reveal>
-                    <SectionTitle
-                      frame={SECTION_TITLE[section]?.frame ?? section}
-                      claim={SECTION_TITLE[section]?.claim ?? ""}
-                    />
-                  </Reveal>
-
-                  <div className="mt-9 grid gap-2.5 lg:grid-cols-2">
-                    {shown
-                      .filter((t) => t.section === section)
-                      .map((t, i) => (
-                        <Reveal key={t.id} delay={Math.min(i, 3) * 70} className="h-full">
-                          <article
-                            id={t.id}
-                            className="hn-card hn-hover h-full rounded-[24px] border border-[#e8e8ee] bg-[#f5f5f8] p-7 sm:p-9"
-                          >
-                            <MonoLabel>{t.section}</MonoLabel>
-                            <h3 className="mt-4 text-[21px] font-semibold leading-[1.2] tracking-[-0.035em] text-[#0d0d0d] sm:text-[23px]">
-                              {t.title}
-                            </h3>
-                            <p className="mt-4 text-[15px] leading-[1.6] text-[#5c5c66]">{t.body}</p>
-                            {t.points && (
-                              <ul className="mt-6 space-y-3 border-t border-[#e8e8ee] pt-6">
-                                {t.points.map((p) => (
-                                  <li key={p} className="flex gap-3 text-[14px] leading-[1.5] text-[#0d0d0d]">
-                                    <span className="mt-[1px]">
-                                      <CheckCircle weight="fill" className="h-5 w-5 text-[#4f1ad6]" />
-                                    </span>
-                                    <span>{p}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </article>
-                        </Reveal>
+          <div className="mt-16 grid gap-12 lg:grid-cols-[240px_1fr] lg:gap-16">
+            <nav data-rise className="lg:sticky lg:top-8 lg:self-start" aria-label="Contents">
+              <p className="vx-label text-[color:var(--vx-muted)]">{topics.length} topics</p>
+              <ul className="mt-6 flex flex-col gap-5">
+                {sections.map((sec) => (
+                  <li key={sec}>
+                    <p className="vx-label text-[color:var(--vx-text)]">{SECTION_TITLE[sec] ?? sec}</p>
+                    <ul className="mt-3 flex flex-col gap-2">
+                      {topics.filter((t) => t.section === sec).map((t) => (
+                        <li key={t.title}>
+                          <a href={`#${slug(t.title)}`} className="vx-link text-[15px]">{t.title}</a>
+                        </li>
                       ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div className="flex flex-col gap-16">
+              {sections.map((sec) => (
+                <section key={sec} data-rise>
+                  <p className="vx-label text-[color:var(--vx-brand)]">{sec}</p>
+                  <h2 className="vx-h2 mt-5 text-balance">{SECTION_TITLE[sec] ?? sec}</h2>
+                  <div className="mt-10 flex flex-col gap-10">
+                    {topics.filter((t) => t.section === sec).map((t) => (
+                      <article key={t.title} id={slug(t.title)} className="scroll-mt-24">
+                        <h3 className="vx-h3">{t.title}</h3>
+                        <p className="vx-body mt-4 max-w-[72ch] whitespace-pre-line">{t.body}</p>
+                      </article>
+                    ))}
                   </div>
                 </section>
-              ))
-            )}
-
-            <Reveal delay={120}>
-              <div className="mt-16 flex flex-col gap-6 rounded-[24px] bg-[#f8f8fa] p-8 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <MonoLabel>What this page does not cover yet</MonoLabel>
-                  <p className="mt-4 max-w-[64ch] text-[15px] leading-[1.6] text-[#0d0d0d]">
-                    There is no public API reference or step-by-step integration guide yet. We will not link to
-                    pages that do not exist: when those guides are written, they will appear here. Until then, a
-                    question sent through the contact form gets a real answer.
-                  </p>
-                </div>
-                <Btn to="/contact" variant="primary" className="shrink-0">
-                  Write to us
-                </Btn>
-              </div>
-            </Reveal>
+              ))}
+              {topics.length === 0 && <p className="vx-body">Nothing matches that yet. Try another word.</p>}
+            </div>
           </div>
-        </ToneSection>
-
-        <LandingClose />
-
-        <ToneSection tone="paper">
-          <LandingFooter band="transparent" />
-        </ToneSection>
-      </ToneCanvas>
-    </div>
+        </Container>
+      </Section>
+    </VxPage>
   );
 }

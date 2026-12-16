@@ -1,0 +1,21 @@
+# Valeurs posées par Cyberlogie à chaque déploiement (OVH Managed Kubernetes,
+# ou le cluster du client).
+image: { repository: "", tag: "latest", pullPolicy: IfNotPresent }
+imagePullSecrets: []
+replicas: 2
+port: 3000
+# Les variables de l'environnement (non secrètes).
+env: {}
+# Le nom d'un Secret existant (BETTER_AUTH_SECRET, DATABASE_URL, STRIPE_*…).
+existingSecret: ""
+ingress:
+  enabled: true
+  className: nginx
+  hosts: []          # ["app.exemple.com"]
+  tls: true
+  clusterIssuer: letsencrypt
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }
+# Appelle /api/cron chaque minute (tâches de fond).
+cron: { enabled: true }

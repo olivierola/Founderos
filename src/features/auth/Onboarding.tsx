@@ -1,6 +1,6 @@
 // La première minute d'un nouveau compte.
 //
-// Ce qu'il y avait avant : quatre cartes décoratives, « Welcome to Agent company »,
+// Ce qu'il y avait avant : quatre cartes décoratives, « Welcome to Cyber »,
 // « Connect GitHub », « Run first scan », « Generate cockpit » — le vocabulaire
 // d'un produit qui n'existe plus — et un bouton « Continue » qui menait à une
 // liste d'organisations vide. Rien n'était cliquable, rien n'était enregistré,
@@ -42,6 +42,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { clearHeroBrief, readHeroBrief } from "@/lib/heroBrief";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { createWorkspace, createProject, useWorkspaces } from "@/hooks/useWorkspace";
@@ -80,12 +81,15 @@ interface Draft {
 const EMPTY: Draft = { step: 0, company: "", activity: "", icp: "", tone: "", objective: "" };
 
 function readDraft(): Draft {
+  // Ce que la personne a écrit dans l'ouverture du site devient son objectif de départ.
+  const start = { ...EMPTY, objective: readHeroBrief() };
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return EMPTY;
-    return { ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) };
+    if (!raw) return start;
+    const d = { ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) };
+    return d.objective ? d : { ...d, objective: start.objective };
   } catch {
-    return EMPTY;
+    return start;
   }
 }
 
@@ -95,6 +99,7 @@ function writeDraft(d: Draft) {
 
 function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch { /* rien à nettoyer */ }
+  clearHeroBrief();
 }
 
 function markCoachPending() {

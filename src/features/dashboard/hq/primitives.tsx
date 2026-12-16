@@ -23,6 +23,7 @@ import {
   type Icon as LucideIcon,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { readableOn } from "@/lib/accent";
 import { Card } from "@/components/ui/card";
 import { StatisticsCard7 } from "@/components/ui/statistics-card-7";
 import {
@@ -237,7 +238,6 @@ export function StatTile({
         expanded ? "border-primary/60 ring-2 ring-primary/20" : "border-border/70",
       )}
     >
-      <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-28 w-28 rounded-full opacity-[0.16] blur-2xl" style={{ background: accent }} />
       {hint && (
         <div aria-hidden className="pointer-events-none absolute right-2.5 top-2.5 rounded-md bg-muted/80 p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
           <Maximize2 className="h-3 w-3" />
@@ -258,9 +258,12 @@ export function StatTile({
           </div>
           {sub && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p>}
         </div>
-        <div className={cn("flex shrink-0 items-center justify-center rounded-xl", compact ? "h-8 w-8" : "h-9 w-9")}
-          style={{ background: `${accent}1f`, color: accent }}>
-          <Icon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+        {/* Aplat plein, glyphe calcule : meme grammaire que la bande
+            d'indicateurs (statistics-card-7). Le voile a 12 % se lisait comme
+            une erreur d'impression. */}
+        <div className={cn("grid shrink-0 place-items-center rounded-[12px]", compact ? "h-9 w-9" : "h-10 w-10")}
+          style={{ background: accent, color: readableOn(accent) }}>
+          <Icon className={compact ? "h-4 w-4" : "h-[18px] w-[18px]"} />
         </div>
       </div>
       {spark && spark.length >= 2 && (

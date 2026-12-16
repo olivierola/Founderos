@@ -19,7 +19,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD_X, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD_X, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useAuth } from "@/lib/auth-context";
 import { FloatingTabBar } from "@/features/service-dashboards/FloatingTabBar";
 import { IssuesBoard } from "./IssuesBoard";
@@ -292,7 +292,8 @@ export function TrackerTab({
   return (
     <div className="h-full overflow-y-auto">
       {palette}
-      <header className={cn("flex shrink-0 flex-wrap items-start justify-between gap-4 pb-2 pt-7", PAGE_PAD_X)}>
+      <header className={cn(HEADER_SWARM, "flex shrink-0 flex-wrap items-start justify-between gap-4 pb-2 pt-7", PAGE_PAD_X)}>
+        <HeaderSwarm className="my-0" />
         <div className="min-w-0 flex-1">
           <h1 className={PAGE_TITLE}>Missions</h1>
           <p className={PAGE_SUB}>
@@ -315,15 +316,15 @@ export function TrackerTab({
       ) : !projects?.length ? (
         <EmptyState
           illustration={<BoardIllustration className="w-full" />}
-          title="Aucun projet"
-          hint="Un projet porte ses propres états, labels, cycles et modules. C'est l'unité de travail : tout le reste s'y rattache."
+          title="Aucune mission"
+          hint="Une mission, c'est un objectif confié aux agents. Ils le découpent en tâches et vous montrent l'avancement."
           action={
             <Button
               size="sm"
               onClick={() => setCreating(true)}
               disabled={!workspaceId || !projectId}
             >
-              <PlusIcon className="mr-1 h-4 w-4" /> Créer le premier projet
+              <PlusIcon className="mr-1 h-4 w-4" /> Créer la première mission
             </Button>
           }
         />

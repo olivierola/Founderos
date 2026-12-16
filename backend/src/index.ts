@@ -11,6 +11,9 @@ import { agentSupport, startRuntime, stopRuntime } from "./harness/runtime.ts";
 import { installMachineProvisioner } from "./edge/_shared/team-machine.ts";
 import { dockerMachineProvisioner } from "./platform/machine-provisioner.ts";
 import { installEmbeddedDocker, localEmbeddedDocker } from "./platform/embedded-docker.ts";
+import { startMeetings, stopMeetings } from "./meeting/manager.ts";
+import { startCyberbuild, stopCyberbuild } from "./cyberbuild/service.ts";
+import { startCyberlogie, stopCyberlogie } from "./cyberlogie/service.ts";
 
 // Le code porté lance des fetch « fire and forget » sans .catch. Sous Deno, un
 // rejet non géré tuait l'isolat d'UNE requête ; sous Node il arrêterait tout le
@@ -36,29 +39,23 @@ if (machineProvisioning) installMachineProvisioner(dockerMachineProvisioner());
 // Les agents embarqués se construisent et se lancent aussi sur ce Docker (auto-hébergé).
 if (machineProvisioning) installEmbeddedDocker(localEmbeddedDocker());
 
-// Le harnais OpenCode, moteur des agents : démarré avant l'écoute, il reprend
-// aussitôt les sessions qu'un arrêt a laissées en cours.
+// Le moteur des agents (Claude Agent SDK) : démarré avant l'écoute, il reprend
+// aussitôt les runs qu'un arrêt a laissés en cours.
 if (env.harness) {
   const started = Date.now();
   // Le pont et les agents lisent et écrivent dans la base de ce backend (client
   // de service) : en mode local, ce sont les tables que le front lit.
   const harnessAdmin = createServiceClient();
-  // L'outillage FounderOS par lots (HARNESS_TOOLKIT=0 : les outils natifs seuls).
+  // L'outillage FounderOS par lots (HARNESS_TOOLKIT=0 : le noyau seul).
   const agents = agentSupport(harnessAdmin, {
     kit: process.env.HARNESS_TOOLKIT !== "0",
-    skillsDir: `${env.harness.dataDir}/skills`,
     log: (m) => console.warn(`[harness] ${m}`),
   });
   const harnessReady = await startHarness({
-    instances: agents.instances,
     dataDir: env.harness.dataDir,
-    // Le catalogue models.dev est en ligne ; un cluster sans sortie Internet le coupe
-    // (HARNESS_FETCH_MODELS=0) : les modèles des agents sont déclarés par FounderOS.
-    fetchModels: process.env.HARNESS_FETCH_MODELS !== "0",
-    config: env.harness.model ? { model: env.harness.model } : undefined,
     log: (level, message) => console.warn(`[harness] ${level} ${message}`),
   });
-  console.log(`[harness] OpenCode prêt en ${Date.now() - started} ms (${env.harness.dataDir})`);
+  console.log(`[harness] Claude Agent SDK prêt en ${Date.now() - started} ms (${env.harness.dataDir})`);
   startRuntime(harnessReady, harnessAdmin, env.supabaseServiceRoleKey, agents.support);
 }
 
@@ -74,6 +71,14 @@ const server = createServer(undefined, { platform }).listen(env.port, () => {
       .eq("provision_state", "creating")
       .then(({ error }) => { if (error) console.error("[machines] reprise :", error.message); });
   }
+  // Les réunions des agents : reprise des sessions coupées, réunions prévues,
+  // agendas (MEETINGS=0 pour s'en passer).
+  if (process.env.MEETINGS !== "0") {
+    startMeetings(createServiceClient()).catch((e) => console.error("[meeting] démarrage :", e instanceof Error ? e.message : e));
+  }
+  // Cyberlogie : le routeur des environnements, puis ce qui tournait avant l'arrêt.
+  startCyberlogie().catch((e) => console.error("[cyberlogie] démarrage :", e instanceof Error ? e.message : e));
+  startCyberbuild().catch((e) => console.error("[cyberbuild] démarrage :", e instanceof Error ? e.message : e));
   // En-têtes MCP déposés en clair par la migration 0280 (la base ne connaît pas
   // la clé) : chiffrés dès le démarrage. Au mieux ; la première lecture le fait aussi.
   sealPendingMcpHeaders(createServiceClient())
@@ -93,6 +98,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     stopping = true;
     server.close();
     mgmt?.close();
+    // Les bots quittent leurs réunions (et rendent leur compte rendu) avant l'arrêt.
+    await stopMeetings().catch(() => {});
+    // Les applications de Cyberlogie s'arrêtent avec le backend (reprises au redémarrage).
+    await stopCyberlogie().catch(() => {});
+    await stopCyberbuild().catch(() => {});
     // Les tâches lancées par EdgeRuntime.waitUntil ont jusqu'à 25 s pour finir.
     await drainBackgroundTasks(25_000);
     // Les sessions en cours gardent leur revendication : reprises au redémarrage.

@@ -7,15 +7,11 @@ import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import { ToastProvider } from "@/components/ToastProvider";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
-import { applySkinNow } from "@/lib/useSkin";
 import { captureAttribution } from "@/lib/attribution";
 import { bindAppTypography } from "@/lib/appTypography";
 import "@/styles/globals.css";
 
 // Avant le premier rendu, pas dans un effet : entre le rendu initial et
-// l'application de la peau, l'écran afficherait l'autre système pendant une
-// image — ce qui se voit comme un défaut de chargement.
-applySkinNow();
 // Where this visitor came from (widget « Powered by », campaigns) — read once,
 // before the router rewrites the URL.
 captureAttribution();

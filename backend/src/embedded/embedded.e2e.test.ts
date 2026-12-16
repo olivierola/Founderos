@@ -390,14 +390,14 @@ describe("agents embarqués : manifeste, archive, passerelle", { skip, timeout: 
     const dir = await mkdtemp(path.join(os.tmpdir(), "fos-import-"));
     try {
       // Le journal porte d'autres identifiants d'espace et de projet : l'import les ignore.
-      const local = await localStore({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "opencode" }, file: path.join(dir, "j.jsonl"), instanceName: "site-lyon" });
+      const local = await localStore({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "claude-sdk" }, file: path.join(dir, "j.jsonl"), instanceName: "site-lyon" });
       const conv = await local.createConversation("Inventaire");
       await local.addUserMessage(conv, "Combien de palettes ?");
-      const run = await local.store.createRun({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "opencode" }, conversationId: conv, sessionId: "s", via: "chat" });
+      const run = await local.store.createRun({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "claude-sdk" }, conversationId: conv, sessionId: "s", via: "chat" });
       await local.store.insertEvent(run, "ailleurs", "status", { message: "recherche" });
       await local.store.updateRun(run, { status: "succeeded", final_output: "42 palettes chez Durand." });
       await local.store.insertAssistantMessage({ conversationId: conv, agentId: "ailleurs", runId: run, content: "42 palettes chez Durand.", tokensIn: 3, tokensOut: 4, costUsd: 0 });
-      const orphan = await local.store.createRun({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "opencode" }, conversationId: conv, sessionId: "s2", via: "chat" });
+      const orphan = await local.store.createRun({ agent: { id: "ailleurs", name: "x", workspace_id: "w", project_id: "p", harness: "claude-sdk" }, conversationId: conv, sessionId: "s2", via: "chat" });
       const text = await local.journal();
 
       const agentRow = { id: id.agent, workspace_id: id.ws, project_id: id.project };

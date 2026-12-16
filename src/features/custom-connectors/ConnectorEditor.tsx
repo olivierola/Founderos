@@ -131,7 +131,7 @@ export function ConnectorEditor({ connector, credentials, relays, serviceDashboa
     if (status === "active" && issues.length) { toast.error("Pas encore activable", issues.join(" ")); return; }
     if (status === "disabled" && !(await confirm({
       title: `Désactiver ${connector.name} ?`,
-      description: "Coupe-circuit immédiat : plus aucun collaborateur ne peut l'appeler. Les profils et le journal sont conservés.",
+      description: "Coupe-circuit immédiat : plus aucun agent ne peut l'appeler. Les profils et le journal sont conservés.",
       confirmText: "Désactiver",
     }))) return;
     const { error } = await supabase.from("custom_connectors").update({ status }).eq("id", connector.id);
@@ -142,7 +142,7 @@ export function ConnectorEditor({ connector, credentials, relays, serviceDashboa
   async function remove() {
     if (!(await confirm({
       title: `Supprimer ${connector.name} ?`,
-      description: "La définition et ses profils d'identifiants sont supprimés, les collaborateurs perdent l'outil. Le journal d'accès garde la trace des appels passés.",
+      description: "La définition et ses profils d'identifiants sont supprimés, les agents perdent l'outil. Le journal d'accès garde la trace des appels passés.",
       confirmText: "Supprimer",
       typeToConfirm: connector.name,
     }))) return;
@@ -237,7 +237,7 @@ export function ConnectorEditor({ connector, credentials, relays, serviceDashboa
                   options={[{ value: "service", label: "Ce service" }, { value: "project", label: "Tout le projet" }]} />
               </Field>
             </div>
-            <Field label="Description" hint="Lue par les collaborateurs pour savoir à quoi sert l'outil.">
+            <Field label="Description" hint="Lue par les agents pour savoir à quoi sert l'outil.">
               <input className={inputCls} disabled={readOnly} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
             </Field>
             <Field label="URL de base" hint="L'adresse de l'API de l'outil, telle qu'on la joint depuis votre réseau.">
@@ -248,7 +248,7 @@ export function ConnectorEditor({ connector, credentials, relays, serviceDashboa
               <span className="text-xs font-medium">Comment l'atteindre</span>
               <div className="grid gap-2 sm:grid-cols-2">
                 {([
-                  { v: "direct", t: "En direct", d: "L'outil est exposé sur Internet (ou derrière un proxy d'identité). L'appel part du cloud Agent company ; les adresses privées sont refusées." },
+                  { v: "direct", t: "En direct", d: "L'outil est exposé sur Internet (ou derrière un proxy d'identité). L'appel part du cloud Cyber ; les adresses privées sont refusées." },
                   { v: "relay", t: "Par un relais", d: "L'outil est sur votre réseau interne. Un relais déployé chez vous, sortant uniquement, l'appelle et applique sa propre liste blanche." },
                 ] as const).map((o) => (
                   <button key={o.v} type="button" disabled={readOnly} onClick={() => set({ transport: o.v })}
@@ -369,7 +369,7 @@ function AuthConfigEditor({ draft, readOnly, setScheme, setCfg, connectorId }: {
   return (
     <div className="space-y-4">
       <SectionTitle>Schéma d'authentification</SectionTitle>
-      <Field label="Comment l'outil reconnaît le collaborateur" hint={meta?.hint}>
+      <Field label="Comment l'outil reconnaît l'agent" hint={meta?.hint}>
         <select className={selectCls} disabled={readOnly} value={scheme} onChange={(e) => setScheme(e.target.value as AuthScheme)}>
           {AUTH_SCHEMES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
@@ -484,7 +484,7 @@ function AuthConfigEditor({ draft, readOnly, setScheme, setCfg, connectorId }: {
           <p className="text-xs text-muted-foreground">
             {scheme === "delegated"
               ? "Aucun secret à saisir : à chaque appel, l'IdP de l'entreprise émet un jeton court au nom de la personne et de l'agent (Administration → Authentification → Délégation aux agents). Par le relais, ce jeton voyage chiffré."
-              : "Aucun secret à saisir : Agent company signe, à chaque appel, qui agit (personne, agent, rôles). L'outil le vérifie avec le JWKS de Agent company : /functions/v1/approval-jwks."}
+              : "Aucun secret à saisir : Cyber signe, à chaque appel, qui agit (personne, agent, rôles). L'outil le vérifie avec le JWKS de Cyber : /functions/v1/approval-jwks."}
           </p>
         </>
       )}
@@ -507,7 +507,7 @@ function PolicyEditor({ policy, setPolicy, readOnly }: { policy: ConnectorPolicy
         <SectionTitle>Approbations</SectionTitle>
         <div className="grid gap-2 sm:grid-cols-3">
           {([
-            { v: "writes", t: "Écritures", d: "Lectures directes. Écritures selon l'autonomie du collaborateur. Les gestes irréversibles attendent toujours un humain." },
+            { v: "writes", t: "Écritures", d: "Lectures directes. Écritures selon l'autonomie de l'agent. Les gestes irréversibles attendent toujours un humain." },
             { v: "destructive_only", t: "Irréversible seulement", d: "Écritures et lectures directes. Les gestes irréversibles attendent un humain." },
             { v: "all", t: "Tout", d: "Chaque appel, même une lecture, attend une approbation humaine." },
           ] as const).map((o) => (
@@ -523,7 +523,7 @@ function PolicyEditor({ policy, setPolicy, readOnly }: { policy: ConnectorPolicy
           s'applique à cet outil impose l'approbation.
         </p>
         <div className="mt-3">
-          <Field label="Jeton d'approbation envoyé à l'outil (audience)" hint="Facultatif. Avec chaque appel approuvé, l'outil reçoit X-Approval-Token : un jeton signé par Agent company, lié à la requête (méthode, chemin, empreinte du corps) et aux approbateurs. Il se vérifie avec /functions/v1/approval-jwks. Vide : pas de jeton.">
+          <Field label="Jeton d'approbation envoyé à l'outil (audience)" hint="Facultatif. Avec chaque appel approuvé, l'outil reçoit X-Approval-Token : un jeton signé par Cyber, lié à la requête (méthode, chemin, empreinte du corps) et aux approbateurs. Il se vérifie avec /functions/v1/approval-jwks. Vide : pas de jeton.">
             <input className={inputCls} disabled={readOnly} defaultValue={policy.approval_audience ?? ""} placeholder="argocd-approvals"
               onBlur={(e) => setPolicy({ approval_audience: e.target.value.trim() || undefined })} />
           </Field>
@@ -533,7 +533,7 @@ function PolicyEditor({ policy, setPolicy, readOnly }: { policy: ConnectorPolicy
         label="Lecture seule" hint="Toute opération d'écriture est refusée, quelle que soit sa déclaration." />
       <div className="space-y-2">
         <Toggle disabled={readOnly} checked={policy.allow_raw} onChange={(v) => setPolicy({ allow_raw: v })}
-          label="Autoriser la requête brute" hint="Le collaborateur choisit méthode et chemin, dans les limites ci-dessous. Utile pour explorer une API (Grafana, Prometheus) ; à éviter sur un outil d'écriture." />
+          label="Autoriser la requête brute" hint="L'agent choisit méthode et chemin, dans les limites ci-dessous. Utile pour explorer une API (Grafana, Prometheus) ; à éviter sur un outil d'écriture." />
         {policy.allow_raw && (
           <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -562,7 +562,7 @@ function PolicyEditor({ policy, setPolicy, readOnly }: { policy: ConnectorPolicy
       <div>
         <SectionTitle>Réponses</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Ce que lit le collaborateur" hint="Le masquage cible les champs et formats de secrets connus (jetons, clés, JWT, clés privées).">
+          <Field label="Ce que lit l'agent" hint="Le masquage cible les champs et formats de secrets connus (jetons, clés, JWT, clés privées).">
             <select className={selectCls} disabled={readOnly} value={policy.output} onChange={(e) => setPolicy({ output: e.target.value as ConnectorPolicy["output"] })}>
               <option value="redact">Secrets masqués</option><option value="full">Réponse intégrale</option>
             </select>
@@ -580,7 +580,7 @@ function PolicyEditor({ policy, setPolicy, readOnly }: { policy: ConnectorPolicy
         </div>
       </div>
       <Toggle disabled={readOnly} checked={policy.trace_headers} onChange={(v) => setPolicy({ trace_headers: v })}
-        label="En-têtes de traçage" hint="X-Request-Id, X-FounderOS-Collaborator et X-FounderOS-Run sur chaque appel : retrouvez dans les journaux de l'outil (Loki, Argo CD) quel collaborateur a fait quoi." />
+        label="En-têtes de traçage" hint="X-Request-Id, X-FounderOS-Collaborator et X-FounderOS-Run sur chaque appel : retrouvez dans les journaux de l'outil (Loki, Argo CD) quel agent a fait quoi." />
     </div>
   );
 }

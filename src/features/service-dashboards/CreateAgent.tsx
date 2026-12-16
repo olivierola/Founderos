@@ -15,7 +15,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { AVATAR_OPTIONS, AvatarPicker } from "@/features/internal-agents/AvatarPicker";
 import { AGENT_TEMPLATES, type AgentTemplate } from "@/features/internal-agents/agentTemplates";
 import { useJourneyProfile } from "@/features/journey/api";
@@ -47,14 +47,14 @@ const OWN_MODELS = "__own__";
 
 // Template categories, mapped onto the buckets the mockup shows.
 const TEMPLATE_TABS: { key: string; label: string; match?: string[] }[] = [
-  { key: "all", label: "All" },
+  { key: "all", label: "Tous" },
   { key: "personal", label: "Personnel", match: ["Personnel"] },
-  { key: "productivity", label: "Productivity", match: ["Assistant", "Ops", "Product", "Leadership"] },
-  { key: "sales", label: "Sales & Marketing", match: ["Revenue", "Growth", "Marketing"] },
-  { key: "customer", label: "Customer", match: ["Support"] },
-  { key: "operations", label: "Operations", match: ["Ops", "Supply chain", "Finance", "HR", "Legal"] },
-  { key: "creative", label: "Creative", match: ["Design", "Marketing"] },
-  { key: "engineering", label: "Engineering", match: ["QA", "R&D", "Cybersecurity", "Data"] },
+  { key: "productivity", label: "Productivité", match: ["Assistant", "Ops", "Product", "Leadership"] },
+  { key: "sales", label: "Ventes et marketing", match: ["Revenue", "Growth", "Marketing"] },
+  { key: "customer", label: "Clients", match: ["Support"] },
+  { key: "operations", label: "Opérations", match: ["Ops", "Supply chain", "Finance", "HR", "Legal"] },
+  { key: "creative", label: "Création", match: ["Design", "Marketing"] },
+  { key: "engineering", label: "Ingénierie", match: ["QA", "R&D", "Cybersecurity", "Data"] },
 ];
 
 /** Internal agent, from scratch or from a template — or a public one, the
@@ -75,9 +75,9 @@ export function CreateAgentPage({ dashboardId, workspaceId, projectId }: {
   );
 
   const MODES: { key: CreateMode; label: string; icon?: typeof SquaresFourIcon }[] = [
-    { key: "custom", label: "Build Your Own" },
-    { key: "templates", label: "Templates", icon: SquaresFourIcon },
-    { key: "public", label: "Collaborateur public", icon: GlobeIcon },
+    { key: "custom", label: "Sur mesure" },
+    { key: "templates", label: "Modèles", icon: SquaresFourIcon },
+    { key: "public", label: "Agent public", icon: GlobeIcon },
   ];
 
   return (
@@ -85,9 +85,9 @@ export function CreateAgentPage({ dashboardId, workspaceId, projectId }: {
       {/* Breadcrumb + the Build/Templates/Public switch, as in the mockup. */}
       <div className="relative flex items-center">
         <nav className="flex items-center gap-2 text-sm">
-          <button onClick={() => navigate(`${base}/agents`)} className="text-muted-foreground transition-colors hover:text-foreground">Collaborateurs</button>
+          <button onClick={() => navigate(`${base}/agents`)} className="text-muted-foreground transition-colors hover:text-foreground">Agents</button>
           <span className="text-muted-foreground">›</span>
-          <span className="font-medium">Create Collaborateur</span>
+          <span className="font-medium">Nouvel agent</span>
         </nav>
         <div className="absolute left-1/2 -translate-x-1/2">
           <div className="flex items-center gap-1 rounded-full border border-border/60 bg-card/60 p-1">
@@ -124,8 +124,9 @@ function BuildPublicAgent({ dashboardId, workspaceId, projectId, base }: {
 
   return (
     <div className="mt-8 max-w-6xl">
-      <div className="mb-6">
-        <h1 className={PAGE_TITLE}>Nouvel collaborateur public</h1>
+      <div className={`${HEADER_SWARM} mb-6`}>
+        <HeaderSwarm />
+        <h1 className={PAGE_TITLE}>Nouvel agent public</h1>
         <p className={cn(PAGE_SUB, "max-w-2xl")}>
           Il répond à vos clients depuis sa base de connaissances et s'intègre en widget sur votre
           site. Les modèles marqués « MCP » vont plus loin : ils interrogent votre boutique en
@@ -258,7 +259,7 @@ function PublicTemplateConfig({ preset, onClose, dashboardId, workspaceId, proje
         await callEdge("mcp-gateway", { action: "discover", server_id: serverId }).catch(() => {});
       }
 
-      setStep("Création du collaborateur…");
+      setStep("Création de l'agent…");
       const { seed } = preset;
       const { data, error: err } = await supabase
         .from("rag_agents")
@@ -324,7 +325,7 @@ function PublicTemplateConfig({ preset, onClose, dashboardId, workspaceId, proje
         </div>
 
         <div className="mt-5 space-y-4">
-          <SoftField label="Nom du collaborateur">
+          <SoftField label="Nom de l'agent">
             <SoftInput
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -537,7 +538,7 @@ function BuildYourOwn({ dashboardId, workspaceId, projectId, base }: {
         </button>
         <input
           value={name} onChange={(e) => setName(e.target.value)} autoFocus
-          placeholder="Nom du collaborateur"
+          placeholder="Nom de l'agent"
           className="min-w-0 flex-1 bg-transparent text-[26px] font-semibold tracking-tight placeholder:text-muted-foreground/50 focus:outline-none"
         />
       </div>
@@ -576,7 +577,7 @@ function BuildYourOwn({ dashboardId, workspaceId, projectId, base }: {
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground">
         {provider === OWN_MODELS
-          ? "Le collaborateur appellera votre propre endpoint avec votre clé, aucune inférence ne passe par nos fournisseurs."
+          ? "L'agent appellera votre propre endpoint avec votre clé, aucune inférence ne passe par nos fournisseurs."
           : ownModelOptions.length
             ? "Vous pouvez aussi utiliser vos propres modèles (option « Vos modèles »)."
             : <>Pour utiliser vos propres modèles (API cloud ou endpoint interne), ajoutez-les dans <span className="font-medium text-foreground">AI Ops → Modèles</span>.</>}
@@ -584,7 +585,7 @@ function BuildYourOwn({ dashboardId, workspaceId, projectId, base }: {
 
       {/* Apps + Skills */}
       <RowPicker
-        label="Apps" onAdd={() => setPicker(picker === "apps" ? null : "apps")}
+        label="Applications" onAdd={() => setPicker(picker === "apps" ? null : "apps")}
         chips={apps.map((slug) => ({
           key: slug,
           node: <><BrandLogo slug={slug} className="h-3.5 w-3.5" /> {connectorActionProvider(slug)?.name ?? slug}</>,
@@ -612,7 +613,7 @@ function BuildYourOwn({ dashboardId, workspaceId, projectId, base }: {
       )}
 
       <RowPicker
-        label="Skills" onAdd={() => setPicker(picker === "skills" ? null : "skills")}
+        label="Compétences" onAdd={() => setPicker(picker === "skills" ? null : "skills")}
         chips={skills.map((id) => ({
           key: id, node: <>{skillName(id)}</>,
           onRemove: () => setSkills((v) => v.filter((s) => s !== id)),
@@ -664,7 +665,7 @@ function BuildYourOwn({ dashboardId, workspaceId, projectId, base }: {
         <label className="mb-2 block text-sm text-muted-foreground">Instructions</label>
         <Textarea
           rows={11} value={instructions} onChange={(e) => setInstructions(e.target.value)}
-          placeholder="Que fait ce collaborateur ? Sa procédure de travail, étape par étape, et ses règles absolues."
+          placeholder="Que fait cet agent ? Sa procédure de travail, étape par étape, et ses règles absolues."
           className="resize-none rounded-2xl bg-background/60 text-sm"
         />
       </div>

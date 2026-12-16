@@ -14,9 +14,9 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { CircleNotchIcon as Loader2 } from "@phosphor-icons/react";
-import { callEdge } from "@/lib/edge";
 import { supabase } from "@/lib/supabase";
 import { useCurrentContext } from "@/hooks/useCurrentContext";
+import { useComposioToolkits } from "@/features/service-dashboards/useToolkits";
 import { findProvider } from "@/lib/providers";
 import { ConnectorDialog } from "@/features/integrations/ConnectorDialog";
 import {
@@ -53,14 +53,7 @@ export function ConnectorCards({ proposal }: { proposal: ConnectorProposal }) {
 
   // Real catalogue entries give the card its logo, auth mode and description;
   // a slug we don't know still renders, just plainer.
-  const { data: toolkits } = useQuery({
-    queryKey: ["composio_toolkits"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const res = await callEdge<{ toolkits: ComposioToolkit[] }>("composio-catalog", {});
-      return res.toolkits;
-    },
-  });
+  const { data: toolkits } = useComposioToolkits();
 
   const { data: connectors } = useQuery({
     queryKey: ["assistant_connector_status", projectId, dashboardId ?? null],

@@ -324,7 +324,7 @@ export function AgentWorkChip({
   return (
     <span
       className="relative flex shrink-0 items-center"
-      title={working ? "Un collaborateur travaille sur cette tâche en ce moment" : "Confié à un collaborateur"}
+      title={working ? "Un agent travaille sur cette tâche en ce moment" : "Confié à un agent"}
     >
       <AgentStack ids={ids} agents={agents ?? []} max={2} />
       {working && (

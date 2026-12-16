@@ -1,0 +1,102 @@
+# Monitoring des conteneurs du poste (Docker Desktop).
+#
+#   docker compose -f monitoring/compose.yaml up -d                  Grafana sur http://localhost:3001
+#   docker compose -f monitoring/compose.yaml --profile collabo up -d   + le relais vers Collabo (RELAY_TOKEN dans .env)
+#
+# Chemin des mesures : socket Docker -> docker-proxy (lecture seule) -> Telegraf
+# -> Prometheus -> Grafana. Seul Grafana a un port, sur la boucle locale.
+# Telegraf plutôt que cAdvisor : ce dernier perd les noms des conteneurs avec le
+# stockage containerd de Docker 29.
+
+name: docker-monitoring
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "2" } }
+
+services:
+  docker-proxy:
+    <<: *defaults
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: monitoring-docker-proxy
+    environment:
+      CONTAINERS: 1   # lister, inspecter, mesurer
+      INFO: 1
+      POST: 0         # aucune écriture : ni démarrage, ni arrêt, ni exec
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [docker-api]
+    mem_limit: 128m
+
+  telegraf:
+    <<: *defaults
+    image: telegraf:1.40.4-alpine
+    container_name: monitoring-telegraf
+    volumes: ["./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro"]
+    networks: [docker-api, monitoring]
+    depends_on: [docker-proxy]
+    mem_limit: 256m
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.16.0
+    container_name: monitoring-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=4GB
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [monitoring]
+    mem_limit: 768m
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.3.2
+    container_name: monitoring-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?voir monitoring/.env}
+      GF_SERVER_ROOT_URL: http://localhost:3001
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_DEFAULT_LANGUAGE: fr-FR
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/docker.json
+    ports: ["127.0.0.1:3001:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring, edge]
+    depends_on: [prometheus]
+    mem_limit: 768m
+
+  # Le relais de Collabo : il va chercher les demandes de l'agent (appels
+  # sortants seulement) et ne peut joindre que Grafana. Le jeton Grafana reste ici.
+  collabo-relay:
+    <<: *defaults
+    profiles: [collabo]
+    build: ../connector-relay
+    image: founderos/connector-relay:0.1.0
+    container_name: monitoring-collabo-relay
+    environment:
+      FOUNDEROS_URL: ${FOUNDEROS_URL:-http://host.docker.internal:8787}
+      RELAY_TOKEN: ${RELAY_TOKEN:-}
+      RELAY_ALLOWED_HOSTS: grafana:3000
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+    networks: [monitoring, edge]
+    depends_on: [grafana]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 128m
+
+networks:
+  docker-api: { internal: true }   # le socket Docker n'est joignable que par Telegraf
+  monitoring: { internal: true }
+  edge: {}
+
+volumes:
+  prometheus-data:
+  grafana-data:

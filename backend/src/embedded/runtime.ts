@@ -2,10 +2,10 @@
 //
 //   1. s'annonce à FounderOS avec sa clé d'API (SDK, /embedded/v1/hello) et reçoit
 //      la configuration à jour de son agent ;
-//   2. démarre le moteur OpenCode avec le plugin de l'agent FounderOS : son prompt,
-//      ses modèles (par la passerelle ou en direct), l'outillage par lots dont les
-//      outils de la plateforme et la recherche passent par le SDK ; le shell et les
-//      fichiers sont ceux de CE conteneur (/workspace) ;
+//   2. démarre le moteur d'agents (Claude Agent SDK) avec l'agent FounderOS : son
+//      prompt, ses modèles (par la passerelle ou en direct), l'outillage par lots
+//      dont les outils de la plateforme et la recherche passent par le SDK
+//      FounderOS ; le shell et les fichiers sont ceux de CE conteneur (/workspace) ;
 //   3. bat toutes les 15 s, et exécute les ordres reçus : un tour de chat ou une
 //      mission (préparés par FounderOS : contexte du run, consigne), pause, reprise,
 //      rechargement de la configuration, arrêt.
@@ -41,11 +41,11 @@ const { FounderOS, FounderOSError } = await import("./sdk.ts");
 const { fromJsonl, localIndex } = await import("./knowledge.ts");
 const { machineInfo } = await import("./machine-info.ts");
 const { createHarness } = await import("../harness/host.ts");
-const { agentPlugin, newAgentState } = await import("../harness/agent-plugin.ts");
+const { newAgentState, sessionEngine } = await import("../harness/agent-session.ts");
 const { modelForRoute } = await import("../harness/agent-profile.ts");
 const { startBridge } = await import("../harness/bridge.ts");
 const { startChatTurn, startTaskRun } = await import("../harness/chat.ts");
-const { toolCallScope } = await import("../harness/toolkit/plugin.ts");
+const { toolCallScope } = await import("../harness/toolkit/mcp.ts");
 const { classifyRequest } = await import("../edge/_shared/model-router.ts");
 type AgentProfile = import("../harness/agent-profile.ts").AgentProfile;
 type HarnessStore = import("../harness/store.ts").HarnessStore;
@@ -54,7 +54,9 @@ type TrailEntry = import("../harness/bridge.ts").TrailEntry;
 type RunAction = import("./sdk.ts").RunAction;
 type SearchIndex = import("../harness/toolkit/grep.ts").SearchIndex;
 type RunOutcome = import("../harness/bridge.ts").RunOutcome;
-type Kit = import("../harness/toolkit/plugin.ts").Kit;
+type Kit = import("../harness/toolkit/mcp.ts").Kit;
+type AgentSupport = import("../harness/agent-session.ts").AgentSupport;
+type Bridge = import("../harness/bridge.ts").Bridge;
 
 const log = (msg: string) => console.log(`[agent] ${new Date().toISOString()} ${msg}`);
 const env = (k: string, d = "") => process.env[k] || d;
@@ -217,7 +219,7 @@ const store: HarnessStore = {
 
 // ── Le moteur ──
 const state = newAgentState();
-let bridgeRef: ReturnType<typeof startBridge> | null = null;
+let bridgeRef: Bridge | null = null;
 const kit = async (): Promise<Kit> => {
   const listed = await fos.tools.list();
   return {
@@ -238,23 +240,25 @@ const kit = async (): Promise<Kit> => {
     },
   };
 };
-// Le conteneur est la machine de l'agent : son shell est permis, rien hors du dossier de travail.
-const permissions = [
-  { action: "*", resource: "*", effect: "allow" },
-  ...(manifest.machine.shell ? [] : [{ action: "shell", resource: "*", effect: "deny" }]),
-  { action: "external_directory", resource: "*", effect: "deny" },
-];
-const plugin = agentPlugin(agentId, async () => profileOf(manifest), state, {
-  kit, skillsDir: path.join(dataDir, "skills"), permissions, log,
-});
 const harness = await createHarness({
-  dataDir: path.join(dataDir, "opencode"),
-  fetchModels: false,
-  instances: { key: () => agentId, configure: () => ({ plugins: [plugin] }) },
+  dataDir: path.join(dataDir, "harness"),
   log: (level, message) => log(`${level} ${message}`),
 });
 // Les sessions travaillent dans /workspace, le dossier de la machine.
 const host = { ...harness, agentDir: async () => workspaceDir };
+const agents: AgentSupport = {
+  state,
+  load: async () => profileOf(manifest),
+  choose: async (profile: AgentProfile, text: string) => {
+    const tier = classifyRequest(text, { mode: "chat" }).model;
+    return { model: modelForRoute(profile, tier), tier, need: null };
+  },
+  kit: () => kit(),
+  // Le conteneur est la machine de l'agent : son shell est permis (fichiers : seulement /workspace).
+  extraTools: manifest.machine.shell ? ["Bash"] : [],
+  log,
+};
+const sessions = sessionEngine(host, agents, () => bridgeRef!);
 
 // ── La conduite des runs, par la plateforme ──
 const refOf = (run: BoundRun) => ({ run_id: run.runId, session_id: run.sessionId });
@@ -267,13 +271,12 @@ const heavyFor = (run: BoundRun) => {
 /** Les gestes décidés par la plateforme, appliqués à la session locale. */
 async function apply(run: BoundRun, actions: RunAction[]) {
   for (const a of actions) {
-    if (a.type === "steer") await harness.opencode.sessions.prompt({ sessionID: run.sessionId, text: a.text, delivery: "steer" });
-    else if (a.type === "prompt") await harness.opencode.sessions.prompt({ sessionID: run.sessionId, text: a.text });
-    else if (a.type === "interrupt") await harness.opencode.session.interrupt({ sessionID: run.sessionId });
+    if (a.type === "steer" || a.type === "prompt") await sessions.deliver(run.sessionId, a.text);
+    else if (a.type === "interrupt") await bridgeRef?.interrupt(run.sessionId, "arrêté par la plateforme");
     else if (a.type === "escalate") state.turnModels.set(run.sessionId, a.model);
   }
 }
-const bridge = startBridge(harness.opencode, store, {
+const bridge = startBridge(sessions.engine, store, {
   log,
   afterStep: async (run, info) => {
     const { actions } = await fos.runs.step(refOf(run), { trail: compact(info.trail), steps: info.steps, cost_usd: info.costUsd, heavy: heavyFor(run) });
@@ -318,16 +321,8 @@ async function finishOffline(run: BoundRun, outcome: RunOutcome) {
   });
   log(`run ${run.runId} clos hors ligne`);
 }
-const agents = {
-  state,
-  load: async () => profileOf(manifest),
-  choose: async (profile: AgentProfile, text: string) => {
-    const tier = classifyRequest(text, { mode: "chat" }).model;
-    return { model: modelForRoute(profile, tier), tier, need: null };
-  },
-};
 const deps = { harness: host, store, bridge, agents };
-const self = { id: agentId, name: manifest.agent.name, workspace_id: manifest.agent.workspace_id, project_id: manifest.agent.project_id, harness: "opencode" as const };
+const self = { id: agentId, name: manifest.agent.name, workspace_id: manifest.agent.workspace_id, project_id: manifest.agent.project_id, harness: "claude-sdk" as const };
 
 // ── Les ordres ──
 const TASK_KINDS = ["mission", "room", "workflow", "a2a"] as const;

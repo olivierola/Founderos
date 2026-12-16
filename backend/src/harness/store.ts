@@ -2,8 +2,9 @@
 //
 // Postgres reste la source de vérité métier : runs, timeline, messages et
 // consommation y sont écrits dans les MÊMES tables que l'ancien moteur, pour
-// que le front n'ait rien à changer. OpenCode, lui, ne garde que son état
-// d'exécution (sa base SQLite).
+// que le front n'ait rien à changer. Le Claude Agent SDK, lui, ne garde que
+// ses sessions (HARNESS_DIR) ; leur identifiant est rangé dans les colonnes
+// opencode_session_id (nom historique).
 //
 // Une interface plutôt que des appels Supabase dispersés : les tests du
 // harnais tournent sur un magasin en mémoire, sans base.
@@ -15,7 +16,7 @@ export interface HarnessAgent {
   name: string;
   workspace_id: string;
   project_id: string;
-  harness: "legacy" | "opencode";
+  harness: "legacy" | "opencode" | "claude-sdk";
 }
 
 /** Ce qu'un run sert : une conversation, une mission, une salle, un workflow, un collègue. */
@@ -59,6 +60,8 @@ export interface UsageRow {
   promptTokens: number;
   completionTokens: number;
   cachedTokens: number;
+  /** Tokens écrits dans le cache (Claude les facture plus cher que l'entrée). */
+  cacheWriteTokens?: number;
   costUsd: number;
   source: "step" | "title" | "compaction" | "generate";
 }
@@ -72,9 +75,9 @@ export interface HarnessStore {
   setConversationSession(conversationId: string, sessionId: string): Promise<void>;
   /** Les derniers messages de la conversation, du plus ancien au plus récent. */
   recentMessages(conversationId: string, limit: number): Promise<Array<{ role: string; content: string }>>;
-  /** Le run OpenCode encore en cours sur cette conversation. */
+  /** Le run encore en cours sur cette conversation. */
   activeRun(conversationId: string): Promise<{ runId: string; sessionId: string } | null>;
-  /** Le run de cette conversation qui attend la réponse à une question de l'agent (formulaire OpenCode). */
+  /** Le run de cette conversation qui attend la réponse à une question de l'agent (outil question). */
   pendingQuestion?(conversationId: string): Promise<{
     runId: string; sessionId: string; formId: string;
     fields: Array<{ key: string; options?: string[]; multiple?: boolean }>;
@@ -84,7 +87,7 @@ export interface HarnessStore {
     agent: HarnessAgent; conversationId: string | null; sessionId: string; via: string;
     runId?: string | null; meta?: Record<string, unknown>;
   }): Promise<string>;
-  /** Les runs OpenCode en cours (pour les réattacher au redémarrage). */
+  /** Les runs en cours (pour les reprendre au redémarrage). */
   runningRuns(): Promise<BoundRun[]>;
   /** Parmi ces runs, ceux que quelqu'un a annulés. */
   cancelledAmong(runIds: string[]): Promise<string[]>;
@@ -105,7 +108,7 @@ export function supabaseStore(
       const { data, error } = await admin.from("internal_agents")
         .select("id, name, workspace_id, project_id").eq("id", agentId).maybeSingle();
       if (error || !data) return null;
-      return { ...(data as Omit<HarnessAgent, "harness">), harness: "opencode" };
+      return { ...(data as Omit<HarnessAgent, "harness">), harness: "claude-sdk" };
     },
     async hasAgentAccess(agentId, userId) {
       const { data } = await admin.rpc("has_internal_agent_access", { p_agent_id: agentId, p_user_id: userId });

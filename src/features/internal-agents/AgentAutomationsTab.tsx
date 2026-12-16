@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -145,7 +146,8 @@ export function AgentAutomationsTab({ agent }: { agent: InternalAgent }) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="flex flex-col gap-2">
+      <div className={`${HEADER_SWARM} flex flex-col gap-2`}>
+        <HeaderSwarm />
         <h2 className="text-2xl font-semibold tracking-tight">Automatisations</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Activez des automatisations préconçues : {agent.name} exécute la recette sur un rythme planifié en utilisant

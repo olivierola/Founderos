@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowCounterClockwise, CheckIcon, CircleNotchIcon } from "@phosphor-icons/react";
@@ -48,7 +49,8 @@ export function AgentAvatarTab({ agent }: { agent: InternalAgent }) {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <header className="mb-5">
+      <header className={`${HEADER_SWARM} mb-5`}>
+        <HeaderSwarm />
         <h2 className="text-2xl font-semibold tracking-tight">Avatar</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Le visage de {agent.name} partout dans l'app : la liste, le chat, les cartes, les salles. Un robot animé
@@ -56,7 +58,7 @@ export function AgentAvatarTab({ agent }: { agent: InternalAgent }) {
         </p>
         {!isOwner && (
           <p className="mt-3 rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            Seule la personne qui a créé ce collaborateur peut enregistrer son avatar. Vous pouvez essayer des
+            Seule la personne qui a créé cet agent peut enregistrer son avatar. Vous pouvez essayer des
             combinaisons, elles ne seront pas gardées.
           </p>
         )}

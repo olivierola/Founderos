@@ -1,5 +1,5 @@
 // Le cycle de vie d'un run sur le harnais : ce qui se passe quand l'exécution
-// OpenCode s'arrête (bridge.ts → settle), et quand l'agent pose une question.
+// le Claude Agent SDK s'arrête (bridge.ts → settle), et quand l'agent pose une question.
 //
 // Repris de la fin de runMissionTick (ancien moteur), dans le même ordre :
 //
@@ -49,6 +49,8 @@ import type { RunOutcome, RunQuestion, TrailEntry } from "./bridge.ts";
 import { legacyNameFor } from "./toolkit/catalogue.ts";
 import { dropResearch, persistFindings } from "./research.ts";
 import { classifyFailure, connectionKeyOf, isProviderFailure, noteFailure, noteSuccess } from "./failures.ts";
+import { guardOutput } from "./guard.ts";
+import { clearTaint } from "./provenance.ts";
 import { quiet, quietAs, dbQuiet } from "./quiet.ts";
 
 type Admin = SupabaseClient;
@@ -217,6 +219,11 @@ export function createLifecycle(deps: LifecycleDeps) {
     if (content && await checks(admin, run, agent, outcome, mission) === "continue") return "continue";
 
     let final = outcome.text;
+    // Les garde-fous sur ce qui SORT : la réponse finale, comme le résultat d'un outil.
+    if (content && final.trim()) {
+      const held = await guardOutput(admin, agent, run.runId, final).catch(quietAs("harness/lifecycle", null));
+      if (held) final = held;
+    }
     await reportFallback(admin, run, agent, final);
     await salvageReportDraft(admin as never, agent, run.runId, { mission_id: meta.mission_id ?? null, conversation_id: run.conversationId });
 
@@ -236,7 +243,7 @@ export function createLifecycle(deps: LifecycleDeps) {
 
     const stats = {
       tokIn: outcome.tokensIn, tokOut: outcome.tokensOut, cost: outcome.costUsd, actions: outcome.toolCalls,
-      provider: outcome.model.provider || "opencode", model: outcome.model.id || "unknown",
+      provider: outcome.model.provider || "claude-sdk", model: outcome.model.id || "unknown",
     };
     if (kind === "mission") {
       if (!final.trim()) final = "Mission terminée : voir le détail des étapes et des livrables.";
@@ -269,6 +276,7 @@ export function createLifecycle(deps: LifecycleDeps) {
       await reportBindings(admin, meta, true, final);
     }
     remember(run.runId, "succeeded", final);
+    clearTaint(run.runId);
     // Ce que le run a trouvé en cherchant devient une mémoire pour la prochaine fois.
     await persistFindings(run.runId).catch(quiet("harness/lifecycle"));
     if (content) captureKnowledgeInBackground(admin as never, {
@@ -317,6 +325,7 @@ export function createLifecycle(deps: LifecycleDeps) {
       }).catch(quiet("harness/lifecycle"));
     }
     remember(run.runId, "failed", message);
+    clearTaint(run.runId);
     dropResearch(run.runId);
   }
 
@@ -329,6 +338,7 @@ export function createLifecycle(deps: LifecycleDeps) {
     }
     await reportBindings(admin, meta, false, "Run annulé.");
     remember(run.runId, "cancelled", "Run annulé.");
+    clearTaint(run.runId);
     dropResearch(run.runId);
   }
 

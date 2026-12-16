@@ -146,6 +146,25 @@ export async function guardToolCall(
   return `ERROR: Action bloquée par le guardrail « ${hits[0].title} » (${hits[0].matched ? `correspondance : ${hits[0].matched}` : "règle de sécurité"}). Ne la contourne pas avec une variante : fais sans, ou explique à la personne pourquoi elle est nécessaire.`;
 }
 
+/**
+ * La réponse finale d'un run, avant qu'elle ne sorte (conversation, canal,
+ * salle, mission) : les mêmes règles que le résultat d'un outil, jugement
+ * sémantique compris (un appel par run). Rend null si elle passe, sinon le
+ * texte qui la remplace (incident enregistré).
+ */
+export async function guardOutput(
+  admin: SupabaseClient, agent: GuardAgent, runId: string, text: string, rows?: GuardrailRow[],
+): Promise<string | null> {
+  const g = rows ?? await loadAgentGuardrails(admin, agent);
+  const hits = await evaluate(admin, agent, runId, g, "tool_result", text.slice(0, 8000));
+  if (!hits.length) return null;
+  const block = strongestEnforcement(hits) === "block";
+  await logHits(admin, agent, runId, "output", hits, block);
+  if (!block) return null;
+  await recordGuardrailIncident(admin as never, agent, runId, hits[0].title, "tool_result", hits[0].matched).catch(quiet("harness/guard"));
+  return `⚠️ Réponse retenue par le garde-fou « ${hits[0].title} » : elle enfreint une règle de sécurité de cet espace et n'a pas été transmise. Le détail du travail reste dans la timeline du run.`;
+}
+
 /** Le résultat d'un outil : tel quel s'il passe, sinon remplacé par une ERROR. */
 export async function guardToolResult(
   admin: SupabaseClient, agent: GuardAgent, runId: string | null, rows: GuardrailRow[], name: string, result: string,

@@ -7,7 +7,7 @@ import { useShellNav } from "./AppShell";
 import { useAssistant } from "@/lib/assistant-context";
 import { useActiveDashboard } from "./useActiveDashboard";
 import { UsageMeter } from "./UsageMeter";
-import { navIcon, navItem, navSection, PRIMARY_WIDTH } from "./navStyles";
+import { navIcon, navIconWeight, navItem, navSection, PRIMARY_WIDTH } from "./navStyles";
 
 export function PrimarySidebar() {
   const { workspaceSlug = "default", projectSlug = "default" } = useParams();
@@ -44,7 +44,7 @@ export function PrimarySidebar() {
                   : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
               )}
             >
-              <Icon className="h-[18px] w-[18px]" weight={isActive ? "fill" : "regular"} />
+              <Icon className="h-[18px] w-[18px]" weight={navIconWeight(isActive)} />
             </NavLink>
           </TooltipTrigger>
           <TooltipContent side="right">{mod.label}</TooltipContent>
@@ -54,7 +54,7 @@ export function PrimarySidebar() {
 
     return (
       <NavLink key={mod.slug} to={to} className={navItem(isActive, "group")}>
-        <Icon className={navIcon(isActive)} weight={isActive ? "fill" : "regular"} />
+        <Icon className={navIcon(isActive)} weight={navIconWeight(isActive)} />
         <span className="min-w-0 flex-1 truncate">{mod.label}</span>
         {hasChildren && (
           <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" />
@@ -67,9 +67,9 @@ export function PrimarySidebar() {
     <TooltipProvider delayDuration={100}>
       <aside
         data-primary-sidebar
-        // Ni fond ni bordure : comme la barre d'un tableau de service, elle est
-        // posée sur le fond de la coque, et seul le contenu a une surface.
-        className="flex h-full shrink-0 flex-col overflow-hidden transition-[width] duration-200"
+        // Pleine hauteur et à fleur du bord (30/11/2026) : c'est la colonne
+        // de la page, pas une carte posée dessus.
+        className="sd-rail flex shrink-0 flex-col overflow-hidden rounded-r-[22px] transition-[width] duration-200"
         style={{ width: expanded ? PRIMARY_WIDTH.expanded : PRIMARY_WIDTH.collapsed }}
       >
         {/* Nav — les zones, titrées en gris sans filet. Le dépliage vit sur la
@@ -80,7 +80,7 @@ export function PrimarySidebar() {
               (l'accueil du projet rouvre le dernier espace ouvert). */}
           {expanded ? (
             <NavLink to={`/app/${workspaceSlug}/${projectSlug}`} end className={navItem(false, "mb-2")}>
-              <ArrowUUpLeftIcon className={navIcon(false)} />
+              <ArrowUUpLeftIcon className={navIcon(false)} weight="bold" />
               <span className="min-w-0 flex-1 truncate">Retour à l'espace</span>
             </NavLink>
           ) : (
@@ -124,7 +124,7 @@ export function PrimarySidebar() {
           </div>
           {expanded ? (
             <button onClick={() => assistant.toggle()} className={navItem(false)}>
-              <HelpCircle className={navIcon(false)} />
+              <HelpCircle className={navIcon(false)} weight="bold" />
               <span className="min-w-0 flex-1 truncate text-left">Aide et ressources</span>
             </button>
           ) : (

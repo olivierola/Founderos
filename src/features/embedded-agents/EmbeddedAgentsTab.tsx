@@ -58,7 +58,7 @@ export function EmbeddedAgentsTab({ dashboardId, base }: { dashboardId: string; 
     <PageShell>
       <PageHeader
         title="Agents embarqués"
-        description="Un agent FounderOS empaqueté avec sa machine : un conteneur qui tourne où vous le voulez, sur un serveur du client ou près des données, et qui reste piloté d'ici."
+        description="Un agent et sa machine dans un conteneur, à lancer où vous voulez, piloté d'ici."
         actions={<Button onClick={() => setCreating(true)}><PlusIcon className="mr-1.5 h-4 w-4" /> Créer un agent embarqué</Button>}
       />
       {isLoading ? (
@@ -74,17 +74,30 @@ export function EmbeddedAgentsTab({ dashboardId, base }: { dashboardId: string; 
               return (
                 <button
                   key={a.id} type="button" onClick={() => select(a.id)}
-                  className={cn("w-full rounded-lg border px-3 py-2.5 text-left transition-colors",
-                    a.id === selectedId ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50")}
+                  aria-current={a.id === selectedId ? "true" : undefined}
+                  className={cn(
+                    "group w-full rounded-2xl border px-3.5 py-3 text-left transition-colors",
+                    a.id === selectedId
+                      ? "border-primary/40 bg-primary/[0.07]"
+                      : "border-border hover:border-foreground/20 hover:bg-muted/60",
+                  )}
                 >
-                  <div className="flex items-center gap-2">
-                    <PackageIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className={cn(
+                      "grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-colors",
+                      a.id === selectedId ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                    )}>
+                      <PackageIcon weight="bold" className="h-[17px] w-[17px]" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{a.name}</span>
+                    {last && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">v{last.version}</span>}
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[12px] text-muted-foreground">
-                    <span className={cn("h-1.5 w-1.5 rounded-full", live ? "bg-emerald-500" : "bg-muted-foreground/40")} />
-                    {live ? `${live} instance${live > 1 ? "s" : ""} en ligne` : "aucune instance en ligne"}
-                    {last && <span className="ml-auto font-mono">v{last.version}</span>}
+                  <div className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+                    <span className={cn(
+                      "h-2 w-2 rounded-full",
+                      live ? "bg-emerald-500 ring-2 ring-emerald-500/25" : "bg-muted-foreground/35",
+                    )} />
+                    {live ? `${live} en ligne` : "hors ligne"}
                   </div>
                 </button>
               );
@@ -99,16 +112,34 @@ export function EmbeddedAgentsTab({ dashboardId, base }: { dashboardId: string; 
   );
 }
 
+const LINK_LABEL: Record<string, string> = {
+  connected: "Connectée",
+  intermittent: "Intermittente",
+  isolated: "Isolée",
+};
+
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="max-w-2xl rounded-xl border border-border p-6">
-      <div className="text-[15px] font-medium">Votre premier agent embarqué</div>
-      <ol className="mt-3 space-y-2 text-[13px] text-muted-foreground">
-        <li>1. Créez-le, puis donnez-lui ses consignes, ses pools et ses skills sur sa fiche, comme un collaborateur.</li>
-        <li>2. Réglez sa machine : ressources, paquets, fichiers de départ, modèle, ce qui remonte à FounderOS.</li>
-        <li>3. Exportez son conteneur et lancez-le où vous voulez avec une clé d'API, ou lancez-le ici si Docker tourne sur cet hôte.</li>
+    <div className="max-w-2xl rounded-2xl border border-border p-7">
+      <div className="text-[17px] font-semibold tracking-[-0.02em]">Votre premier agent embarqué</div>
+      <ol className="mt-5 space-y-3.5">
+        {[
+          ["Créez-le", "Consignes, pools et skills, comme un agent."],
+          ["Réglez sa machine", "Ressources, paquets, modèle, ce qui remonte."],
+          ["Lancez-le", "Son conteneur, où vous voulez, avec une clé d'API."],
+        ].map(([title, line], i) => (
+          <li key={title} className="flex gap-3.5">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/[0.12] text-[12px] font-semibold text-primary">
+              {i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold tracking-[-0.01em]">{title}</span>
+              <span className="block text-[13px] text-muted-foreground">{line}</span>
+            </span>
+          </li>
+        ))}
       </ol>
-      <Button className="mt-4" onClick={onCreate}><PlusIcon className="mr-1.5 h-4 w-4" /> Créer un agent embarqué</Button>
+      <Button className="mt-6" onClick={onCreate}><PlusIcon className="mr-1.5 h-4 w-4" /> Créer un agent embarqué</Button>
     </div>
   );
 }
@@ -205,6 +236,9 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
   }, [draft, config, lists]);
 
   if (!draft) return <p className="text-[13px] text-muted-foreground">Configuration introuvable.</p>;
+
+  const liveCount = (data.instances ?? []).filter((i) => i.agent_id === agent.id && isLive(i)).length;
+  const lastBuild = (data.builds ?? []).find((b) => b.agent_id === agent.id);
   const set = <K extends keyof EmbeddedConfig>(k: K, v: EmbeddedConfig[K]) => setDraft({ ...draft, [k]: v });
 
   const act = async (name: string, fn: () => Promise<unknown>, ok?: string) => {
@@ -235,7 +269,7 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
     <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[17px] font-semibold">{agent.name}</div>
+          <div className="text-[19px] font-semibold tracking-[-0.02em]">{agent.name}</div>
           <p className="text-[13px] text-muted-foreground">{agent.persona || "Agent embarqué"}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => navigate(`${base}/agent/${agent.id}`)}>
@@ -243,7 +277,25 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
         </Button>
       </div>
 
-      <Card title="La machine" icon={CpuIcon} hint="Le conteneur de l'agent : ses ressources, son shell, ce qu'on y installe et ce qu'on y dépose.">
+      {/* Les trois faits qu'on vient chercher en ouvrant la fiche, avant la
+          moindre case à cocher : ce qui tourne, sur quelle version, et comment
+          la machine parle à la plateforme. */}
+      <dl className="grid divide-y divide-border rounded-2xl border border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {[
+          { k: "En ligne", v: liveCount ? `${liveCount} instance${liveCount > 1 ? "s" : ""}` : "Aucune", lit: liveCount > 0 },
+          { k: "Version", v: lastBuild ? `v${lastBuild.version}` : "Jamais construite" },
+          { k: "Liaison", v: LINK_LABEL[draft.connectivity] ?? draft.connectivity },
+        ].map((f) => (
+          <div key={f.k} className="px-4 py-3.5">
+            <dt className="text-[11.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground/75">{f.k}</dt>
+            <dd className={cn("mt-1.5 text-[17px] font-semibold tracking-[-0.02em]", f.lit && "text-emerald-600 dark:text-emerald-400")}>
+              {f.v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <Card title="La machine" icon={CpuIcon} hint="Ressources, shell, paquets et fichiers de départ.">
         <Field label="Outils du catalogue">
           <ToolPicker catalog={data.catalog ?? null} value={draft.tools ?? []} onChange={(ids) => set("tools", ids)} />
         </Field>
@@ -252,7 +304,7 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
           <Field label="Mémoire (Mo)"><Input type="number" min={256} step={256} value={draft.memory_mb} onChange={(e) => set("memory_mb", Number(e.target.value))} /></Field>
           <Field label="Disque (Mo)"><Input type="number" min={512} step={512} value={draft.disk_mb} onChange={(e) => set("disk_mb", Number(e.target.value))} /></Field>
         </div>
-        <Toggle label="Shell dans le conteneur" desc="L'agent lance des commandes dans sa machine (scripts, outils installés). Rien hors de /workspace." checked={draft.shell_enabled} onChange={(v) => set("shell_enabled", v)} />
+        <Toggle label="Shell dans le conteneur" desc="Des commandes dans sa machine, rien hors de /workspace." checked={draft.shell_enabled} onChange={(v) => set("shell_enabled", v)} />
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Paquets système (apt)"><Input value={lists.apt} onChange={(e) => setLists({ ...lists, apt: e.target.value })} placeholder="ex. poppler-utils jq" /></Field>
           <Field label="Python (pip)"><Input value={lists.pip} onChange={(e) => setLists({ ...lists, pip: e.target.value })} placeholder="ex. pandas openpyxl" /></Field>
@@ -261,12 +313,12 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
         <SeedFiles files={draft.seed_files} onChange={(f) => set("seed_files", f)} />
       </Card>
 
-      <Card title="Le modèle" icon={TerminalWindowIcon} hint="Par FounderOS (clés et crédits de la plateforme), ou en direct sur le point d'accès du client : ses données ne passent alors pas par FounderOS.">
+      <Card title="Le modèle" icon={TerminalWindowIcon} hint="Par la plateforme, ou en direct sur le point d'accès du client.">
         <Choice
           value={draft.llm_route} onChange={(v) => set("llm_route", v)}
           options={[
-            ["founderos", "Par FounderOS", "Les modèles de l'agent, sur la connexion de la plateforme."],
-            ["direct", "En direct", "Un point d'accès compatible OpenAI ; sa clé est donnée au lancement (LLM_API_KEY)."],
+            ["founderos", "Par la plateforme", "Sur la connexion et les crédits de la plateforme."],
+            ["direct", "En direct", "Un point d'accès compatible OpenAI, sa clé au lancement."],
           ]}
         />
         {draft.llm_route === "direct" && (
@@ -277,14 +329,14 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
         )}
       </Card>
 
-      <Card title="Le lien avec FounderOS" icon={GlobeIcon} hint="Ce qui passe par le réseau et ce qui remonte. Les outils de la plateforme passent toujours par sa clé d'API, dans ses pools.">
+      <Card title="Le lien avec FounderOS" icon={GlobeIcon} hint="Ce qui passe par le réseau, et ce qui remonte ici.">
         <Field label="Connexion">
           <Choice
             value={draft.connectivity} onChange={(v) => set("connectivity", v)}
             options={[
               ["connected", "Connecté", "Tout en direct."],
-              ["intermittent", "Intermittent", "Réseau instable : ses écritures attendent le retour de la liaison, sa recherche passe sur la connaissance embarquée."],
-              ["isolated", "Isolé", "Aucune liaison : on lui parle sur le site, son journal s'importe ensuite ici."],
+              ["intermittent", "Intermittent", "Les écritures attendent la liaison ; la recherche reste embarquée."],
+              ["isolated", "Isolé", "On lui parle sur place ; son journal s'importe ensuite."],
             ]}
           />
         </Field>
@@ -295,7 +347,7 @@ function AgentPanel({ agent, data, dashboardId, base }: { agent: EmbeddedAgent; 
           <Choice
             value={draft.sync_level} onChange={(v) => set("sync_level", v)}
             options={[
-              ["full", "Tout", "Messages et étapes, comme un collaborateur."],
+              ["full", "Tout", "Messages et étapes, comme un agent."],
               ["summary", "Un résumé", "Les messages tronqués, les étapes."],
               ["metadata", "Statuts et coûts", "Rien du contenu : il reste sur l'instance."],
             ]}

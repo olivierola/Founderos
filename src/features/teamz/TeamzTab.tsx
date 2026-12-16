@@ -7,7 +7,7 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { AgentChatInput } from "@/components/ui/agent-chat-input";
-import { PAGE_PAD, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useTeams, useLiteAgents, gatherTeam } from "@/features/service-dashboards/live/teams";
 import type { AgentTeam } from "@/features/service-dashboards/model";
 import { TeamzDialog, type TeamzRequest } from "./TeamzFlow";
@@ -51,9 +51,10 @@ export function TeamzTab({ dashboardId, dashboardName }: { dashboardId: string; 
 
   return (
     <div className={cn("tz-accent", PAGE_PAD)}>
-      <header className="max-w-2xl">
+      <header className={HEADER_SWARM}>
+        <HeaderSwarm />
         <h1 className={PAGE_TITLE}>Équipes</h1>
-        <p className={PAGE_SUB}>
+        <p className={cn(PAGE_SUB, "max-w-2xl")}>
           Des équipes d'agents prêtes à travailler. Décrivez la vôtre ou installez-en une.
         </p>
       </header>

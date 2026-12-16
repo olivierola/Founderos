@@ -27,7 +27,8 @@ export const OPENROUTER_FREE_ROUTES: Record<string, string> = {
   light: "nvidia/nemotron-3.5-lightning:free,google/gemma-4-26b-a4b-it:free,openrouter/free",
   standard: "nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,openrouter/free",
   heavy: "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free",
-  code: "cohere/north-mini-code:free,nvidia/nemotron-3-ultra-550b-a55b:free,openrouter/free",
+  // cohere/north-mini-code:free a été retiré le 12/12/2026.
+  code: "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free,openrouter/free",
   vision: "nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,openrouter/free",
   long_context: "nvidia/nemotron-3.5-lightning:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free",
   judge: "nvidia/nemotron-3.5-lightning:free,google/gemma-4-26b-a4b-it:free,openrouter/free",

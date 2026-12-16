@@ -1,17 +1,61 @@
-import { HnPage } from "./hn/HnPage";
-import { ArtPanel, Btn, Card, Container, type Art } from "./hn/HnKit";
+import { Link } from "react-router-dom";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { SwarmField } from "@/components/swarm/SwarmField";
+import { PROVIDERS } from "@/lib/providers";
+import { Btn, Container } from "./vx/VxKit";
+import { VxPage, VxPageHero } from "./vx/VxPage";
+import { VxCapabilities, VxTimeline } from "./vx/VxSections";
+import { SwarmStatement } from "./vx/VxSwarm";
+import { CHECK, LINES, Label, SplitHead, SwarmStatsRow, SwarmSteps } from "./vx/VxSwarmKit";
 
 /* ═══ About ══════════════════════════════════════════════════════════════════
-   hunar.ai's About page: a two-line statement (ink, then grey) and a button,
-   a strip of framed pictures, "Who we are" in two columns, six value cards,
-   a mission card over a wide picture, and the vision in three columns.
+   swarm-ai.framer.website/about, section for section (10/12/2026):
 
-   The reference shows photographs of its team and offices. We show artwork
-   instead, and we state no fact about the company we cannot back — no
-   headcount, no offices, no funding. What is here is what we believe and
-   what we build. */
+     the title across from a grey line → a statement lit word by word as it
+     scrolls → a row of ruled figures → (the people slot: we show no portrait
+     we have not been given, so it carries our story instead) → "How we work",
+     three rules held on screen while the strokes take a new shape for each,
+     the last drawing "You" → a dark panel of ways to work with us. Then ours:
+     what we hold to, and the vision.
 
-const VALUES = [
+   We state no fact about the company we cannot back: no headcount, no
+   offices beyond where we work, no funding, no customers. The timeline is the
+   changelog's own dated entries; the slot where the reference shows its
+   leadership carries what we hold to instead. */
+
+/* From the changelog, as published there. Most recent first. */
+const STORY = [
+  {
+    time: "September 2026",
+    title: "Cloud collaborators you can hear and measure",
+    points: [
+      "Dictation in every composer: chat, rooms, the assistant and the public widget",
+      "A public stats page per Cloud collaborator, switched on one by one",
+      "A health alert and a real credit gauge, with an alert at 80%",
+    ],
+  },
+  {
+    time: "August 2026",
+    title: "Billing, reports and dashboards",
+    points: [
+      "Usage-based billing: measured credits, quotas per plan, capped overage",
+      "Agent reports become editable: the report is the editor",
+      "Dashboards per service: rooms, schedules, activity, artifacts",
+      "A workflow editor with two views of one graph",
+    ],
+  },
+  {
+    time: "July 2026",
+    title: "Tools from anywhere",
+    points: [
+      "Tools from a remote MCP server, with OAuth or a static header",
+      "Multi-file skills, read on demand rather than loaded in one block",
+      "One admin area for organisation, subscriptions and governance",
+    ],
+  },
+];
+
+const VALUES: { title: string; line: string }[] = [
   { title: "Proof over promises", line: "Show what the product does." },
   { title: "Safe by default", line: "The careful path is the default one." },
   { title: "Your data stays yours", line: "Connect to it, never copy it." },
@@ -20,117 +64,133 @@ const VALUES = [
   { title: "Think long term", line: "Build something that lasts." },
 ];
 
-const STRIP: { art: Art; word: string; line: string }[] = [
-  { art: "blue", word: "Approve", line: "Every write waits for a person." },
-  { art: "violet", word: "Trace", line: "Every call can be replayed." },
-  { art: "olive", word: "Own", line: "Your data, your keys, your model." },
+const VISION = [
+  {
+    title: "More work than people",
+    body: "Every company already has more work than people. Cloud collaborators can take a large share of it, the reconciling, the chasing, the screening, the reporting, but only if the company can see and control what they do.",
+  },
+  {
+    title: "Run by agents, supervised by people",
+    body: "We believe the next generation of work software will be run by Cloud collaborators, and supervised by the people who answer for the work.",
+  },
+  {
+    title: "Controls in the product",
+    body: "An approval gate on every write, a second check that can only add caution, a log you can replay, and keys that never leave the server. A Cloud workforce that runs inside your own tenant, on your terms.",
+  },
+];
+
+const RULES = [
+  {
+    tag: "Approve",
+    quote: "Every write waits for a person.",
+    name: "The approval gate",
+    role: "Reading runs freely; writing, sending, deleting and paying stop and ask",
+  },
+  {
+    tag: "Trace",
+    quote: "Every call can be replayed.",
+    name: "The audit trail",
+    role: "Arguments, result and duration for every call, exportable",
+  },
+  {
+    tag: "Own",
+    quote: "Your data, your keys, your model.",
+    name: "Your tenant",
+    role: "Credentials decrypted server-side only; inference on an endpoint you host if you choose",
+  },
+];
+
+const WAYS = [
+  { name: "Start in our cloud", kind: "Self-serve", where: "Minutes", to: "/signup" },
+  { name: "Run it in yours", kind: "Enterprise", where: "Your infrastructure", to: "/contact" },
+  { name: "Build with us", kind: "Partnership", where: "Paris · Lisbon", to: "/contact" },
+  { name: "Write about it", kind: "Press", where: "Anywhere", to: "/contact" },
 ];
 
 export function AboutPage() {
   return (
-    <HnPage>
-      {/* ══ The statement ════════════════════════════════════════════════ */}
-      <section className="bg-white">
-        <Container className="pb-16 pt-16 lg:pb-20 lg:pt-24">
-          <h1 className="max-w-[700px] text-[28px] font-medium leading-[1.2] tracking-[-0.04em] sm:text-[32px]">
-            <span className="text-[#0d0d0d]">Super intelligence should work for you, and answer to you.</span>
-            <br />
-            <span className="text-[#5c5c66]">
-              We're building a Cloud workforce companies can put on their real systems: governed, auditable, and running
-              inside their own tenant.
-            </span>
-          </h1>
-          <Btn to="/contact" className="mt-10">Talk to us</Btn>
-        </Container>
+    <VxPage>
+      <VxPageHero
+        chip="About"
+        title="We build the colleague we wanted to work with."
+        lead="A runtime that lets an AI collaborator touch a company's real systems, and leaves a trace anyone can check."
+      />
 
-        {/* The strip of framed pictures — artwork where the reference has photos. */}
-        <div className="grid gap-4 overflow-hidden pb-6 md:grid-cols-3">
-          {STRIP.map((a, i) => (
-            <div key={a.word} className={`bg-[#f5f5f8] p-6 ${i === 1 ? "md:self-start" : ""}`}>
-              <ArtPanel art={a.art} className={`flex items-end rounded-[14px] p-5 ${i === 1 ? "h-[200px]" : "h-[340px]"}`}>
-                <div className="rounded-[24px] bg-white px-4 py-3 text-[#0d0d0d] hn-shadow-lg">
-                  <div className="text-[20px] font-medium leading-[1.2] tracking-[-0.03em]">{a.word}</div>
-                  <div className="mt-0.5 text-[14px] text-[#5c5c66]">{a.line}</div>
-                </div>
-              </ArtPanel>
+      <SwarmStatement text="Most AI tools ask for trust first. We think trust has to be earned, one approved action at a time." />
+
+      <section className="pb-24">
+        <Container>
+          <SwarmStatsRow
+            items={[
+              { value: "2026", label: "the year the first collaborator shipped" },
+              { value: "2", label: "products on one runtime" },
+              { value: String(PROVIDERS.length), label: "connectors wired in" },
+              { value: "8", label: "kinds of agent, one set of rules" },
+            ]}
+          />
+        </Container>
+      </section>
+
+      <VxTimeline chip="Our story" title="What we have built, in order." lead="Each line here shipped, and the date it shipped on is in the changelog." items={STORY} />
+
+      <SwarmSteps
+        bare
+        label="How we work · three rules we don't bend"
+        steps={[
+          { title: "Ask before writing", body: RULES[0].role + ". " + RULES[0].quote, shape: CHECK },
+          { title: "Keep the trace", body: RULES[1].role + ". " + RULES[1].quote, shape: LINES },
+          { title: "You have the last word", body: "Collaborators propose and explain. People decide what happens.", shape: { kind: "glyph", text: "You", weight: 500 } },
+        ]}
+      />
+
+      <section className="px-3 pt-10 sm:px-5">
+        <div className="vx-dark vx-panel relative overflow-hidden bg-[color:var(--vx-page)]">
+          <SwarmField tone="dark" density={0.0016} />
+          <div className="relative px-7 py-14 sm:px-14 sm:py-[70px]">
+            <SplitHead
+              label="Work with us"
+              title="Four ways in."
+              lead="Whether you want a first collaborator this afternoon or the runtime on your own servers, the conversation starts the same way."
+            />
+            <ul className="mt-14 border-t border-[color:var(--vx-line)]">
+              {WAYS.map((w) => (
+                <li key={w.name}>
+                  <Link to={w.to} className="group grid grid-cols-[1fr_auto] items-center gap-4 border-b border-[color:var(--vx-line)] py-5 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
+                    <span className="text-[18px] tracking-[-0.015em]">{w.name}</span>
+                    <span className="vx-label hidden text-[color:var(--vx-quiet)] sm:block">{w.kind}</span>
+                    <span className="vx-label hidden text-[color:var(--vx-quiet)] sm:block">{w.where}</span>
+                    <ArrowRightIcon size={17} className="transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-10">
+              <Btn to="/contact" variant="accent">Write to us</Btn>
             </div>
-          ))}
+          </div>
         </div>
       </section>
 
-      {/* ══ Who we are ═════════════════════════════════════════════════════ */}
-      <section className="bg-white py-16 lg:py-20">
-        <Container>
-          <h2 className="text-[28px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d] sm:text-[32px]">Who we are</h2>
-          <div className="mt-6 grid max-w-[700px] gap-6 text-[18px] leading-[1.3] text-[#5c5c66] sm:grid-cols-2">
-            <div className="space-y-4">
-              <p>We're builders who think a Cloud collaborator is only useful once a company can trust it with real work.</p>
-              <p>We care about the model, but we care more about what surrounds it: the approval, the trace, the key.</p>
-            </div>
-            <div className="space-y-4">
-              <p>We work where super intelligence meets the systems companies already run, </p>
-              <p>finance, hiring, support, reporting, operations, and the governance that has to come with it.</p>
-            </div>
-          </div>
+      <VxCapabilities
+        chip="What we hold to"
+        title="Six things we will not trade away."
+        label="Principle"
+        items={VALUES.map((v) => ({ title: v.title, body: v.line }))}
+      />
 
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {VALUES.map((v) => (
-              <Card key={v.title} tone="bg" hover className="flex min-h-[240px] flex-col justify-between p-6">
-                <div className="text-[20px] font-medium leading-[1.3] text-[#0d0d0d]">{v.title}</div>
-                <div className="text-[18px] font-medium leading-[1.2] tracking-[-0.04em] text-[#5c5c66]">{v.line}</div>
-              </Card>
+      <section className="pb-24 md:pb-32">
+        <Container>
+          <Label>Our vision</Label>
+          <div className="mt-8 grid gap-10 border-t border-[color:var(--vx-line)] pt-10 md:grid-cols-3">
+            {VISION.map((v) => (
+              <div key={v.title} data-rise>
+                <h3 className="text-[26px] leading-[1.1] tracking-[-0.025em]">{v.title}</h3>
+                <p className="mt-4 text-[15px] leading-[1.55] text-[color:var(--vx-muted)]">{v.body}</p>
+              </div>
             ))}
           </div>
         </Container>
       </section>
-
-      {/* ══ The mission ═══════════════════════════════════════════════════ */}
-      <section className="bg-white pb-16 lg:pb-24">
-        <Container>
-          <ArtPanel art="blue" className="relative flex min-h-[560px] items-center rounded-[14px] p-6 sm:p-12">
-            <div className="max-w-[480px] bg-white p-6 text-[#0d0d0d] sm:p-8">
-              <p className="text-[18px] font-medium leading-[1.3]">
-                At Agent company, we're building one thing: a workforce of Cloud collaborators a company can actually switch on.
-              </p>
-              <p className="mt-5 text-[16px] leading-[1.45] text-[#5c5c66]">
-                That means Cloud collaborators that work on your systems rather than on copies of them; that stop and ask before they
-                write; that leave a record an auditor can read; and that can run on a model you host when your data has
-                to stay home.
-              </p>
-              <p className="mt-4 text-[16px] leading-[1.45] text-[#5c5c66]">
-                Everything we put on this site describes a mechanism that exists in the product, limits included. When
-                we have customers who agree to be quoted, their words will appear here, not before.
-              </p>
-            </div>
-          </ArtPanel>
-        </Container>
-      </section>
-
-      {/* ══ The vision ═════════════════════════════════════════════════════ */}
-      <section className="border-t border-[#e8e8ee] bg-white py-16 lg:py-24">
-        <Container className="grid gap-10 lg:grid-cols-3">
-          <div>
-            <h2 className="text-[28px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d] sm:text-[32px]">Our vision is how we build</h2>
-            <p className="mt-4 max-w-[360px] text-[18px] leading-[1.3] text-[#5c5c66]">
-              We believe the next generation of work software will be run by Cloud collaborators, and supervised by people.
-            </p>
-          </div>
-          <div className="space-y-4 text-[18px] leading-[1.3] text-[#5c5c66]">
-            <p>
-              Every company already has more work than people. Cloud collaborators can take on a large share of it, the reconciling,
-              the chasing, the screening, the reporting, but only if the company can see and control what they do.
-            </p>
-            <p>Most AI tools ask for trust first. We think trust has to be earned one approved action at a time.</p>
-          </div>
-          <div className="space-y-4 text-[18px] leading-[1.3] text-[#5c5c66]">
-            <p>
-              So we build the controls into the product rather than around it: an approval gate on every write, a second
-              check that can only add caution, a log you can replay, and keys that never leave the server.
-            </p>
-            <p>A Cloud workforce that runs inside your own tenant, on your terms.</p>
-          </div>
-        </Container>
-      </section>
-    </HnPage>
+    </VxPage>
   );
 }

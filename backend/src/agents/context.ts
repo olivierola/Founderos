@@ -234,7 +234,7 @@ export async function loadAgentAndTools(agentId: string) {
 /**
  * Le jeu d'outils complet d'un agent, monté comme le fait un tick : le contexte
  * d'outils (skills, MCP, outils internes, pools, dashboards, machine, Composio,
- * image) puis buildInternalToolset. Exporté pour le harnais OpenCode du backend
+ * image) puis buildInternalToolset. Exporté pour le harnais (Claude Agent SDK) du backend
  * local, qui expose ces handlers derrière ses outils regroupés par lot.
  */
 export async function prepareAgentToolset(agentId: string, opts: {
@@ -270,7 +270,7 @@ export async function prepareAgentToolset(agentId: string, opts: {
   ctx.imageTarget = agentEndpoint?.routes?.image
     ? imageTargetFromEndpoint(agentEndpoint.baseUrl, agentEndpoint.apiKey, agentEndpoint.routes.image)
     : null;
-  // Le harnais OpenCode a ses propres sous-agents : pas d'essaim de clones ici.
+  // Le harnais a ses propres sous-agents : pas d'essaim de clones ici.
   ctx.swarmEnabled = false;
   const toolset = buildInternalToolset(tools, ctx);
   return { agent, rows: tools, ctx, skills, ...toolset };

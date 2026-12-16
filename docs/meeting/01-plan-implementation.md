@@ -1,5 +1,15 @@
 # Réunions : des agents qui participent comme des collègues
 
+> **Mis en œuvre le 25/11/2026** (phases M1 à M6), décrit pour l'usage dans [../meeting.md](../meeting.md).
+>
+> Décisions prises à la mise en œuvre :
+> - **Aucun service payant de bots** : le transport par défaut est **notre propre bot** (Chromium piloté par Playwright, en invité). Attendee auto-hébergé reste une option, la salle d'essai de l'application un troisième transport.
+> - **Voix** : écoute Deepgram (nova-3), voix ElevenLabs (eleven_flash_v2_5) ou Deepgram Aura.
+> - **Agenda** : par l'adresse iCalendar secrète (Google, Outlook), sans OAuth.
+> - **Migrations** : 0330 (et non 0313, déjà prise) ; 0331 ajoute les réunions à la boîte « À valider », les e-mails des membres (détection des externes) et la date d'effacement des transcriptions.
+>
+> Le reste suit ce plan.
+
 Un agent sur lequel la fonction **Réunions** est activée peut rejoindre une réunion Microsoft Teams, Google Meet ou Zoom, écouter, parler, écrire dans le chat de la réunion, donner son avis et agir avec ses outils habituels. Il vit aussi dans les canaux de discussion (Slack, Teams, Google Chat) comme un membre de l'équipe, pas seulement comme un bot qu'on mentionne.
 
 ## 1. Ce que l'agent sait faire

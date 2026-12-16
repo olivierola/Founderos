@@ -78,7 +78,7 @@ export function describeAnalyticsError(error: unknown): string {
       + "Poussez les migrations Supabase, puis rechargez la page.";
   }
   if (/Accès refusé/.test(message)) {
-    return "Ce collaborateur appartient à un autre espace de travail.";
+    return "Cet agent appartient à un autre espace de travail.";
   }
 
   const details = typeof e?.details === "string" ? e.details : "";

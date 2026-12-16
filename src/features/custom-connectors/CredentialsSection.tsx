@@ -55,7 +55,7 @@ export function CredentialsSection({ connector, credentials, readOnly, dirty, on
   const [form, setForm] = useState<null | { credential?: ConnectorCredential }>(null);
   const [access, setAccess] = useState<ConnectorCredential | null>(null);
   const eligible = (agents ?? []).filter((a) => !connector.service_dashboard_id || a.service_dashboard_id === connector.service_dashboard_id);
-  const nameOf = (id: string) => eligible.find((a) => a.id === id)?.name ?? (agents ?? []).find((a) => a.id === id)?.name ?? "collaborateur retiré";
+  const nameOf = (id: string) => eligible.find((a) => a.id === id)?.name ?? (agents ?? []).find((a) => a.id === id)?.name ?? "agent retiré";
   const active = credentials.filter((c) => c.status === "active");
   const revoked = credentials.filter((c) => c.status === "revoked");
 
@@ -73,7 +73,7 @@ export function CredentialsSection({ connector, credentials, readOnly, dirty, on
         <SectionTitle>Identifiants</SectionTitle>
         <p className="text-xs text-muted-foreground">
           Rien à enregistrer : chaque appel part au nom de la personne pour qui l'agent agit, avec un jeton émis pour cet appel seul
-          {connector.auth_scheme === "delegated" ? " par l'IdP de l'entreprise" : ", signé par Agent company"}.
+          {connector.auth_scheme === "delegated" ? " par l'IdP de l'entreprise" : ", signé par Cyber"}.
         </p>
       </div>
     );
@@ -82,7 +82,7 @@ export function CredentialsSection({ connector, credentials, readOnly, dirty, on
   async function revoke(c: ConnectorCredential) {
     if (!(await confirm({
       title: `Révoquer le profil « ${c.label} » ?`,
-      description: "Le secret est effacé immédiatement et les collaborateurs qui l'utilisent perdent l'accès. Pensez aussi à le révoquer dans l'outil lui-même.",
+      description: "Le secret est effacé immédiatement et les agents qui l'utilisent perdent l'accès. Pensez aussi à le révoquer dans l'outil lui-même.",
       confirmText: "Révoquer",
     }))) return;
     await toast.run(() => connectorAction({ mode: "custom.update_credential", credential_id: c.id, status: "revoked" }), {
@@ -134,7 +134,7 @@ export function CredentialsSection({ connector, credentials, readOnly, dirty, on
                   <span className="text-sm font-medium">{c.label}</span>
                   {c.location === "relay"
                     ? <Pill tone="violet" title="La valeur ne quitte jamais votre réseau : le relais la lit chez vous."><Server className="h-2.5 w-2.5" /> Détenu par le relais</Pill>
-                    : <Pill tone="blue" title="Chiffré (AES-256-GCM), jamais relu par l'interface ni montré aux collaborateurs."><Lock className="h-2.5 w-2.5" /> Chiffré</Pill>}
+                    : <Pill tone="blue" title="Chiffré (AES-256-GCM), jamais relu par l'interface ni montré aux agents."><Lock className="h-2.5 w-2.5" /> Chiffré</Pill>}
                   {c.identity && <Pill>{c.identity}</Pill>}
                   {tone && <Pill tone={tone}>{tone === "red" ? "Expiré" : `Expire dans ${Math.max(1, Math.ceil((Date.parse(c.expires_at!) - Date.now()) / 86_400_000))} j`}</Pill>}
                 </div>
@@ -145,7 +145,7 @@ export function CredentialsSection({ connector, credentials, readOnly, dirty, on
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" />
-                    {(c.allowed_agent_ids ?? []).length ? c.allowed_agent_ids.map(nameOf).join(", ") : "Tous les collaborateurs autorisés"}
+                    {(c.allowed_agent_ids ?? []).length ? c.allowed_agent_ids.map(nameOf).join(", ") : "Tous les agents autorisés"}
                   </span>
                   <span>{c.last_used_at ? `Utilisé ${relativeTime(c.last_used_at)}` : "Jamais utilisé"}</span>
                   <span>{c.rotated_at ? `Renouvelé ${relativeTime(c.rotated_at)}` : `Créé ${relativeTime(c.created_at)}`}</span>
@@ -198,7 +198,7 @@ function CollaboratorPicker({ value, onChange, collaborators }: { value: string[
     <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border p-1.5">
       <label className="flex items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-secondary/40">
         <input type="radio" checked={value.length === 0} onChange={() => onChange([])} />
-        Tous les collaborateurs à qui l'outil est confié
+        Tous les agents à qui l'outil est confié
       </label>
       {collaborators.map((a) => (
         <label key={a.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-secondary/40">
@@ -207,7 +207,7 @@ function CollaboratorPicker({ value, onChange, collaborators }: { value: string[
           {a.name}
         </label>
       ))}
-      {collaborators.length === 0 && <p className="px-1.5 py-1 text-[11px] text-muted-foreground">Aucun collaborateur dans ce périmètre.</p>}
+      {collaborators.length === 0 && <p className="px-1.5 py-1 text-[11px] text-muted-foreground">Aucun agent dans ce périmètre.</p>}
     </div>
   );
 }
@@ -268,7 +268,7 @@ function CredentialForm({ connector, credential, collaborators, onClose, onSaved
   return (
     <Modal
       title={credential ? `Renouveler « ${credential.label} »` : "Nouveau profil d'identifiants"}
-      subtitle="Le secret est chiffré à l'enregistrement et ne sera plus jamais affiché. Les collaborateurs ne le voient pas."
+      subtitle="Le secret est chiffré à l'enregistrement et ne sera plus jamais affiché. Les agents ne le voient pas."
       onClose={onClose}
       footer={<>
         <Button size="sm" variant="ghost" onClick={onClose}>Annuler</Button>
@@ -285,7 +285,7 @@ function CredentialForm({ connector, credential, collaborators, onClose, onSaved
           value={location}
           onChange={setLocation}
           options={[
-            { value: "cloud", label: "Chiffré par Agent company" },
+            { value: "cloud", label: "Chiffré par Cyber" },
             ...(connector.transport === "relay" ? [{ value: "relay" as const, label: "Détenu par le relais" }] : []),
           ]}
         />
@@ -329,7 +329,7 @@ function CredentialForm({ connector, credential, collaborators, onClose, onSaved
       <Field label="Expiration" hint="Rappel visuel avant échéance ; après, le profil est refusé.">
         <input type="date" className={inputCls} value={expires} onChange={(e) => setExpires(e.target.value)} />
       </Field>
-      <Field label="Collaborateurs autorisés à s'en servir">
+      <Field label="Agents autorisés à s'en servir">
         <CollaboratorPicker value={allowed} onChange={setAllowed} collaborators={collaborators} />
       </Field>
     </Modal>
@@ -365,7 +365,7 @@ function AccessForm({ credential, collaborators, onClose, onSaved }: {
       <Field label="Nom du profil"><input className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
       <Field label="Identité"><input className={inputCls} value={identity} onChange={(e) => setIdentity(e.target.value)} /></Field>
       <Field label="Expiration"><input type="date" className={inputCls} value={expires} onChange={(e) => setExpires(e.target.value)} /></Field>
-      <Field label="Collaborateurs autorisés"><CollaboratorPicker value={allowed} onChange={setAllowed} collaborators={collaborators} /></Field>
+      <Field label="Agents autorisés"><CollaboratorPicker value={allowed} onChange={setAllowed} collaborators={collaborators} /></Field>
     </Modal>
   );
 }

@@ -1,0 +1,20 @@
+{{- if .Values.cron.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: {{ .Release.Name }}-cron }
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cron
+              image: curlimages/curl:8.11.0
+              args: ["-fsS", "-X", "POST", "-H", "Authorization: Bearer $(CRON_SECRET)", "http://{{ .Release.Name }}/api/cron"]
+              {{- if .Values.existingSecret }}
+              envFrom: [{ secretRef: { name: {{ .Values.existingSecret }} } }]
+              {{- end }}
+{{- end }}

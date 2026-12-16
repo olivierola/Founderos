@@ -236,7 +236,7 @@ export function ServiceOverview({ dashboardId, onOpenIssue, withReminders = true
     <div className="space-y-2">
       {/* Les filtres : une seule rangée, au-dessus de tout ce qu'ils pilotent. */}
       <div className="flex flex-wrap items-center gap-2 pb-1">
-        <h3 className="mr-1 text-[14px] font-semibold">Activité des collaborateurs</h3>
+        <h3 className="mr-1 text-[14px] font-semibold">Activité des agents</h3>
         <Tabs
           value={period}
           onChange={(v) => setPeriod(v)}
@@ -248,9 +248,9 @@ export function ServiceOverview({ dashboardId, onOpenIssue, withReminders = true
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value)}
             className="h-7 rounded-md border border-border bg-background pl-7 pr-2 text-12 focus:outline-none focus:ring-2 focus:ring-ring/20"
-            aria-label="Collaborateur"
+            aria-label="Agent"
           >
-            <option value="all">Tous les collaborateurs</option>
+            <option value="all">Tous les agents</option>
             {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
@@ -309,8 +309,8 @@ export function ServiceOverview({ dashboardId, onOpenIssue, withReminders = true
       </div>
 
       <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
-        <Panel title="Par collaborateur" hint="cliquer pour filtrer">
-          {perAgent.length === 0 ? <Empty>Aucun collaborateur.</Empty> : (
+        <Panel title="Par agent" hint="cliquer pour filtrer">
+          {perAgent.length === 0 ? <Empty>Aucun agent.</Empty> : (
             <ul className="space-y-1">
               {perAgent.slice(0, 8).map((p) => {
                 const max = Math.max(1, ...perAgent.map((x) => x.runs));
@@ -394,7 +394,7 @@ export function ServiceOverview({ dashboardId, onOpenIssue, withReminders = true
           )}
         </Panel>
 
-        <Panel title="Collaborateurs" hint={`${agents.length} dans le service`}>
+        <Panel title="Agents" hint={`${agents.length} dans le service`}>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
             {perAgent.map((p) => (
               <AgentCard
@@ -559,7 +559,7 @@ function AgentCard({ p, active, onFilter, onOpen }: {
         <AgentIdentity url={p.agent.avatar_url ?? null} seed={p.agent.name} size={22} rounded="rounded-full" interactive={false} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-12 font-medium hover:underline">{p.agent.name}</button>
         <button
-          type="button" onClick={onFilter} title={active ? "Retirer le filtre" : "Filtrer la vue sur ce collaborateur"}
+          type="button" onClick={onFilter} title={active ? "Retirer le filtre" : "Filtrer la vue sur cet agent"}
           className={cn("rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground", active && "text-primary")}
         >
           <FunnelSimpleIcon weight={active ? "fill" : "regular"} className="h-3.5 w-3.5" />
@@ -668,7 +668,7 @@ export function Reminders({ dashboardId, agents, onOpenIssue, onOpenAgent }: {
     })),
     ...(missions.data ?? []).map((m) => ({
       key: `s-${m.id}`, kind: "mission" as const, at: m.next_run_at, title: m.title,
-      sub: `${agents.get(m.agent_id)?.name ?? "Collaborateur"}${m.schedule ? ` · ${SCHEDULE[m.schedule] ?? m.schedule}` : ""}`,
+      sub: `${agents.get(m.agent_id)?.name ?? "Agent"}${m.schedule ? ` · ${SCHEDULE[m.schedule] ?? m.schedule}` : ""}`,
       late: Date.parse(m.next_run_at) < now - 15 * 60_000,
       onClick: () => onOpenAgent(m.agent_id),
     })),

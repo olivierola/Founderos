@@ -454,10 +454,12 @@ async function judgeChecksFast(
     "run_end",
     {
       objectif: contract.goal,
-      livrables: deliverables.map((d) => ({
+      livrables: deliverables.map((d, i) => ({
         type: d.kind, nom: d.name,
         taille: d.content ? String(d.content).length : 0,
         fichier: d.file_url ?? null,
+        // Le juge doit voir ce qu'il juge : un extrait du contenu, pas sa seule taille.
+        extrait: deliverableExcerpt(d.content, i),
       })),
       rapport_final: finalOutput.slice(0, 6000),
     },
@@ -483,6 +485,19 @@ async function judgeChecksFast(
   return Object.keys(out).length ? out : null;
 }
 
+/**
+ * L'extrait d'un livrable remis au juge : il ne voyait que le nom et la taille,
+ * et devait pourtant juger sur pièces. Les premiers livrables ont plus de
+ * place ; le total reste borné.
+ */
+export function deliverableExcerpt(content: string | null, index: number): string {
+  const text = String(content ?? "").trim();
+  if (!text) return "";
+  const room = index < 2 ? 2500 : index < 5 ? 1000 : 0;
+  if (!room) return "";
+  return text.length <= room ? text : `${text.slice(0, room)}\n… (${text.length - room} caractères de plus)`;
+}
+
 async function judgeChecks(
   checks: SuccessCheck[],
   contract: SuccessContract,
@@ -490,7 +505,11 @@ async function judgeChecks(
   deliverables: Array<{ kind: string; name: string; content: string | null; file_url: string | null }>,
 ): Promise<Record<string, { pass: boolean; detail: string }> | null> {
   const delivList = deliverables
-    .map((d) => `- [${d.kind}] ${d.name} — ${d.content ? `${String(d.content).length} caractères` : d.file_url ?? "vide"}`)
+    .map((d, i) => {
+      const head = `- [${d.kind}] ${d.name} — ${d.content ? `${String(d.content).length} caractères` : d.file_url ?? "vide"}`;
+      const excerpt = deliverableExcerpt(d.content, i);
+      return excerpt ? `${head}\n  Extrait :\n${excerpt.replace(/^/gm, "  > ")}` : head;
+    })
     .join("\n") || "(aucun livrable)";
   const res = await callAi({
     task: "classification",

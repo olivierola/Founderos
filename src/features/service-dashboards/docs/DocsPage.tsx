@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, BookOpenIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { DOC_SECTIONS, findArticle, neighbours, searchArticles } from "./content";
 import type { DocArticle } from "./types";
 
@@ -36,7 +36,8 @@ function Contents({ onSelect }: { onSelect: (slug: string) => void }) {
 
   return (
     <>
-      <header className="mb-6">
+      <header className={`${HEADER_SWARM} mb-6`}>
+        <HeaderSwarm />
         <div className="flex items-center gap-2 text-tertiary">
           <BookOpenIcon className="h-4 w-4" />
           <span className="text-12 font-medium uppercase tracking-wide">Documentation</span>

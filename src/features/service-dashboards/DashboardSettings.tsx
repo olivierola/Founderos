@@ -16,7 +16,7 @@ import { useAuth } from "@/lib/auth-context";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { AvatarPicker } from "@/features/internal-agents/AvatarPicker";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD_X, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD_X, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import {
   updateServiceDashboard, deleteServiceDashboard, ensureOrchestrator, fetchRooms, deleteEmptyRooms,
   fetchServiceDashboard,
@@ -25,7 +25,7 @@ import {
   type CollaborationPolicy,
 } from "./model";
 import { DASHBOARD_ICONS, DASHBOARD_COLORS, DashboardTile } from "./dashboardIcons";
-import { BRAND_THEMES, OTHER_THEMES, THEMES } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
 import { useTheme } from "@/lib/theme-context";
 import { useConfirm } from "@/components/ConfirmProvider";
 import { TeamsManager } from "./live/TeamsManager";
@@ -41,7 +41,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: PhosphorIcon }[] = [
   { key: "general", label: "Général", icon: SlidersIcon },
   { key: "navigation", label: "Navigation", icon: SquaresFourIcon },
   { key: "assistant", label: "Assistant", icon: SparkleIcon },
-  { key: "agents", label: "Collaborateurs", icon: RobotIcon },
+  { key: "agents", label: "Agents", icon: RobotIcon },
   { key: "teams", label: "Équipes", icon: UsersThreeIcon },
   { key: "rooms", label: "Discussions", icon: ChatsCircleIcon },
   { key: "danger", label: "Zone de danger", icon: WarningIcon },
@@ -50,7 +50,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: PhosphorIcon }[] = [
 // Nav items that can be hidden (Home and Settings always stay reachable).
 const HIDEABLE: { slug: DashboardTabSlug; label: string; icon: PhosphorIcon }[] = [
   // L'Intelligence Space (projects) est toujours visible : c'est l'entrée du service.
-  { slug: "agents", label: "Collaborateurs", icon: RobotIcon },
+  { slug: "agents", label: "Agents", icon: RobotIcon },
   { slug: "memory", label: "Mémoire et sources", icon: BrainIcon },
   { slug: "connectors", label: "Connecteurs", icon: PlugIcon },
 ];
@@ -128,7 +128,6 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
   // One theme per person, app-wide.
   const { theme: appTheme, setTheme } = useTheme();
   // Les thèmes colorés restent repliés tant qu'on ne les demande pas.
-  const [moreThemes, setMoreThemes] = useState(false);
 
   const { data: rooms } = useQuery({
     queryKey: ["service_rooms", dashboard.id],
@@ -199,7 +198,8 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
   return (
     <div className="min-h-full">
       {/* Page head — big section title, Save on the right (mockup layout). */}
-      <div className={cn("flex max-w-3xl items-center gap-3 pb-2 pt-7", PAGE_PAD_X)}>
+      <div className={cn(HEADER_SWARM, "flex max-w-3xl items-center gap-3 pb-2 pt-7", PAGE_PAD_X)}>
+        <HeaderSwarm className="my-0" />
         <div className="min-w-0 flex-1">
           <h1 className={cn(PAGE_TITLE, "truncate")}>{sectionLabel}</h1>
           <p className={cn(PAGE_SUB, "truncate")}>
@@ -273,7 +273,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
               </Field>
               <Field label="Votre thème" hint="Personnel, et appliqué à toute l'app, vos coéquipiers gardent le leur.">
                 <div className="flex flex-wrap gap-2">
-                  {(moreThemes || OTHER_THEMES.some((t) => t.key === appTheme) ? THEMES : BRAND_THEMES).map((t) => (
+                  {THEMES.map((t) => (
                     <button
                       key={t.key} type="button"
                       // A switcher, not a form field: it lands right away rather
@@ -289,12 +289,6 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                       {t.label}
                     </button>
                   ))}
-                  {!moreThemes && !OTHER_THEMES.some((t) => t.key === appTheme) && (
-                    <button type="button" onClick={() => setMoreThemes(true)}
-                      className="rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-                      Autres thèmes…
-                    </button>
-                  )}
                 </div>
               </Field>
 
@@ -314,7 +308,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                   politique d'entreprise imposée d'en haut. */}
               <Field
                 label="Mission du service"
-                hint="Une phrase. Elle est envoyée aux collaborateurs d'ici, et lue par ceux des autres services dans l'annuaire."
+                hint="Une phrase. Elle est envoyée aux agents d'ici, et lue par ceux des autres services dans l'annuaire."
               >
                 <Input
                   value={mission} onChange={(e) => setMission(e.target.value)}
@@ -323,7 +317,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
               </Field>
               <Field
                 label="Travail venu des autres services"
-                hint="Vos collaborateurs restent libres de parler à tout le monde : ce réglage ne porte que sur le travail qu'on peut vous imposer."
+                hint="Vos agents restent libres de parler à tout le monde : ce réglage ne porte que sur le travail qu'on peut vous imposer."
               >
                 <div className="space-y-1.5">
                   {COLLABORATION_POLICIES.map((p) => (
@@ -395,7 +389,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
 
           {section === "assistant" && (
             !assistant ? (
-              <Card title="Assistant du service" desc="Le collaborateur par défaut de ce dashboard.">
+              <Card title="Assistant du service" desc="L'agent par défaut de ce dashboard.">
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-8 text-center">
                   <SparkleIcon className="h-6 w-6 text-muted-foreground/60" />
                   <p className="text-sm text-muted-foreground">Ce service n'a pas encore d'assistant.</p>
@@ -420,7 +414,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                   </Field>
                   <Field label="Instructions">
                     <Textarea rows={5} value={assistant.instructions ?? ""} onChange={(e) => setA({ instructions: e.target.value })}
-                      placeholder="ex. Réponds en français. Délègue la rédaction au collaborateur Contenu." />
+                      placeholder="ex. Réponds en français. Délègue la rédaction à l'agent Contenu." />
                   </Field>
                   <div className="grid gap-4 md:grid-cols-2">
                     <Field label="Modèle">
@@ -446,7 +440,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                   </div>
                   <Row
                     icon={ShareNetworkIcon} label="Mode essaim"
-                    desc="Découper une tâche en sous-collaborateurs parallèles."
+                    desc="Découper une tâche en sous-agents parallèles."
                     checked={assistant.swarm_enabled ?? true}
                     onChange={(on) => setA({ swarm_enabled: on })}
                   />
@@ -464,8 +458,8 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
           {section === "agents" && (
             <>
               <Card
-                title="Valeurs par défaut des nouveaux collaborateurs"
-                desc="Les collaborateurs existants ne changent pas ; un template garde son environnement et son budget."
+                title="Valeurs par défaut des nouveaux agents"
+                desc="Les agents existants ne changent pas ; un template garde son environnement et son budget."
               >
                 <div className="grid gap-4 md:grid-cols-2">
                   <Field label="Modèle">
@@ -484,7 +478,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                 </div>
                 <Row
                   icon={ShareNetworkIcon} label="Mode essaim autorisé"
-                  desc="Sous-collaborateurs parallèles autorisés."
+                  desc="Sous-agents parallèles autorisés."
                   checked={settings.agent_defaults.swarm_enabled}
                   onChange={(on) => patch({ agent_defaults: { ...settings.agent_defaults, swarm_enabled: on } })}
                 />
@@ -496,10 +490,10 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                 />
               </Card>
 
-              <Card title={`Agents du service (${others.length})`} desc="Les réglages d'un collaborateur priment sur ces défauts.">
+              <Card title={`Agents du service (${others.length})`} desc="Les réglages d'un agent priment sur ces défauts.">
                 {others.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                    Aucun collaborateur pour l'instant.
+                    Aucun agent pour l'instant.
                   </p>
                 ) : (
                   <div className="space-y-1.5">
@@ -557,7 +551,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                   />
                 </Field>
               </Card>
-              <Card title="Entretien" icon={ChatsCircleIcon} desc={`${(rooms ?? []).length} room(s) dans ce service.`}>
+              <Card title="Entretien" icon={ChatsCircleIcon} desc={`${(rooms ?? []).length} discussion(s) dans ce service.`}>
                 <CleanupEmptyRooms dashboardId={dashboard.id} />
               </Card>
             </>
@@ -567,7 +561,7 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
             <Card title="Zone de danger" icon={WarningIcon} tone="danger">
               <DangerRow
                 title="Supprimer toutes les discussions"
-                desc="Les collaborateurs et leurs livrables restent."
+                desc="Les agents et leurs livrables restent."
                 action="Supprimer les discussions"
                 onConfirm={async () => {
                   const list = await fetchRooms(dashboard.id);
@@ -578,11 +572,11 @@ export function DashboardSettingsTab({ dashboard, workspaceId, projectId, sectio
                   await supabase.from("service_rooms").delete().eq("dashboard_id", dashboard.id);
                   queryClient.invalidateQueries({ queryKey: ["service_rooms", dashboard.id] });
                 }}
-                confirmText={`Supprimer les ${(rooms ?? []).length} room(s) de ce service ? Les messages sont perdus.`}
+                confirmText={`Supprimer les ${(rooms ?? []).length} discussion(s) de ce service ? Les messages sont perdus.`}
               />
               <DangerRow
                 title="Supprimer ce dashboard"
-                desc="Ses collaborateurs sont dissociés, pas supprimés."
+                desc="Ses agents sont dissociés, pas supprimés."
                 action="Supprimer le dashboard"
                 onConfirm={async () => {
                   await deleteServiceDashboard(dashboard.id);

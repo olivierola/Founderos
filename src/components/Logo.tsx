@@ -9,17 +9,19 @@ import { cn } from "@/lib/utils";
    into a square would deform the mark. */
 const RATIO = 246 / 240;
 
-/* The site's ink (#0F1728) and its white. */
-export const BRAND_MARK = "#0f1728";
+/* The brand accent and its white. Since 10/12/2026 the violet at the end of
+   the Swarm ramp, #3a2bff. */
+export const BRAND_MARK = "#3a2bff";
 export const BRAND_MARK_ON_DARK = "#ffffff";
 
-/** Le nom de la plateforme, tel qu'on l'écrit. */
-export const BRAND_NAME = "Agent company";
+/** Le nom de la suite, tel qu'on l'écrit (11/12/2026 : « Cyber », suite
+    agentique dont Cyberpo est l'outil agents ; auparavant « Collabo », puis
+    « Agent company » avant lui). */
+export const BRAND_NAME = "Cyber";
 
 /**
- * Le logotype « Agent company » (18/11/2026). En Inter, comme la charte :
- * « Agent » en semi-gras, « company » en regular et un ton plus doux, serrés à
- * −4 % comme les titres. Il remplace le « ANDURAN. » en capitales Audiowide.
+ * Le logotype « Cyber » (30/11/2026). En Inter, serré à −4 % comme les
+ * titres, d'une seule pièce : le nom n'a plus deux mots à distinguer.
  * `size` est le corps du texte ; la couleur suit `color`, sinon l'encre autour.
  */
 export function Wordmark({ className, size = 20, color }: { className?: string; size?: number; color?: string }) {
@@ -27,16 +29,22 @@ export function Wordmark({ className, size = 20, color }: { className?: string; 
     <span
       className={cn("inline-flex items-baseline whitespace-nowrap leading-none", className)}
       style={{
-        fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif",
+        /* 30/11/2026 : Inter puis Plus Jakarta faisaient un nom sans caractère.
+           Space Grotesk en 700, EN CAPITALES et légèrement espacé : ses « O »
+           presque carrés et son « A » à sommet plat donnent au nom une lettre
+           à lui, et la capitale est ce qui fait lire un logotype comme une
+           marque plutôt que comme un mot. */
+        fontFamily: "'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
         fontSize: size,
-        letterSpacing: "-0.04em",
+        fontWeight: 700,
+        textTransform: "uppercase",
+        letterSpacing: "0.01em",
         fontOpticalSizing: "auto",
         color,
       }}
       aria-label={BRAND_NAME}
     >
-      <span style={{ fontWeight: 650 }}>Agent</span>
-      <span style={{ fontWeight: 400, opacity: 0.68 }}>&nbsp;company</span>
+      <span>{BRAND_NAME}</span>
     </span>
   );
 }
@@ -69,7 +77,7 @@ export function Logo({
       xmlns="http://www.w3.org/2000/svg"
       className={cn("shrink-0", className)}
       role="img"
-      aria-label="Agent company"
+      aria-label="Cyber"
     >
       <path
         d="M119.083 2.03953C121.068 -0.696592 125.151 -0.676387 127.108 2.07992C189.867 90.4781 229.025 187.592 245.345 232.765C247.233 237.99 240.811 241.35 237.407 236.959L127.077 94.6241C125.075 92.0417 121.175 92.0417 119.173 94.6241L8.24815 237.726C4.86677 242.088 -1.50121 238.781 0.321783 233.572C16.0061 188.75 54.5606 90.9785 119.083 2.03953Z"

@@ -182,7 +182,7 @@ export function BlockForm({
               />
               <Field label="Portée" hint="Locale : ne vaut que pour la branche où le bloc se trouve.">
                 <Segmented value={str(d.scope) || "global"} onChange={(v) => onPatch({ scope: v })} options={[
-                  { value: "global", label: "Tout le workflow" },
+                  { value: "global", label: "Toute la routine" },
                   { value: "local", label: "Cette branche" },
                 ]} />
               </Field>
@@ -286,7 +286,7 @@ export function BlockForm({
           {kind === "wait" && (
             <Field
               label="Durée de la pause"
-              hint="Plafonnée à 60 s : une automatisation s'exécute en une fois. Pour attendre des heures, il faut un second workflow planifié."
+              hint="Plafonnée à 60 s : une automatisation s'exécute en une fois. Pour attendre des heures, il faut une seconde routine planifiée."
             >
               <Stepper
                 value={Math.max(0, Math.min(60, Number(d.seconds) || 0))}
@@ -494,7 +494,7 @@ function AttachmentSection({ node, nodes, edges, onAttach, onDetach }: {
           );
         })}
         {attached.length === 0 && free.length === 0 && (
-          <p className="text-[12px] text-muted-foreground/70">Aucun cadrage dans ce workflow.</p>
+          <p className="text-[12px] text-muted-foreground/70">Aucun cadrage dans cette routine.</p>
         )}
         {free.length > 0 && (
           <Picker

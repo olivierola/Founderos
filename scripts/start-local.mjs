@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Démarre FounderOS en local, en mode auto-hébergé (PLATFORM=self) : un seul
 // backend Node (base PGlite, authentification, stockage, temps réel, fonctions,
-// harnais OpenCode) et le front Vite branché dessus. Ni Supabase ni Docker.
+// moteur des agents) et le front Vite branché dessus. Ni Supabase ni Docker.
 //
 //   npm run dev:local                       tout préparer puis démarrer
 //   npm run dev:local -- --import "<URL>"   copier d'abord une base Supabase
@@ -126,13 +126,13 @@ if (!env.CREDENTIAL_ENCRYPTION_KEY) {
 }
 if (!env.DATABASE_URL) fixes.DATABASE_URL = "pglite://./.data/pg";
 if (!env.FUNCTIONS_URL) fixes.FUNCTIONS_URL = `http://localhost:${env.PORT || 8787}`;
-const wantHarness = has("--no-harness") ? "0" : has("--harness") || env.HARNESS_OPENCODE === undefined ? "1" : env.HARNESS_OPENCODE;
-if (env.HARNESS_OPENCODE !== wantHarness) fixes.HARNESS_OPENCODE = wantHarness;
+const wantHarness = has("--no-harness") ? "0" : has("--harness") || env.HARNESS_AGENTS === undefined ? "1" : env.HARNESS_AGENTS;
+if (env.HARNESS_AGENTS !== wantHarness) fixes.HARNESS_AGENTS = wantHarness;
 if (Object.keys(fixes).length) setEnv(ENV_SELF, fixes);
 env = parseEnv(readFileSync(ENV_SELF, "utf8"));
 const backendUrl = (env.FUNCTIONS_URL || `http://localhost:${env.PORT || 8787}`).replace(/\/$/, "");
 console.log(`  base : ${env.DATABASE_URL}`);
-console.log(`  moteur d'agents (harnais OpenCode) : ${env.HARNESS_OPENCODE === "0" ? "éteint (--no-harness)" : "démarré"}`);
+console.log(`  moteur d'agents (Claude Agent SDK) : ${env.HARNESS_AGENTS === "0" ? "éteint (--no-harness)" : "démarré"}`);
 // ── Les machines des équipes d'agents ──
 // Elles se créent à la demande depuis l'onglet Machines (un conteneur par
 // machine, avec son adresse et son jeton) : plus de machine partagée posée par
@@ -143,6 +143,13 @@ if (stale.length) {
   unsetEnv(ENV_SELF, stale);
   env = parseEnv(readFileSync(ENV_SELF, "utf8"));
   console.log(`  retiré de .env.self : ${stale.join(", ")} (les machines se créent dans l'onglet Machines)`);
+}
+// Les réglages de l'ancien moteur (OpenCode) ne servent plus.
+const oldHarness = ["HARNESS_OPENCODE", "HARNESS_MODEL", "HARNESS_FETCH_MODELS"].filter((k) => k in env);
+if (oldHarness.length) {
+  unsetEnv(ENV_SELF, oldHarness);
+  env = parseEnv(readFileSync(ENV_SELF, "utf8"));
+  console.log(`  retiré de .env.self : ${oldHarness.join(", ")} (moteur OpenCode remplacé par le Claude Agent SDK)`);
 }
 const docker = spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8", shell: WIN });
 if (docker.status === 0 && docker.stdout.trim()) {

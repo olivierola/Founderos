@@ -15,8 +15,22 @@ interface AiopsServer {
   served_model: string | null; status: string;
 }
 interface CloudProvider {
-  id: string; name: string; config: { base_url?: string; model_routes?: Record<string, string> } | null; status: string;
-  metadata: { models?: string[] } | null;
+  id: string; name: string;
+  config: { base_url?: string; model_routes?: Record<string, string>; local?: boolean } | null;
+  status: string;
+  metadata: { models?: string[]; reachable_from_platform?: boolean } | null;
+}
+
+/** D'où vient ce modèle, et s'il est utilisable. Un modèle local que la
+ *  plateforme n'atteint pas se choisit quand même (le poste peut être
+ *  rallumé), mais l'agent doit savoir qu'il échouera en l'état. */
+function providerHint(p: CloudProvider): string {
+  if (p.config?.local) {
+    return p.metadata?.reachable_from_platform === false
+      ? "Modèle local · hors de portée de la plateforme pour l'instant"
+      : "Modèle local (AI Ops)";
+  }
+  return p.status === "connected" ? "Vos modèles (AI Ops)" : `Vos modèles (AI Ops) · ${p.status}`;
 }
 
 export interface AgentModelOption { value: string; label: string; hint?: string }
@@ -73,7 +87,7 @@ export function useAgentModelChoices(projectId: string) {
       ...(p.metadata?.models ?? []).map((m) => ({
         value: `p:${p.id}:${m}`,
         label: `${p.name} · ${m}`,
-        hint: p.status === "connected" ? "Vos modèles (AI Ops)" : `Vos modèles (AI Ops) · ${p.status}`,
+        hint: providerHint(p),
       })),
     ]),
     ...(servers ?? []).map((s) => ({

@@ -1,5 +1,6 @@
-// Phase 2 du harnais OpenCode : chaque agent FounderOS a son instance, son
-// prompt système, ses paliers de modèles et ses permissions.
+// Les agents FounderOS sur le Claude Agent SDK : chaque agent a son prompt
+// système, ses paliers de modèles (choisis par la passerelle) et ses outils ;
+// le shell de la machine qui héberge le backend ne lui est jamais donné.
 
 import "../test-env.ts";
 
@@ -9,14 +10,14 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { modelForRoute, profileModels, type AgentProfile } from "./agent-profile.ts";
-import { agentPlugin, newAgentState } from "./agent-plugin.ts";
+import { newAgentState, sessionEngine, type AgentSupport } from "./agent-session.ts";
 import { startBridge, type Bridge } from "./bridge.ts";
-import { startChatTurn, type AgentSupport } from "./chat.ts";
+import { startChatTurn } from "./chat.ts";
 import { createHarness, type Harness } from "./host.ts";
 import type { HarnessAgent } from "./store.ts";
-import { memoryStore, startFakeLlm, type FakeLlm } from "./testing.ts";
+import { memoryStore, startFakeLlm, systemOf, toolNames, type FakeLlm } from "./testing.ts";
 
-const AGENT: HarnessAgent = { id: "agent-ops", name: "Ops Sentinel", workspace_id: "ws", project_id: "pj", harness: "opencode" };
+const AGENT: HarnessAgent = { id: "agent-ops", name: "Ops Sentinel", workspace_id: "ws", project_id: "pj", harness: "claude-sdk" };
 const SYSTEM = "Tu es Ops Sentinel, agent FounderOS. Réponds en français.";
 
 const profileFor = (baseURL: string): AgentProfile => ({
@@ -47,7 +48,7 @@ describe("profil d'agent : routes et modèles", () => {
   });
 });
 
-describe("agents FounderOS dans OpenCode", () => {
+describe("agents FounderOS sur le Claude Agent SDK", () => {
   let llm: FakeLlm;
   let dir: string;
   let host: Harness;
@@ -58,10 +59,9 @@ describe("agents FounderOS dans OpenCode", () => {
   before(async () => {
     llm = await startFakeLlm();
     dir = await mkdtemp(path.join(os.tmpdir(), "founderos-agents-"));
-    const state = newAgentState();
-    const load = async () => profileFor(llm.baseUrl);
     agents = {
-      state, load,
+      state: newAgentState(),
+      load: async () => profileFor(llm.baseUrl),
       // Le choix du palier est testé à part (classifyRequest, AgentPilot) :
       // ici, « analyse » vaut le palier lourd, le composer l'emporte.
       choose: async (p, text, opts) => (opts.composer
@@ -70,19 +70,14 @@ describe("agents FounderOS dans OpenCode", () => {
         ? { model: modelForRoute(p, "heavy"), tier: "heavy", need: null }
         : { model: modelForRoute(p, "standard"), tier: "standard", need: null }),
     };
-    host = await createHarness({
-      dataDir: dir,
-      instances: {
-        key: (session: { metadata?: unknown }) => String((session.metadata as { agent_id?: string } | undefined)?.agent_id ?? "default"),
-        configure: (key: string) => ({ plugins: key === "default" ? [] : [agentPlugin(key, load, state)] }),
-      },
-    });
+    host = await createHarness({ dataDir: dir });
     mem = memoryStore({
       agents: [AGENT],
       conversations: [{ id: "conv", agentId: AGENT.id }],
       messages: [{ conversationId: "conv", role: "user", content: "Bonjour, où en est l'incident ?" }],
     });
-    bridge = startBridge(host.opencode, mem.store, { liveIntervalMs: 10, cancelPollMs: 100 });
+    const { engine } = sessionEngine(host, agents, () => bridge);
+    bridge = startBridge(engine, mem.store, { liveIntervalMs: 10, cancelPollMs: 100 });
   });
   after(async () => {
     await bridge?.stop();
@@ -99,18 +94,18 @@ describe("agents FounderOS dans OpenCode", () => {
     return out;
   };
 
-  it("le prompt FounderOS remplace celui d'OpenCode ; le travail part sur le palier moyen, le titre sur le léger", async () => {
+  it("le prompt FounderOS remplace celui de Claude Code ; le travail part sur le palier moyen, les appels de fond sur le léger", async () => {
     llm.script = [{ text: "Aucun incident ouvert." }];
     const out = await turn(null);
     const req = llm.requests[0];
     assert.equal(req.model, "m-std");
     // Les replis OpenRouter de la route.
     assert.deepEqual(req.models, ["m-std", "m-std-backup"]);
-    const system = (req.messages as Array<{ role: string; content: unknown }>).filter((m) => m.role === "system").map((m) => JSON.stringify(m.content)).join("\n");
+    const system = systemOf(req);
     assert.match(system, /Tu es Ops Sentinel, agent FounderOS/);
-    assert.doesNotMatch(system, /running in OpenCode, a coding agent harness/);
-    // Le titre de la session : le palier léger.
-    assert.ok(llm.annex.some((a) => a.model === "m-light"), `annexes : ${llm.annex.map((a) => a.model).join(", ")}`);
+    assert.doesNotMatch(system, /You are Claude Code|Claude Agent SDK/);
+    // Les appels de fond de Claude Code (sans outils), s'il y en a : le palier léger.
+    assert.ok(llm.annex.every((a) => a.model === "m-light"), `annexes : ${llm.annex.map((a) => a.model).join(", ")}`);
     // La timeline dit quel modèle a servi.
     const status = mem.events.find((e) => e.runId === out.run_id && e.kind === "status");
     assert.match(String(status?.payload.message), /modèle m-std · palier standard/);
@@ -123,7 +118,7 @@ describe("agents FounderOS dans OpenCode", () => {
     assert.deepEqual(llm.requests[0].models, ["anthropic/claude-opus-5.5", "m-heavy-backup"]);
   });
 
-  it("un modèle choisi dans le composer, hors des routes, est déclaré puis utilisé", async () => {
+  it("un modèle choisi dans le composer, hors des routes, est utilisé", async () => {
     llm.script = [{ text: "OK." }];
     await turn("Réponds simplement.", "mistralai/mistral-large");
     assert.equal(llm.requests[0].model, "mistralai/mistral-large");
@@ -131,13 +126,15 @@ describe("agents FounderOS dans OpenCode", () => {
 
   it("le shell est refusé à l'agent : il ne touche pas la machine qui héberge le backend", async () => {
     llm.script = [
-      { tools: [{ id: "s1", name: "shell", args: { command: "whoami", description: "x" } }] },
+      { tools: [{ id: "s1", name: "Bash", args: { command: "whoami", description: "x" } }] },
       { text: "Je n'ai pas accès au shell." },
     ];
     const out = await turn("Lance whoami.");
-    const offered = (llm.requests[0].tools as Array<{ function: { name: string } }>).map((t) => t.function.name);
-    const result = mem.events.find((e) => e.runId === out.run_id && e.kind === "tool_result");
-    // Refusé : soit l'outil n'est pas proposé, soit l'appel échoue sans s'exécuter.
-    assert.ok(!offered.includes("shell") || (result && result.payload.ok === false), `outils : ${offered.join(", ")}`);
+    const offered = toolNames(llm.requests[0]);
+    assert.ok(!offered.includes("Bash"), `outils : ${offered.join(", ")}`);
+    assert.ok(!offered.some((n) => /^(WebFetch|WebSearch|NotebookEdit)$/.test(n)), `outils : ${offered.join(", ")}`);
+    // Appelé quand même : rien ne s'exécute, le modèle reçoit une erreur.
+    assert.match(JSON.stringify(llm.requests[1]?.messages ?? []), /No such tool available: Bash|not available|n'est pas/i);
+    assert.equal(mem.runs.find((r) => r.id === out.run_id)?.status, "succeeded");
   });
 });

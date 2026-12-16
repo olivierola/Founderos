@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Automation10, type AppItem } from "@/components/ui/automation10";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_SUB, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_SUB, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { BLOCK_BY_KIND, blockColorClass } from "./blocks";
 import { connectorActionProvider } from "@/features/internal-agents/connectorActionProviders";
 import {
@@ -27,15 +27,19 @@ import { TRIGGER_MODES, triggerModeLabel } from "./TriggerSettings";
 import { HandTapIcon as Hand } from "@phosphor-icons/react";
 import { formatRelative } from "@/features/tracker/pickers";
 
-export function WorkflowsList({ dashboardId, workspaceId, projectId, onOpen }: {
+export function WorkflowsList({ dashboardId, workspaceId, projectId, onOpen, onNew }: {
   dashboardId: string;
   workspaceId: string | null;
   projectId: string | null;
   onOpen: (id: string) => void;
+  /** Le studio (…/workflows/new) : décrire le workflow à un agent, ou
+   *  l'assembler soi-même. Sans lui, l'ancienne boîte de dialogue. */
+  onNew?: () => void;
 }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const startNew = onNew ?? (() => setCreating(true));
 
   const { data: workflows, isLoading } = useQuery({
     queryKey: ["workflows", dashboardId],
@@ -43,24 +47,25 @@ export function WorkflowsList({ dashboardId, workspaceId, projectId, onOpen }: {
   });
 
   async function remove(w: Workflow) {
-    if (!(await confirm(`Supprimer le workflow « ${w.name} » ? Cette action est définitive.`))) return;
+    if (!(await confirm(`Supprimer la routine « ${w.name} » ? Cette action est définitive.`))) return;
     await deleteWorkflow(w.id);
     qc.invalidateQueries({ queryKey: ["workflows", dashboardId] });
   }
 
   return (
     <div className={PAGE_PAD}>
-      <header className="mb-6 flex flex-wrap items-start gap-4">
+      <header className={`${HEADER_SWARM} mb-6 flex flex-wrap items-start gap-4`}>
+        <HeaderSwarm />
         <div className="min-w-0 flex-1">
-          <h1 className={PAGE_TITLE}>Workflows</h1>
+          <h1 className={PAGE_TITLE}>Routines</h1>
           <p className={PAGE_SUB}>
             Une <strong className="font-medium text-foreground">procédure</strong> est lue et exécutée
             par un agent. Une <strong className="font-medium text-foreground">automatisation</strong> est
             enchaînée telle quelle par le moteur, sans modèle.
           </p>
         </div>
-        <Button onClick={() => setCreating(true)} className="shrink-0">
-          <Plus className="mr-1.5 h-4 w-4" /> Nouveau workflow
+        <Button onClick={startNew} className="shrink-0">
+          <Plus className="mr-1.5 h-4 w-4" /> Nouvelle routine
         </Button>
       </header>
 
@@ -75,13 +80,13 @@ export function WorkflowsList({ dashboardId, workspaceId, projectId, onOpen }: {
       ) : (workflows ?? []).length === 0 ? (
         <div className="mx-auto max-w-md py-20 text-center">
           <WorkflowIcon className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
-          <p className="text-sm font-medium">Aucun workflow</p>
+          <p className="text-sm font-medium">Aucune routine</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Une procédure pour ce qui demande du jugement, une automatisation pour ce qui n'en
             demande pas.
           </p>
-          <Button className="mt-5" onClick={() => setCreating(true)}>
-            <Plus className="mr-1.5 h-4 w-4" /> Nouveau workflow
+          <Button className="mt-5" onClick={startNew}>
+            <Plus className="mr-1.5 h-4 w-4" /> Nouvelle routine
           </Button>
         </div>
       ) : (
@@ -152,7 +157,7 @@ function WorkflowCard({ workflow, onOpen, onRemove }: {
       role="button" tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      aria-label={`Ouvrir le workflow ${workflow.name}`}
+      aria-label={`Ouvrir la routine ${workflow.name}`}
       className={cn(
         "group/card flex cursor-pointer flex-col rounded-2xl border border-border/70 bg-card p-4 outline-none transition-colors",
         "hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-primary/25",
@@ -246,7 +251,7 @@ function NewWorkflowDialog({ open, onOpenChange, dashboardId, workspaceId, proje
     setBusy(true); setError(null);
     try {
       const id = await createWorkflow({ workspaceId, projectId, dashboardId, name, description, kind });
-      if (!id) throw new Error("Le workflow n'a pas pu être créé.");
+      if (!id) throw new Error("La routine n'a pas pu être créée.");
       setName(""); setDescription("");
       onOpenChange(false);
       onCreated(id);
@@ -258,7 +263,7 @@ function NewWorkflowDialog({ open, onOpenChange, dashboardId, workspaceId, proje
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Nouveau workflow</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Nouvelle routine</DialogTitle></DialogHeader>
         <div className="space-y-3">
           {/* Le choix se fait ICI et pas après : les deux natures n exécutent pas
               la même chose et n offrent pas les mêmes blocs. Le demander une fois
@@ -292,7 +297,7 @@ function NewWorkflowDialog({ open, onOpenChange, dashboardId, workspaceId, proje
             <label className="mb-1 block text-xs text-muted-foreground">Description</label>
             <textarea
               value={description} onChange={(e) => setDescription(e.target.value)} rows={3}
-              placeholder="À quoi sert ce workflow, et quand doit-il se déclencher."
+              placeholder="À quoi sert cette routine, et quand doit-elle se déclencher."
               className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/60"
             />
           </div>

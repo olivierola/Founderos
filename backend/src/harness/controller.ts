@@ -1,5 +1,5 @@
 // Le contrôleur de boucle (ancien moteur, runMissionTick + agent-loop.ts), sur
-// les étapes d'OpenCode. Après chaque étape d'un run, il lit les appels d'outils
+// les étapes du Claude Agent SDK. Après chaque étape d'un run, il lit les appels d'outils
 // nouveaux et décide avec la même fonction pure (decideNext) :
 //
 //   boucle      le même appel répété (4 fois), ou un cycle (la moitié des appels

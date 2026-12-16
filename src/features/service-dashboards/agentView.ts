@@ -26,6 +26,11 @@ export function agentDashboardsHref(base: string, agentId: string): string {
   return `${base}/agent/${agentId}?view=dashboards`;
 }
 
+/** Les réunions d'un collaborateur (Teams, Meet, Zoom, salle d'essai), ou l'une d'elles. */
+export function agentMeetingsHref(base: string, agentId: string, meetingId?: string | null): string {
+  return `${base}/agent/${agentId}?view=meetings${meetingId ? `&m=${meetingId}` : ""}`;
+}
+
 /** Le chat d'un collaborateur, qui envoie aussitôt une question écrite ailleurs
  *  (un composant de dashboard, par exemple). */
 export function agentAskHref(base: string, agentId: string, question: string): string {

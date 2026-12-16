@@ -47,7 +47,7 @@ export function GovOpsModelsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Modèles"
-        description="Choisissez les modèles de votre workforce : ajoutez vos propres APIs cloud ou endpoints, utilisez les APIs prêtes à l'emploi, ou des modèles open-source sur vos serveurs privés."
+        description="Choisissez les modèles de votre workforce : vos propres APIs cloud, un modèle qui tourne chez vous (LM Studio, Ollama, vLLM), un endpoint GPU loué (RunPod, Vast.ai), les APIs prêtes à l'emploi, ou des modèles open-source sur vos serveurs privés."
       />
 
       {/* ── The platform's default connection (OpenRouter, free models) ── */}

@@ -24,6 +24,8 @@ interface RouterLike {
  * on passe d'une coque à l'autre.
  */
 const APP_PATHS = /^\/(orgs|app|companion|setup|sso-setup|welcome|staff|onboarding)(\/|$)/;
+/** Les tableaux de bord (Cyberpo et Cyberlogie) : la colorimétrie de Lovable (12/12/2026), eux seuls. */
+const DASHBOARD_PATHS = /^\/app\//;
 
 function apply(pathname: string) {
   const root = document.documentElement;
@@ -31,6 +33,7 @@ function apply(pathname: string) {
   if (app) root.dataset.typo = "app";
   else delete root.dataset.typo;
   root.classList.toggle("sd-brand", app);
+  root.classList.toggle("da-lovable", DASHBOARD_PATHS.test(pathname));
 }
 
 export function bindAppTypography(router: RouterLike): void {

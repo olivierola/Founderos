@@ -8,7 +8,8 @@ import { Deno } from "../../compat/index.ts";
 // configuration (host, project_id, where to initialize); the file contents come
 // from here.
 //
-// Copie du SDK JS (sa source, sdk/js/founderos.ts, est dans inutiles/projets/sdk).
+// Copie du SDK JS. Sa source, sdk/js/founderos.ts, a été retirée du dépôt le
+// 28/11/2026 : ce fichier-ci est désormais la seule copie vivante.
 
 /** The full JS/TS analytics SDK — identical to sdk/js/founderos.ts. */
 export const SDK_JS_FOUNDEROS_TS = String.raw`/**

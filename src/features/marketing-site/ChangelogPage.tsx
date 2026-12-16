@@ -1,17 +1,8 @@
-import { ClockCounterClockwiseIcon as History, CheckCircleIcon as CheckCircle } from "@phosphor-icons/react";
-import { LandingNav } from "./LandingNav";
-import { LandingFooter } from "./LandingFooter";
-import { LandingClose } from "./LandingClose";
-import { Reveal } from "./LandingKit";
-import { PaperHero } from "./PaperHero";
-import { SectionTitle } from "./PaperKit";
-import { ToneCanvas, ToneSection } from "./LandingTone";
-import { Btn, Chip, useHnSkin } from "./hn/HnKit";
+import { Btn, Container } from "./vx/VxKit";
+import { VxPage, VxPageHero } from "./vx/VxPage";
+import { GlyphTile } from "./vx/VxSwarmKit";
 
 /* ═══ Changelog ══════════════════════════════════════════════════════════════
-   Sortie d'OtherPages, qui portait encore l'ancienne coque marketing, et
-   refaite sur le même système que l'accueil et les tarifs.
-
    Le contenu a changé autant que la forme. L'ancienne version s'arrêtait au
    31 mai et racontait un AUTRE produit — synchronisation de déploiements,
    module SaaS Analytics, coffre à identifiants. Rien de la force de travail IA
@@ -22,7 +13,12 @@ import { Btn, Chip, useHnSkin } from "./hn/HnKit";
    Les entrées ci-dessous correspondent à ce qui a réellement été livré. Elles
    restent écrites à la main : un changelog généré depuis les commits raconte
    des correctifs de typage, pas ce qui change pour celui qui s'en sert.
-   Traduit en anglais le 01/10/2026 : le site ne parle plus qu'une langue. */
+
+   La forme (10/12/2026) reprend swarm-ai.framer.website/changelog : le titre
+   en face d'une ligne grise, puis une entrée par livraison — à gauche une
+   tuile où la date (MM.JJ, à la place du numéro de version que nous n'avons
+   pas) est dessinée en traits, la date entière et la nature en mono dessous ;
+   à droite le titre et ses puces ; un filet entre chaque entrée. */
 
 type Kind = "feature" | "fix" | "release";
 
@@ -117,83 +113,47 @@ function fmtDate(iso: string) {
   });
 }
 
+/** The date as the tile draws it, month then day, in place of a version. */
+function stamp(iso: string) {
+  const [, m, d] = iso.split("-");
+  return `${m}.${d}`;
+}
+
 export function ChangelogPage() {
-  useHnSkin();
   return (
-    <div className="amplify hn min-h-screen" style={{ backgroundColor: "transparent" }}>
-      <LandingNav />
-      <ToneCanvas initial="paper">
-        <PaperHero
-          label="Changelog"
-          frame={["What changed,"]}
-          claim="and when"
-          lead={
-            <>
-              The releases that change something for the people using the product. Internal fixes and
-              rewrites nobody can see are left out.
-            </>
-          }
-          align="left"
-        />
-
-        <ToneSection tone="paper">
-          <div className="px-5 pb-10 pt-6 sm:px-8 lg:px-12">
-            <div className="grid gap-10 lg:grid-cols-[0.42fr_1fr] lg:gap-16">
-              <div className="lg:sticky lg:top-28 lg:self-start">
-                <Reveal>
-                  <SectionTitle frame={`${CHANGELOG.length} entries,`} claim="newest first" />
-                  <p className="mt-6 max-w-[40ch] text-[15px] leading-[1.6] text-[#5c5c66]">
-                    An entry is written when the thing is in production, not when it is merged. If a feature is
-                    not here, it has not shipped yet.
-                  </p>
-                  <div className="mt-8">
-                    <Btn to="/contact" variant="secondary">
-                      Request a feature
-                    </Btn>
-                  </div>
-                </Reveal>
-              </div>
-
-              <ol className="space-y-2.5">
-                {CHANGELOG.map((e, i) => (
-                  <Reveal key={e.date + e.title} delay={Math.min(i, 4) * 70}>
-                    <li className="hn-card hn-hover rounded-[24px] border border-[#e8e8ee] bg-[#f5f5f8] p-7 sm:p-9">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="flex items-center gap-2 text-[13px] font-semibold text-[#5c5c66]">
-                          <History className="h-4 w-4" />
-                          {fmtDate(e.date)}
-                        </span>
-                        <Chip tone={e.tag === "feature" ? "blue" : "light"} className="px-2.5 py-1.5 text-[13px]">
-                          {KIND_LABEL[e.tag]}
-                        </Chip>
-                      </div>
-                      <h3 className="mt-4 text-balance text-[21px] font-semibold leading-[1.2] tracking-[-0.035em] text-[#0d0d0d] sm:text-[24px]">
-                        {e.title}
-                      </h3>
-                      <ul className="mt-6 space-y-3 border-t border-[#e8e8ee] pt-6">
-                        {e.items.map((it) => (
-                          <li key={it} className="flex gap-3 text-[14.5px] leading-[1.5] text-[#0d0d0d]">
-                            <span className="mt-[1px]">
-                              <CheckCircle weight="fill" className="h-5 w-5 text-[#4f1ad6]" />
-                            </span>
-                            <span>{it}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  </Reveal>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </ToneSection>
-
-        <LandingClose />
-
-        <ToneSection tone="paper">
-          <LandingFooter band="transparent" />
-        </ToneSection>
-      </ToneCanvas>
-    </div>
+    <VxPage>
+      <VxPageHero
+        chip="Changelog"
+        title="What's new in Cyber."
+        lead="Every release, newest first: what shipped, what was fixed, and the date it went out."
+        actions={<Btn to="/blog" variant="white">Read the journal</Btn>}
+      />
+      <section className="pb-24 md:pb-32">
+        <Container>
+          <ol className="border-t-2 border-[color:var(--vx-line-2)]">
+            {CHANGELOG.map((e) => (
+              <li key={e.title} data-rise className="grid gap-6 border-b border-[color:var(--vx-line)] py-10 md:grid-cols-[300px_1fr] md:gap-12">
+                <div>
+                  <GlyphTile text={stamp(e.date)} className="aspect-[16/9] max-w-[300px]" />
+                  <p className="vx-label mt-3 text-[color:var(--vx-muted)]">{KIND_LABEL[e.tag]}</p>
+                  <p className="vx-label text-[color:var(--vx-quiet)]">{fmtDate(e.date)}</p>
+                </div>
+                <div className="md:pt-2">
+                  <h2 className="text-[clamp(26px,2.6vw,36px)] font-normal leading-[1.1] tracking-[-0.03em]">{e.title}</h2>
+                  <ul className="mt-5 flex flex-col gap-2">
+                    {e.items.map((it) => (
+                      <li key={it} className="flex items-start gap-3 text-[15px] leading-[1.5] text-[color:var(--vx-muted)]">
+                        <span className="mt-[10px] h-[1.5px] w-2.5 shrink-0 bg-[color:var(--vx-hot)]" aria-hidden />
+                        {it}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Container>
+      </section>
+    </VxPage>
   );
 }

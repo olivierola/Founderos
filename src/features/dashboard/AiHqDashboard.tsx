@@ -32,6 +32,7 @@ import { AgentStats, FilterMenu } from "@/features/tracker/analytics/AgentStats"
 import { filterHqRaw } from "@/features/tracker/analytics/agentStatsFilters";
 import { fetchAgentAttribution } from "@/features/tracker/model";
 import { loadWorkspaceMembers, memberLabel } from "@/features/internal-agents/shared";
+import { SwarmBackdrop } from "@/components/swarm/SwarmField";
 
 export function AiHqDashboard() {
   const { workspaceSlug, projectSlug } = useParams();
@@ -148,7 +149,7 @@ function HqHero({ running, pending, agents, onHire }: {
 }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card px-5 py-4 shadow-sm">
-      <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-primary opacity-[0.12] blur-3xl" />
+      <SwarmBackdrop />
       <div className="relative flex flex-wrap items-center gap-4">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Sparkles className="h-5 w-5" />

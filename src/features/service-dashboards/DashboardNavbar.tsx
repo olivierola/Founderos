@@ -13,7 +13,6 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import { AgentIdentity } from "@/components/AgentIdentity";
-import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { fetchProjects as fetchMissions, type PjProject } from "@/features/tracker/model";
 import { ProjectLogo } from "@/features/tracker/LogoPicker";
@@ -194,28 +193,15 @@ export function DashboardNavbar({ selector, leftWidth, collapsed, base, dashboar
   const closeOne = (key: string) => { leave([key]); wb.closeItem(key); };
 
   return (
-    <header className="flex h-12 shrink-0 select-none items-center pr-2">
+    <header className="sd-topbar flex h-12 shrink-0 select-none items-center pr-2">
       {/* ── Gauche : la marque, puis le tableau ── */}
       <div
         className={cn("flex h-full shrink-0 items-center", collapsed ? "justify-center" : "gap-1.5 pl-3 pr-2")}
         style={{ width: leftWidth }}
       >
-        <button
-          type="button" onClick={() => navigate(`/app/${workspaceSlug}/${projectSlug}`)}
-          title="Accueil Agent company" aria-label="Accueil Agent company"
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-lg text-foreground transition-opacity hover:opacity-75",
-            collapsed ? "h-9 w-9" : "h-8 w-7",
-          )}
-        >
-          <Logo size={collapsed ? 20 : 18} color="currentColor" />
-        </button>
-        {!collapsed && (
-          <>
-            <span className="text-[15px] font-light text-muted-foreground/50">/</span>
-            <div className="min-w-0">{selector}</div>
-          </>
-        )}
+        {/* La marque vit dans le rail depuis le 30/11/2026 ; la répéter ici
+            faisait deux logos à 40 px l'un de l'autre. */}
+        {!collapsed && <div className="min-w-0">{selector}</div>}
       </div>
 
       {/* ── Centre : l'historique, puis les onglets ouverts ── */}

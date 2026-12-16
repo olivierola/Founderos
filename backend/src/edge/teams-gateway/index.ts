@@ -19,6 +19,7 @@ import { createServiceClient } from "../_shared/supabase-admin.ts";
 import { decideApprovalFromChannel } from "../_shared/channel-approval.ts";
 import { bindingForUpdate, insertChannelMessage } from "../_shared/turn-principal.ts";
 import { teamsSendMessage } from "../_shared/teams.ts";
+import { ambientShouldReply, joinFromChannel } from "../../meeting/channel-presence.ts";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -98,10 +99,19 @@ async function handleActivity(raw: string): Promise<Response> {
 
   // Route to the agent bound to this tenant (prefer the addressed bot).
   const { data: channels } = await admin.from("internal_agent_channels")
-    .select("id, agent_id, workspace_id, project_id, bot_user_id, service_url, enabled")
+    .select("id, agent_id, workspace_id, project_id, bot_user_id, service_url, enabled, trigger")
     .eq("provider", "teams").eq("external_team_id", tenantId).eq("enabled", true);
   if (!channels || channels.length === 0) return jsonResponse({ ok: true });
   const channel = (botId && channels.find((c) => c.bot_user_id === botId)) || channels[0];
+
+  // Adressé à l'agent : conversation privée, ou mention du bot. Sinon (un
+  // canal ou un groupe dont l'app lit tout, permission RSC), c'est le réglage
+  // du canal qui décide : « mention » ignore, « ambient » juge, « all » répond.
+  const personal = a.conversation?.conversationType === "personal";
+  const mentionsBot = Array.isArray(a.entities) && a.entities.some((e: { type?: string; mentioned?: { id?: string } }) =>
+    e?.type === "mention" && (!botId || e.mentioned?.id === botId));
+  const addressed = personal || mentionsBot;
+  if (!addressed && channel.trigger !== "all" && channel.trigger !== "ambient") return jsonResponse({ ok: true });
   if (fromId && fromId === channel.bot_user_id) return jsonResponse({ ok: true }); // ignore self
 
   // Keep the channel's serviceUrl / bot id fresh (needed to reply proactively).
@@ -134,9 +144,20 @@ async function handleActivity(raw: string): Promise<Response> {
   const text = cleanText(a.text);
   if (!text) return jsonResponse({ ok: true });
 
+  // Un lien de réunion adressé à l'agent : il la rejoint et poste le compte rendu ici.
+  if (addressed) {
+    const ack = await joinFromChannel(admin as never, {
+      agentId: channel.agent_id, channelId: channel.id, channelRef: conversationId, threadRef: null, text,
+    });
+    if (ack) {
+      await teamsSendMessage(channel.service_url ?? serviceUrl, conversationId, ack);
+      return jsonResponse({ ok: true, meeting: true });
+    }
+  }
+
   // Mission intent: "mission: <brief>".
   const missionMatch = text.match(/^\s*mission\b[\s:–—-]*([\s\S]{5,})$/i);
-  if (missionMatch) {
+  if (missionMatch && addressed) {
     await createMissionFromTeams(admin, { ...channel, service_url: channel.service_url ?? serviceUrl }, missionMatch[1].trim(), conversationId);
     return jsonResponse({ ok: true, mission: true });
   }
@@ -169,6 +190,12 @@ async function handleActivity(raw: string): Promise<Response> {
     content: `[${fromName} in Teams] ${text}`,
     author_ref: fromRef || null,
   });
+
+  // Mode ambiant : le message reste dans son contexte ; il ne répond que si c'est utile.
+  if (!addressed && channel.trigger === "ambient") {
+    const speak = await ambientShouldReply(admin as never, { agentId: channel.agent_id, conversationId: conversationRowId, text });
+    if (!speak) return jsonResponse({ ok: true, ambient: "silent" });
+  }
 
   // Fire the durable chat run; the reply is posted back by the finalizer.
   if (SUPABASE_URL && SERVICE_KEY) {

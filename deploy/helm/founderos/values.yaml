@@ -25,7 +25,7 @@ supabase:
   existingSecret: founderos-supabase
 
 backend:
-  # Un seul réplica : le moteur d'agents (harnais OpenCode) tient ses sessions
+  # Un seul réplica : le moteur d'agents (Claude Agent SDK) tient ses sessions
   # dans un seul processus, sur le volume harness.persistence. Deux réplicas se
   # partageraient les runs sans partager leurs sessions : le chart le refuse.
   replicas: 1
@@ -44,13 +44,14 @@ backend:
   # Variables non secrètes en plus. Elles l'emportent sur les réglages faits à l'écran
   # (Administration → Installation), qui les montre verrouillées.
   env: {}
-  # Le moteur d'agents embarqué (docs/harness-opencode), seul moteur depuis le
-  # 23/11/2026. Éteint (enabled: false), les runs d'agents répondent 503.
+  # Le moteur d'agents (docs/harness-claude-sdk) : le Claude Agent SDK, un
+  # sous-processus Claude Code par run actif, qui ne parle qu'à la passerelle
+  # des modèles du backend. Éteint (enabled: false), les runs répondent 503.
   harness:
     enabled: true
-    # Le catalogue models.dev, téléchargé au démarrage. Faux dans un cluster sans
-    # sortie Internet : les modèles des agents sont déclarés par FounderOS.
-    fetchModels: false
+    # Les runs actifs en même temps (≈ 150 à 250 Mo chacun) ; au-delà, ils
+    # attendent une place.
+    maxSessions: 8
     # Ses sessions et les dossiers de travail des agents. Un run interrompu par
     # un redémarrage reprend depuis ce disque : il doit survivre au pod.
     persistence:

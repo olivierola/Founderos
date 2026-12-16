@@ -1,10 +1,10 @@
-// L'onglet « Pools » du dashboard de service : la passerelle de ressources.
+// L'onglet « Sets d'outils » du dashboard de service : la passerelle de ressources.
 //
 // Le registre recense tout ce qu'un agent peut atteindre — chaque source
 // connectée avec sa liste d'outils, les collections, les compétences, les
 // guardrails, les workflows et les agents eux-mêmes (pour l'A2A). Un pool en
-// est un lot, donné à un agent en une fois. Un agent qui a un pool n'atteint
-// plus que ses pools ; la cohérence (procédures et automatisations, A2A
+// est un SET D'OUTILS, donné à un agent en une fois. Un agent qui en a un
+// n'atteint plus que ses sets ; la cohérence (procédures, automatisations, A2A
 // réciproque, ressources disparues) est vérifiée en base et affichée ici.
 //
 // Adresses : /pools (la liste), /pools/:poolId (un pool), /pools/registre,
@@ -43,6 +43,7 @@ import { useCurrentContext } from "@/hooks/useCurrentContext";
 import { useAuth } from "@/lib/auth-context";
 import { callEdge } from "@/lib/edge";
 import { cn } from "@/lib/utils";
+import { accentFor, initialsOf, readableOn } from "@/lib/accent";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Drawer, Field, Pill, RISK_META, SectionTitle, Segmented } from "@/features/custom-connectors/ui";
 import {
@@ -90,7 +91,10 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
   const { data: registry } = useRegistry(projectId);
   const { data: report } = useCoherenceReport(projectId);
   const visuals = useVisuals(projectId);
-  const [creating, setCreating] = useState(false);
+  // « Nouveau set » ouvre le studio (…/pools/new) : on y décrit le set à un
+  // agent, ou on le compose soi-même. L'ancienne boîte de dialogue a été
+  // retirée — sa portée (ce service / tout le projet) est reprise là-bas.
+  const openStudio = () => navigate(`${base}/new`);
 
   const go = (v: View) => navigate(v === "pools" ? base : `${base}/${v}`);
   const visible = (pools ?? []).filter((p) => !p.service_dashboard_id || p.service_dashboard_id === dashboardId);
@@ -107,25 +111,30 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
 
   const stats: StatisticsCardItem[] = [
     {
-      key: "pools", title: "Lots", subtitle: "Ce service et le projet", icon: StackIcon,
+      // Le bleu de marque : ce qu'on compose soi-même.
+      key: "pools", title: "Profils d'accès", subtitle: "Ce service et le projet", icon: StackIcon, accent: "#3a2bff",
       value: String(visible.length),
       subtext: <span className="text-muted-foreground">{shared ? `dont ${shared} ouvert${shared > 1 ? "s" : ""} à tout le projet` : "aucun ouvert à tout le projet"}</span>,
       onClick: view === "pools" ? undefined : () => go("pools"),
     },
     {
-      key: "agents", title: "Agents équipés", subtitle: "Agents de ce service", icon: RobotIcon,
+      // Le citron : ce qui est en place et fonctionne.
+      key: "agents", title: "Agents équipés", subtitle: "Agents de ce service", icon: RobotIcon, accent: "#ff2e63",
       value: String(inPoolMode),
       badge: serviceAgents.length ? { text: `${Math.round((100 * inPoolMode) / serviceAgents.length)} %`, tone: inPoolMode ? "positive" : "neutral" } : undefined,
       subtext: <span className="text-muted-foreground">sur {serviceAgents.length} : les autres n'ont que les outils de base</span>,
     },
     {
-      key: "registry", title: "Registre", subtitle: "Ressources atteignables", icon: PlugsConnectedIcon,
+      // L'encre : l'inventaire, le socle sur lequel tout le reste pioche.
+      key: "registry", title: "Registre", subtitle: "Ressources atteignables", icon: PlugsConnectedIcon, accent: "#0a0e1f",
       value: active.toLocaleString("fr-FR"),
       subtext: <span className="text-muted-foreground">{plural(sources, "source connectée", "sources connectées")}</span>,
       onClick: view === "registre" ? undefined : () => go("registre"),
     },
     {
+      // Ici la couleur n'est pas décorative : elle DIT l'état.
       key: "coherence", title: "Cohérence", subtitle: "Tout le projet", icon: ShieldCheckIcon,
+      accent: errors ? "#be123c" : "#0f766e",
       value: errors ? String(errors) : "OK",
       valueClassName: errors ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400",
       badge: warnings ? { text: plural(warnings, "avertissement"), icon: WarningIcon, tone: "neutral" } : undefined,
@@ -137,9 +146,9 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
   return (
     <div className={PAGE_PAD}>
       <PageHeader
-        title="Lots"
-        description="Des lots de ressources à donner à vos agents en une fois."
-        actions={canEdit ? <Button size="sm" onClick={() => setCreating(true)}><PlusIcon className="h-3.5 w-3.5" /> Nouveau lot</Button> : undefined}
+        title="Profils d'accès"
+        description="Ce qu'un agent a le droit d'atteindre, donné en une fois."
+        actions={canEdit ? <Button size="sm" onClick={openStudio}><PlusIcon className="h-3.5 w-3.5" /> Nouveau profil</Button> : undefined}
       />
 
       <StatisticsCard7 size="compact" cards={stats} columnsClassName="sm:grid-cols-2 lg:grid-cols-4" />
@@ -149,7 +158,7 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
           value={view}
           onChange={go}
           options={[
-            { value: "pools", label: <Counted label="Lots" n={visible.length} /> },
+            { value: "pools", label: <Counted label="Profils" n={visible.length} /> },
             { value: "registre", label: <Counted label="Registre" n={scoped.length} /> },
             { value: "coherence", label: <Counted label="Cohérence" n={errors} alert /> },
           ]}
@@ -161,7 +170,7 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
           isLoading ? <CardsSkeleton /> : (
             <PoolsList
               pools={visible} registry={registry ?? []} report={report ?? []} visuals={visuals}
-              canEdit={canEdit} onOpen={(id) => navigate(`${base}/${id}`)} onCreate={() => setCreating(true)}
+              canEdit={canEdit} onOpen={(id) => navigate(`${base}/${id}`)} onCreate={openStudio}
             />
           )
         )}
@@ -169,13 +178,6 @@ function PoolsHome({ dashboardId, base, view }: { dashboardId: string; base: str
         {view === "coherence" && <CoherenceView base={base} />}
       </div>
 
-      {creating && (
-        <CreatePoolDialog
-          dashboardId={dashboardId}
-          onClose={() => setCreating(false)}
-          onCreated={(id) => { setCreating(false); navigate(`${base}/${id}`); }}
-        />
-      )}
     </div>
   );
 }
@@ -213,9 +215,9 @@ function PoolsList({ pools, registry, report, visuals, canEdit, onOpen, onCreate
     return (
       <EmptyState
         icon={StackIcon}
-        title="Aucun pool pour l'instant"
-        description="Créez un pool, remplissez-le depuis le registre, puis donnez-le à vos agents."
-        action={canEdit ? <Button size="sm" onClick={onCreate}><PlusIcon className="h-3.5 w-3.5" /> Créer un pool</Button> : undefined}
+        title="Aucun profil d'accès"
+        description="Composez un profil depuis le registre, puis donnez-le à vos agents."
+        action={canEdit ? <Button size="sm" onClick={onCreate}><PlusIcon className="h-3.5 w-3.5" /> Créer un profil</Button> : undefined}
       />
     );
   }
@@ -237,8 +239,8 @@ function PoolsList({ pools, registry, report, visuals, canEdit, onOpen, onCreate
           className="flex min-h-[236px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted"><PlusIcon className="h-4 w-4" /></span>
-          <span className="font-medium text-foreground">Nouveau lot</span>
-          <span className="max-w-[26ch] text-center text-xs">Un lot de ressources à donner à vos agents en une fois.</span>
+          <span className="font-medium text-foreground">Nouveau profil</span>
+          <span className="max-w-[26ch] text-center text-xs">Les ressources d'un agent, données en une fois.</span>
         </button>
       )}
     </div>
@@ -265,12 +267,18 @@ function PoolCard({ pool, counts, errors, visuals, onOpen }: {
   pool: Pool; counts: Map<Family, number>; errors: number; visuals: Visuals; onOpen: () => void;
 }) {
   const n = pool.items.length;
+  // La meme couleur que dans le panneau de navigation : un set se reconnait a
+  // sa pastille, du panneau a la carte, sans qu'on ait a lire son nom.
+  const colour = accentFor(pool.id);
   return (
     <button onClick={onOpen} className="group h-full text-left">
-      <Card className="flex h-full flex-col gap-4 p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
+      <Card className="flex h-full flex-col gap-4 rounded-2xl p-5 transition-[transform,box-shadow,border-color] duration-200 group-hover:-translate-y-0.5 group-hover:border-border group-hover:shadow-[0_1px_2px_rgba(10,14,31,0.04),0_22px_38px_-26px_rgba(10,14,31,0.35)]">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <StackIcon weight="duotone" className="h-5 w-5" />
+          <span
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[11px] font-bold"
+            style={{ background: colour, color: readableOn(colour) }}
+          >
+            {initialsOf(pool.name)}
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold tracking-tight">{pool.name}</div>
@@ -320,91 +328,7 @@ function HealthPill({ errors, empty }: { errors: number; empty?: boolean }) {
   return <Pill tone="green"><CheckCircleIcon weight="fill" className="h-3 w-3" /> cohérent</Pill>;
 }
 
-function CreatePoolDialog({ dashboardId, onClose, onCreated }: {
-  dashboardId: string; onClose: () => void; onCreated: (id: string) => void;
-}) {
-  const { workspaceId, projectId } = useCurrentContext();
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [shared, setShared] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  async function submit() {
-    if (!workspaceId || !projectId || !name.trim() || saving) return;
-    setSaving(true);
-    try {
-      const id = await createPool({
-        workspaceId, projectId, serviceDashboardId: shared ? null : dashboardId,
-        name, description, createdBy: user?.id ?? null,
-      });
-      queryClient.invalidateQueries({ queryKey: qk.pools(projectId) });
-      onCreated(id);
-    } catch (e) {
-      toast.error("Création impossible", e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const scopes = [
-    { shared: false, icon: UsersThreeIcon, label: "Ce service", hint: "Seuls ses agents le reçoivent. Il peut contenir les ressources réservées au service." },
-    { shared: true, icon: BuildingsIcon, label: "Tout le projet", hint: "Attribuable à tout agent du projet. Il ne contient que des ressources partagées." },
-  ];
-
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><StackIcon weight="duotone" className="h-4 w-4" /></span>
-            Nouveau pool
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4">
-          <Field label="Nom">
-            <Input autoFocus value={name} maxLength={80} placeholder="Support — niveau 1" onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} />
-          </Field>
-          <Field label="Description" hint="Facultatif : ce que ce pool permet, et à qui il est destiné.">
-            <Textarea rows={3} value={description} maxLength={1000} placeholder="Lecture des tickets et de la base de connaissances, sans écriture."
-              onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-foreground">Portée</span>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {scopes.map((s) => (
-                <button
-                  key={s.label} type="button" onClick={() => setShared(s.shared)}
-                  className={cn(
-                    "flex flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors",
-                    shared === s.shared ? "border-primary/60 bg-primary/5 ring-1 ring-primary/30" : "border-border hover:bg-muted/40",
-                  )}
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <s.icon weight="duotone" className={cn("h-4 w-4", shared === s.shared ? "text-primary" : "text-muted-foreground")} />
-                    {s.label}
-                  </span>
-                  <span className="text-[11px] leading-snug text-muted-foreground">{s.hint}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
-            <Button size="sm" disabled={!name.trim() || saving} onClick={() => void submit()}>
-              {saving && <CircleNotchIcon className="h-3.5 w-3.5 animate-spin" />} Créer le pool
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── Un pool ─────────────────────────────────────────────────────────────────
+// ── Un set ─────────────────────────────────────────────────────────────────
 
 function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; dashboardId: string; onBack: () => void; base: string }) {
   const navigate = useNavigate();
@@ -434,7 +358,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
   const crumbs = (
     <nav className="mb-5 flex items-center gap-1.5 text-sm text-muted-foreground">
       <button onClick={onBack} className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
-        <StackIcon weight="duotone" className="h-3.5 w-3.5" /> Pools
+        <StackIcon weight="duotone" className="h-3.5 w-3.5" /> Profils d'accès
       </button>
       <CaretRightIcon className="h-3 w-3" />
       <span className="truncate text-foreground">{pool?.name ?? "…"}</span>
@@ -456,8 +380,8 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
     return (
       <div className={PAGE_PAD}>
         {crumbs}
-        <EmptyState icon={StackIcon} title="Pool introuvable" description="Il a peut-être été supprimé."
-          action={<Button size="sm" variant="outline" onClick={onBack}>Revenir aux pools</Button>} />
+        <EmptyState icon={StackIcon} title="Profil introuvable" description="Il a peut-être été supprimé."
+          action={<Button size="sm" variant="outline" onClick={onBack}>Revenir aux profils</Button>} />
       </div>
     );
   }
@@ -493,7 +417,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
     if (!(await confirm({
       title: `Supprimer « ${pool!.name} » ?`,
       description: n
-        ? `${n} agent${n > 1 ? "s le perdront" : " le perdra"}, et un agent qui n'a plus aucun pool n'a que les outils de base.`
+        ? `${n} agent${n > 1 ? "s le perdront" : " le perdra"}, et un agent sans profil n'a que les outils de base.`
         : undefined,
       confirmText: "Supprimer",
     }))) return;
@@ -503,7 +427,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
     try { await removePoolItem(pool!.id, registryId); refresh(); } catch (e) { toast.error("Retrait impossible", String((e as Error).message)); }
   }
   async function giveTo(agentId: string) {
-    try { await assignPool(agentId, pool!.id, user?.id ?? null); refresh(); toast.success(`Pool donné à ${agentName(agentId)}`); }
+    try { await assignPool(agentId, pool!.id, user?.id ?? null); refresh(); toast.success(`Profil donné à ${agentName(agentId)}`); }
     catch (e) { toast.error("Attribution refusée", e instanceof Error ? e.message : String(e)); }
   }
   async function takeFrom(agentId: string) {
@@ -532,7 +456,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
                     <DropdownMenuItem onSelect={() => void rename()}><PencilSimpleIcon className="h-4 w-4" /> Renommer</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void editDescription()}><TextAlignLeftIcon className="h-4 w-4" /> Modifier la description</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem destructive onSelect={() => void remove()}><TrashIcon className="h-4 w-4" /> Supprimer le pool</DropdownMenuItem>
+                    <DropdownMenuItem destructive onSelect={() => void remove()}><TrashIcon className="h-4 w-4" /> Supprimer le profil</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </>
@@ -561,7 +485,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
 
           {pool.items.length === 0 ? (
             <EmptyState
-              icon={StackIcon} title="Pool vide"
+              icon={StackIcon} title="Profil vide"
               description="Ajoutez une source entière ou certains de ses outils."
               action={canEdit ? <Button size="sm" onClick={() => setPicking(true)}><PlusIcon className="h-3.5 w-3.5" /> Ajouter des ressources</Button> : undefined}
             />
@@ -583,7 +507,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
                       <ResourceIcon r={r} parent={parent} visuals={visuals} />
                       <ResourceLine r={r} parent={parent} />
                       {canEdit && (
-                        <button onClick={() => void dropItem(r.id)} title="Retirer du pool" aria-label="Retirer du pool"
+                        <button onClick={() => void dropItem(r.id)} title="Retirer du profil" aria-label="Retirer du profil"
                           className="rounded-md p-1.5 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100">
                           <XIcon className="h-3.5 w-3.5" />
                         </button>
@@ -613,7 +537,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
                   <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs"><PlusIcon className="h-3 w-3" /> Donner</Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto rounded-xl">
-                  <DropdownMenuLabel className="text-[10px] uppercase">Donner ce pool à</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-[10px] uppercase">Donner ce profil à</DropdownMenuLabel>
                   {eligible.map((a) => (
                     <DropdownMenuItem key={a.id} onSelect={() => void giveTo(a.id)}>
                       <AgentIdentity url={a.avatar_url} seed={a.name} size={22} rounded="rounded-full" interactive={false} />
@@ -641,7 +565,7 @@ function PoolEditor({ poolId, dashboardId, onBack, base }: { poolId: string; das
                         {agentName(a.agent_id)}
                       </button>
                       {canEdit && (
-                        <button onClick={() => void takeFrom(a.agent_id)} title="Retirer ce pool à l'agent" aria-label="Retirer ce pool à l'agent"
+                        <button onClick={() => void takeFrom(a.agent_id)} title="Retirer ce profil à l'agent" aria-label="Retirer ce profil à l'agent"
                           className="rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100">
                           <XIcon className="h-3.5 w-3.5" />
                         </button>
@@ -806,7 +730,7 @@ function ResourcePicker({ pool, dashboardId, registry, visuals, onClose, onAdd }
                     <Checkbox disabled={rootTaken} checked={rootTaken || picked.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Choisir ${r.name}`} />
                     <ResourceIcon r={r} visuals={visuals} />
                     <ResourceLine r={r} />
-                    {rootTaken && <Pill tone="green"><CheckCircleIcon weight="fill" className="h-3 w-3" /> dans le pool</Pill>}
+                    {rootTaken && <Pill tone="green"><CheckCircleIcon weight="fill" className="h-3 w-3" /> dans le profil</Pill>}
                     {kids.length > 0 && (
                       <button onClick={() => toggleOpen(r.id)}
                         className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">

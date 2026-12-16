@@ -29,7 +29,7 @@ const GROUPS: Omit<BlockGroup, "kinds">[] = [
   { id: "people", label: "Agents et humains" },
   { id: "structure", label: "Structure" },
   { id: "attach", label: "À accrocher", hint: "Vaut pour l'étape à laquelle on le relie" },
-  { id: "frame", label: "Cadre", hint: "Vaut pour tout le workflow" },
+  { id: "frame", label: "Cadre", hint: "Vaut pour toute la routine" },
 ];
 
 /** L'ordre DANS un groupe : du plus courant au plus rare. */

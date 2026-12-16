@@ -55,7 +55,15 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
       return n;
     }, { replace: true });
   };
-  const [creating, setCreating] = useState(false);
+  // Le studio (…/connectors/new) envoie ici avec ?creer=<par où commencer> :
+  // la fiche de création s'ouvre seule, et le paramètre est retiré pour qu'un
+  // retour en arrière ne la rouvre pas.
+  const [creating, setCreating] = useState(() => params.has("creer"));
+  useEffect(() => {
+    if (!params.has("creer")) return;
+    setCreating(true);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete("creer"); return n; }, { replace: true });
+  }, [params, setParams]);
 
   const { data: connectors, isLoading } = useConnectors(projectId);
   const { data: relays } = useRelays(projectId);
@@ -108,7 +116,7 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
   async function askAssistant() {
     const what = await promptText({
       title: "Demander un connecteur à l'assistant",
-      description: "Décrivez l'outil : son nom, à quoi il sert, ce que les collaborateurs doivent pouvoir y faire. L'assistant rédige un brouillon à compléter ; il ne vous demandera aucun secret.",
+      description: "Décrivez l'outil : son nom, à quoi il sert, ce que les agents doivent pouvoir y faire. L'assistant rédige un brouillon à compléter ; il ne vous demandera aucun secret.",
       label: "L'outil",
       placeholder: "Notre Harbor interne : lister les images d'un projet et leurs vulnérabilités, en lecture seule.",
       confirmText: "Rédiger le brouillon",
@@ -131,7 +139,7 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
     <div className={cn(serviceDashboardId && PAGE_PAD)}>
       <PageHeader
         title="Outils sur mesure"
-        description="Vos propres outils pour vos collaborateurs : des API (Argo CD, Vault, Grafana, une API maison, une spec OpenAPI) et des serveurs MCP. Sur vos URL, avec vos accès ; chaque appel est borné, approuvé quand il le faut, et journalisé."
+        description="Vos API et vos serveurs MCP, sur vos URL et vos accès. Chaque appel est borné et journalisé."
         actions={view === "connectors" && canEdit ? (
           <>
             <Button size="sm" variant="outline" onClick={askAssistant}><Sparkle className="mr-1 h-3.5 w-3.5" /> Demander à l'assistant</Button>
@@ -153,7 +161,7 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
           : visible.length === 0 ? (
             <div className="space-y-6">
               <EmptyState icon={Wrench} title="Aucun outil API"
-                description="Partez d'un modèle, importez une spec OpenAPI ou laissez l'assistant rédiger le brouillon. Vous complétez ensuite l'URL et le secret." />
+                description="Un modèle, une spec OpenAPI, ou un brouillon rédigé pour vous." />
               {canEdit && <TemplateGallery onPick={fromTemplate} />}
             </div>
           ) : (
@@ -216,7 +224,7 @@ export function CustomConnectorsPage({ serviceDashboardId }: { serviceDashboardI
       </div>
 
       {creating && (
-        <Drawer title="Nouvel outil API" subtitle="Un brouillon est inerte : aucun collaborateur ne le voit avant son activation." onClose={() => setCreating(false)}>
+        <Drawer title="Nouvel outil API" subtitle="Un brouillon est inerte : aucun agent ne le voit avant son activation." onClose={() => setCreating(false)}>
           <div className="space-y-6 px-5 py-5">
             <div className="grid gap-2 sm:grid-cols-2">
               <QuickAction icon={Sparkle} title="Demander à l'assistant" text="Décrivez l'outil, il rédige les opérations." onClick={askAssistant} />

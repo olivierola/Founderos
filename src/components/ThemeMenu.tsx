@@ -3,7 +3,7 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/lib/theme-context";
-import { BRAND_THEMES, OTHER_THEMES, THEMES } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,15 +37,7 @@ export function ThemeMenu({ className, align = "end" }: { className?: string; al
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="max-h-[70vh] w-52 overflow-y-auto rounded-2xl p-1.5 scrollbar-hide">
         <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Thème</DropdownMenuLabel>
-        {BRAND_THEMES.map((t) => (
-          <DropdownMenuItem key={t.key} className="rounded-xl" onSelect={() => setTheme(t.key)}>
-            <span className="mr-2 h-4 w-4 shrink-0 rounded-full border border-border" style={{ background: t.swatch }} />
-            <span className="min-w-0 flex-1 truncate">{t.label}</span>
-            {theme === t.key && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuLabel className="mt-1 text-[10px] uppercase text-muted-foreground">Autres thèmes</DropdownMenuLabel>
-        {OTHER_THEMES.map((t) => (
+        {THEMES.map((t) => (
           <DropdownMenuItem key={t.key} className="rounded-xl" onSelect={() => setTheme(t.key)}>
             <span className="mr-2 h-4 w-4 shrink-0 rounded-full border border-border" style={{ background: t.swatch }} />
             <span className="min-w-0 flex-1 truncate">{t.label}</span>

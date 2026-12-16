@@ -6,7 +6,7 @@
 // modèle. Ici :
 //
 //   - un NOYAU toujours visible, de quelques outils : open_lot, build_context,
-//     context_page, remember, et les outils natifs d'OpenCode pour planifier,
+//     context_page, remember, et les outils maison pour planifier,
 //     demander, déléguer à un spécialiste et charger un skill ;
 //   - des LOTS, fermés par défaut : le modèle en ouvre un (open_lot), ne voit que
 //     ses outils, en choisit un, ou ouvre un autre lot (un seul lot à la fois) ;
@@ -15,7 +15,7 @@
 //     moteur, inchangés (prepareAgentToolset).
 //
 // Ce module est pur : il construit les outils à partir des schémas de l'ancien
-// jeu d'outils, sans rien savoir d'OpenCode ni de la base.
+// jeu d'outils, sans rien savoir du moteur ni de la base.
 
 /** Un outil de l'ancien moteur, tel que buildInternalToolset le décrit. */
 export interface LegacyDef {
@@ -204,7 +204,7 @@ const isAppTool = (name: string) =>
   APP_TOOLS_FIXED.includes(name) || /^(mcp_|ext_|composio_|app_|custom_)/.test(name);
 
 /**
- * Ce que l'ancien moteur avait et qui disparaît : le noyau OpenCode le fait
+ * Ce que l'ancien moteur avait et qui disparaît : le noyau du harnais le fait
  * (todowrite, question, skill, subagent, webfetch, sorties persistées), ou un
  * outil regroupé le couvre (build_context, remember).
  */
@@ -319,7 +319,7 @@ export const MEMORY_KINDS: Record<string, { legacy: string; description: string;
 
 // ── Construction ─────────────────────────────────────────────────────────────
 
-/** Un outil prêt à être enregistré dans OpenCode. */
+/** Un outil prêt à être servi par le serveur MCP du run. */
 export interface KitTool {
   name: string;
   /** null : le noyau, toujours visible. */
@@ -498,7 +498,7 @@ const RETIRED_ALIASES: Record<string, string> = {
   list_skills: "skill", use_skill: "skill", read_skill_file: "skill", use_procedure: "skill",
   update_todos: "todowrite", ask_user: "question", say: "ta réponse écrite",
   spawn_parallel_agents: "subagent", message_subagent: "subagent",
-  read_tool_output: "read (les sorties longues sont gardées en fichier)",
+  read_tool_output: "read_tool_output (les sorties longues sont gardées hors du contexte)",
   search_context: "grep, puis build_context(from)",
   search_history: "build_context(types=[\"conversation\"])",
   search_memory: "grep, ou build_context(types=[\"memory\"])",

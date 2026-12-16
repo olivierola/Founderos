@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -132,7 +133,8 @@ export function AgentEventTriggers({ agent }: { agent: InternalAgent }) {
 
   return (
     <section className="mx-auto max-w-3xl">
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className={`${HEADER_SWARM} mb-4 flex items-end justify-between gap-3`}>
+        <HeaderSwarm />
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Déclencheurs</h2>
           <p className="mt-1 text-sm text-muted-foreground">

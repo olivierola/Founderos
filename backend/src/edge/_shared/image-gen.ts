@@ -158,7 +158,7 @@ export async function generateImage(target: ImageTarget, prompt: string, ratio: 
       // Les modèles gratuits sortent vite du catalogue : un modèle disparu
       // cède la place au premier modèle d'image gratuit encore servi.
       const msg = e instanceof Error ? e.message : String(e);
-      if (!openrouterFreeOnly() || !/not.*(found|exist|available)|no endpoints|invalid model|404/i.test(msg)) throw e;
+      if (!openrouterFreeOnly() || !/not.*(found|exist|available)|no endpoints?( found)?|invalid model|404/i.test(msg)) throw e;
       const next = await firstFreeImageModel(target.model);
       if (!next) throw e;
       return await openrouterImage({ ...target, model: next }, text, ratio);

@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { ArrowsOutSimpleIcon as Maximize2 } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
+import { readableOn } from "@/lib/accent";
 import { cn } from "@/lib/utils";
 
 /** How the delta pill reads. `neutral` when a variation carries no judgement. */
@@ -29,7 +30,9 @@ export interface StatisticsCardItem {
   // ── Optional instrumentation, for dashboards ────────────────────────────
   /** Small glyph in the corner of the cell. */
   icon?: ComponentType<{ className?: string }>;
-  /** Hex colour tinting the icon tile and the corner glow. */
+  /** Hex colour. The icon tile becomes a FLAT fill of it, with a glyph whose
+   *  colour is computed — a tinted veil at 12 % read as an accident, and the
+   *  blurred corner glow it used to carry read as decoration. */
   accent?: string;
   /** A chart the caller renders itself — this component stays chart-agnostic. */
   sparkline?: ReactNode;
@@ -116,13 +119,6 @@ export function StatisticsCard7({
               card.expanded && "ring-2 ring-inset ring-primary/40",
             )}
           >
-            {card.accent && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -right-10 -top-12 h-28 w-28 rounded-full opacity-[0.16] blur-2xl"
-                style={{ background: card.accent }}
-              />
-            )}
             {card.hint && (
               <div
                 aria-hidden
@@ -151,13 +147,13 @@ export function StatisticsCard7({
               {Icon && (
                 <div
                   className={cn(
-                    "flex shrink-0 items-center justify-center rounded-xl",
-                    compact ? "h-8 w-8" : "h-9 w-9",
+                    "flex shrink-0 items-center justify-center rounded-[12px]",
+                    compact ? "h-9 w-9" : "h-10 w-10",
                     !card.accent && "bg-muted text-muted-foreground",
                   )}
-                  style={card.accent ? { background: `${card.accent}1f`, color: card.accent } : undefined}
+                  style={card.accent ? { background: card.accent, color: readableOn(card.accent) } : undefined}
                 >
-                  <Icon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+                  <Icon className={compact ? "h-4 w-4" : "h-[18px] w-[18px]"} />
                 </div>
               )}
             </div>

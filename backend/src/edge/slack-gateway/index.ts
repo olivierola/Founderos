@@ -17,6 +17,8 @@ import { jsonResponse } from "../_shared/cors.ts";
 import { createServiceClient } from "../_shared/supabase-admin.ts";
 import { decideApprovalFromChannel } from "../_shared/channel-approval.ts";
 import { bindingForUpdate, insertChannelMessage } from "../_shared/turn-principal.ts";
+import { postToChannel } from "../../agents/finalize.ts";
+import { ambientShouldReply, joinFromChannel } from "../../meeting/channel-presence.ts";
 
 const SLACK_CLIENT_ID = Deno.env.get("SLACK_CLIENT_ID") ?? "";
 const SLACK_CLIENT_SECRET = Deno.env.get("SLACK_CLIENT_SECRET") ?? "";
@@ -26,8 +28,11 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const APP_BASE_URL = (Deno.env.get("APP_BASE_URL") ?? "").replace(/\/$/, "");
 
 const REDIRECT_URI = `${FUNCTIONS_URL}/functions/v1/slack-gateway`;
+// chat:write.customize : une seule app Slack, et chaque agent écrit sous son
+// nom. channels:history / groups:history servent aussi le mode « ambient »
+// (événements message.channels et message.groups à abonner dans l'app).
 const SCOPES = [
-  "app_mentions:read", "chat:write", "channels:history", "channels:read",
+  "app_mentions:read", "chat:write", "chat:write.customize", "channels:history", "channels:read",
   "groups:history", "im:history", "im:read", "users:read",
 ].join(",");
 
@@ -222,10 +227,13 @@ async function handleEvents(raw: string): Promise<Response> {
   if (body.type !== "event_callback" || !body.event) return jsonResponse({ ok: true });
 
   const ev = body.event;
-  // Only react to mentions (+ DMs). Ignore the bot's own messages, edits, joins…
+  // Mentions, DMs, and — for agents set to listen to the whole thread
+  // ("all" / "ambient") — plain channel messages. Ignore the bot's own
+  // messages, edits, joins…
   const isMention = ev.type === "app_mention";
   const isDm = ev.type === "message" && ev.channel_type === "im";
-  if (!isMention && !isDm) return jsonResponse({ ok: true });
+  const isChannelMsg = ev.type === "message" && (ev.channel_type === "channel" || ev.channel_type === "group");
+  if (!isMention && !isDm && !isChannelMsg) return jsonResponse({ ok: true });
   if (ev.bot_id || ev.subtype) return jsonResponse({ ok: true });
 
   const admin = createServiceClient();
@@ -240,11 +248,21 @@ async function handleEvents(raw: string): Promise<Response> {
   const teamId = String(body.team_id ?? ev.team ?? "");
   const mentioned = String(ev.text ?? "").match(/<@([A-Z0-9]+)>/)?.[1] ?? null;
   let q = admin.from("internal_agent_channels")
-    .select("id, agent_id, workspace_id, project_id, bot_user_id, enabled")
+    .select("id, agent_id, workspace_id, project_id, bot_user_id, enabled, trigger")
     .eq("provider", "slack").eq("external_team_id", teamId).eq("enabled", true);
   const { data: channels } = await q;
   if (!channels || channels.length === 0) return jsonResponse({ ok: true });
-  const channel = (mentioned && channels.find((c) => c.bot_user_id === mentioned)) || channels[0];
+  // A plain channel message: only agents listening to the whole thread take
+  // it, and a message that mentions one of our bots is left to app_mention
+  // (Slack sends both events for it).
+  if (isChannelMsg) {
+    if (mentioned && channels.some((c) => c.bot_user_id === mentioned)) return jsonResponse({ ok: true });
+    if (!channels.some((c) => c.trigger === "all" || c.trigger === "ambient")) return jsonResponse({ ok: true });
+  }
+  const listening = channels.filter((c) => c.trigger === "all" || c.trigger === "ambient");
+  const channel = isChannelMsg
+    ? listening[0]
+    : (mentioned && channels.find((c) => c.bot_user_id === mentioned)) || channels[0];
   if (ev.user && ev.user === channel.bot_user_id) return jsonResponse({ ok: true }); // self
 
   // Strip the leading bot mention from the text.
@@ -253,12 +271,27 @@ async function handleEvents(raw: string): Promise<Response> {
 
   const slackChannel = String(ev.channel ?? "");
 
+  // A meeting link addressed to the agent: it joins the meeting (now or at the
+  // time given) and posts the minutes back in this thread.
+  if (!isChannelMsg) {
+    const thread = ev.thread_ts ? String(ev.thread_ts) : String(ev.ts ?? "");
+    const ack = await joinFromChannel(admin as never, {
+      agentId: channel.agent_id, channelId: channel.id, channelRef: slackChannel, threadRef: thread || null, text,
+    });
+    if (ack) {
+      await postToChannel(admin as never, { channelId: channel.id, channelRef: slackChannel, threadRef: thread || null }, ack);
+      return jsonResponse({ ok: true, meeting: true });
+    }
+  }
+
   // Mission intent: "mission: <brief>" (or "mission <brief>") creates a tracked
   // mission that runs in the background, shows in the Missions tab, and reports
   // back to THIS thread when done. Rooted at the request message so the ack +
   // final report stay grouped.
   const missionMatch = text.match(/^\s*mission\b[\s:–—-]*([\s\S]{5,})$/i);
-  if (missionMatch) {
+  // (Seulement quand on s'adresse à lui : « mission : » dans une conversation
+  // entre collègues n'est pas une commande.)
+  if (missionMatch && !isChannelMsg) {
     await createMissionFromSlack(admin, channel, missionMatch[1].trim(), slackChannel, ev.thread_ts ? String(ev.thread_ts) : String(ev.ts ?? ""));
     return jsonResponse({ ok: true, mission: true });
   }
@@ -300,6 +333,13 @@ async function handleEvents(raw: string): Promise<Response> {
     content: `[<@${ev.user}> in Slack] ${text}`,
     author_ref: ev.user ? String(ev.user) : null,
   });
+
+  // Ambient: the message stays in the agent's context, but it only answers
+  // when it judges it useful (and within its hourly budget).
+  if (isChannelMsg && channel.trigger === "ambient") {
+    const speak = await ambientShouldReply(admin as never, { agentId: channel.agent_id, conversationId, text });
+    if (!speak) return jsonResponse({ ok: true, ambient: "silent" });
+  }
 
   // Fire the durable chat run (init + enqueue returns fast); the reply is posted
   // back to this Slack thread by internal-agent-run's finalizer.

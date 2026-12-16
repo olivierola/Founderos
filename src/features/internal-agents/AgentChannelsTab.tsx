@@ -28,7 +28,7 @@ interface ChannelRow {
   provider: string;
   team_name: string | null;
   external_team_id: string | null;
-  trigger: "mention" | "all";
+  trigger: "mention" | "all" | "ambient";
   enabled: boolean;
   created_at: string;
 }
@@ -84,7 +84,7 @@ export function AgentChannelsTab({ agent }: { agent: InternalAgent }) {
   }, [agent.id]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["agent_channels", agent.id] });
-  const setTrigger = async (id: string, trigger: "mention" | "all") => {
+  const setTrigger = async (id: string, trigger: "mention" | "all" | "ambient") => {
     await supabase.from("internal_agent_channels").update({ trigger }).eq("id", id);
     invalidate();
   };
@@ -93,7 +93,7 @@ export function AgentChannelsTab({ agent }: { agent: InternalAgent }) {
     invalidate();
   };
   const disconnect = async (id: string) => {
-    if (!(await confirm("Disconnect this channel? The collaborateur stops responding there."))) return;
+    if (!(await confirm("Disconnect this channel? The agent stops responding there."))) return;
     await supabase.from("internal_agent_channels").delete().eq("id", id);
     invalidate();
   };
@@ -138,7 +138,7 @@ export function AgentChannelsTab({ agent }: { agent: InternalAgent }) {
 
       {slackStatus === "connected" && (
         <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">
-          <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Slack connecté. Invitez le bot dans un canal, puis @mentionnez le collaborateur.</span>
+          <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> Slack connecté. Invitez le bot dans un canal, puis @mentionnez l'agent.</span>
           <button onClick={clearStatus} className="opacity-70 hover:opacity-100">Dismiss</button>
         </div>
       )}
@@ -218,15 +218,16 @@ export function AgentChannelsTab({ agent }: { agent: InternalAgent }) {
                   {c.team_name ?? c.external_team_id ?? (c.provider === "teams" ? "Teams tenant" : MESSAGING_BRANDS[c.provider]?.label ?? "Slack workspace")}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {c.provider === "teams" ? "Teams" : MESSAGING_BRANDS[c.provider]?.label ?? "Slack"} · répond sur : {c.trigger === "all" ? "chaque message" : "@mention"}
+                  {c.provider === "teams" ? "Teams" : MESSAGING_BRANDS[c.provider]?.label ?? "Slack"} · répond sur : {c.trigger === "all" ? "chaque message" : c.trigger === "ambient" ? "quand c'est utile" : "@mention"}
                 </div>
               </div>
               <select
                 value={c.trigger}
-                onChange={(e) => setTrigger(c.id, e.target.value as "mention" | "all")}
+                onChange={(e) => setTrigger(c.id, e.target.value as "mention" | "all" | "ambient")}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
                 <option value="mention">Sur @mention</option>
+                <option value="ambient">Comme un collègue (quand c'est utile)</option>
                 <option value="all">Chaque message</option>
               </select>
               <Button size="sm" variant="ghost" onClick={() => setEnabled(c.id, !c.enabled)}>{c.enabled ? "Désactiver" : "Activer"}</Button>

@@ -32,7 +32,7 @@ export type CollaborationPolicy = "open" | "on_request" | "closed";
 export const COLLABORATION_POLICIES: Array<{
   id: CollaborationPolicy; label: string; hint: string;
 }> = [
-  { id: "open", label: "Ouvert", hint: "N'importe quel collaborateur de l'entreprise peut confier du travail à ce service." },
+  { id: "open", label: "Ouvert", hint: "N'importe quel agent de l'entreprise peut confier du travail à ce service." },
   { id: "on_request", label: "Sur demande", hint: "Le travail venu d'un autre service arrive dans le backlog et attend un humain d'ici." },
   { id: "closed", label: "Fermé", hint: "Ce service n'exécute que ce qui vient de lui. Les autres peuvent encore lui poser des questions." },
 ];
@@ -66,7 +66,7 @@ export interface RoomDefaults {
 }
 
 /** A dashboard wears one of the app-wide skins (src/lib/themes.ts);
- *  "system" means "no per-service override". */
+ *  "light" is the default when a service sets no theme of its own. */
 export type DashboardTheme = ThemeKey;
 
 /**
@@ -140,7 +140,7 @@ export const DEFAULT_DASHBOARD_SETTINGS: DashboardSettings = {
   landing: "projects",
   hidden_tabs: [],
   sidebar_collapsed: false,
-  theme: "system",
+  theme: "light",
   team_life: "calm",
   agent_defaults: DEFAULT_AGENT_DEFAULTS,
   rooms: { auto_add_orchestrator: true, default_responder_agent_id: null },
@@ -191,7 +191,7 @@ export function normalizeSettings(raw: unknown): DashboardSettings {
       ? (s.landing as DashboardTabSlug) : DEFAULT_DASHBOARD_SETTINGS.landing,
     hidden_tabs: Array.isArray(s.hidden_tabs) ? (s.hidden_tabs as DashboardTabSlug[]) : [],
     sidebar_collapsed: s.sidebar_collapsed === true,
-    theme: (s.theme as DashboardTheme) ?? "system",
+    theme: (s.theme as DashboardTheme) ?? "light",
     agent_defaults: { ...DEFAULT_AGENT_DEFAULTS, ...(s.agent_defaults ?? {}) },
     rooms: { ...DEFAULT_DASHBOARD_SETTINGS.rooms, ...(s.rooms ?? {}) },
     // Gardées par la normalisation : la page de réglages réécrit le blob
@@ -299,7 +299,7 @@ export interface DashboardAsset {
 
 export const ASSET_KINDS: { kind: AssetKind; label: string; icon: string; placeholder: string; hasValue: boolean }[] = [
   { kind: "human", label: "Personne", icon: "User", placeholder: "email ou nom", hasValue: true },
-  { kind: "agent", label: "Agent", icon: "Bot", placeholder: "nom du collaborateur", hasValue: false },
+  { kind: "agent", label: "Agent", icon: "Bot", placeholder: "nom de l'agent", hasValue: false },
   { kind: "repo", label: "Dépôt GitHub", icon: "Github", placeholder: "owner/repo", hasValue: true },
   { kind: "link", label: "Lien", icon: "Link", placeholder: "https://…", hasValue: true },
   { kind: "file", label: "Fichier", icon: "FileText", placeholder: "URL du fichier", hasValue: true },
@@ -455,7 +455,7 @@ export async function applyAgentDefaults(
   // the whole update, silently dropping the other defaults with it. The
   // service's approval default is applied to the tools granted at creation.
   const { error } = await supabase.from("internal_agents").update(upd).eq("id", agentId);
-  if (error) console.warn("Collaborateur defaults not applied:", error.message);
+  if (error) console.warn("Agent defaults not applied:", error.message);
 }
 
 export async function fetchAssets(dashboardId: string): Promise<DashboardAsset[]> {

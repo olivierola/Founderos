@@ -151,7 +151,7 @@ export function RelaysPanel({ relays, workspaceId, projectId, canEdit }: {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Un relais tourne dans votre réseau, à côté de vos outils. Il vient chercher les requêtes des collaborateurs, les exécute si sa propre liste blanche
+          Un relais tourne dans votre réseau, à côté de vos outils. Il vient chercher les requêtes des agents, les exécute si sa propre liste blanche
           le permet, et renvoie la réponse. Vos URL internes ne sont jamais exposées.
         </p>
         {canEdit && <Button size="sm" onClick={create}><Plus className="mr-1 h-3.5 w-3.5" /> Nouveau relais</Button>}

@@ -1,0 +1,45 @@
+{
+  "name": "cyber-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/migrate.mjs && next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4",
+    "next": "15.5.29",
+    "nodemailer": "^10.6.6",
+    "postgres": "^3.4.9",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "stripe": "23.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "drizzle-kit": "0.31.11",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "postcss": "^8.5.35"
+  }
+}

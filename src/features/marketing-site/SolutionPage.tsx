@@ -1,263 +1,140 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import {
-  CheckCircleIcon as CheckCircle,
-  ClockIcon as Clock,
-  ShieldCheckIcon as ShieldCheck,
-  SquaresFourIcon as Squares,
-  WarningCircleIcon as WarningCircle,
-} from "@phosphor-icons/react";
-import { SOLUTIONS, getSolution } from "./solutions";
-import { ALL_TOOLS, ToolMark } from "./tools";
-import { HnHero, HnPage } from "./hn/HnPage";
-import { AccordionList, ArtPanel, Btn, Card, Container, FaqGrid, H, Head, P, type IconType } from "./hn/HnKit";
-import { ChatMock } from "./hn/Mocks";
-import { SOLUTION_ART } from "./hn/site";
-import { UseCaseCarousel } from "./hn/home/HomeProductsHn";
+import { CheckCircleIcon as CheckCircle } from "@phosphor-icons/react";
+import { cn } from "@/lib/utils";
+import { SOLUTIONS, getSolution, type Solution } from "./solutions";
+import { VxHeroActions, VxPage, VxPageHero, splitTitle } from "./vx/VxPage";
+import { Container } from "./vx/VxKit";
+import { VxCapabilities, VxFaq, VxSpecs } from "./vx/VxSections";
+import { CHECK, DOC, LINES, SHIELD, SplitHead, SwarmFeature, SwarmSteps, TILES } from "./vx/VxSwarmKit";
+import type { SwarmShape } from "@/components/swarm/engine";
+
+/** The shapes the approach's steps take, in turn. */
+const STEP_SHAPES: SwarmShape[] = [LINES, TILES, SHIELD, CHECK, DOC, { kind: "ring" }];
 
 /* ═══ One solution ═══════════════════════════════════════════════════════════
-   Six sibling pages on hunar.ai's "Solutions for …" template: a split hero
-   (text left, a tall artwork right), a quote-and-picture card, a feature block
-   (an accordion beside a picture, three facts under it), the stories
-   carousel, a two-column FAQ, and the close.
+   On swarm-ai.framer.website/product (10/12/2026): the title across from a
+   line and two pills → the facts of the engagement → the problem → the
+   approach as the sticky dark panel whose strokes take a new shape at each
+   step → the figure drawn in strokes beside what it means → what is handed
+   over → "Before you ask."
 
-   Where the reference quotes a customer, we state the problem the solution
-   exists for — no customer has agreed to be quoted yet. Everything else comes
-   from solutions.ts, the same data the nav and the footer read. */
+   Everything comes from solutions.ts, the same data the nav and the footer
+   read. Where the reference quotes measured results, we state the problem the
+   solution exists for: no customer has agreed to be quoted yet. */
 
-const CHAT: Record<string, { agent: string; lines: { from: "you" | "agent"; text: string }[] }> = {
-  readiness: {
-    agent: "Readiness Cloud collaborator",
-    lines: [
-      { from: "agent", text: "Order-to-cash scores L2: the approval rules live in three inboxes. Fix that first and it clears L4." },
-      { from: "you", text: "What else is ready today?" },
-    ],
-  },
-  agents: {
-    agent: "Finance collaborator",
-    lines: [
-      { from: "you", text: "Raise the credit note for invoice 1042." },
-      { from: "agent", text: "I can, it's a write action on the ledger, so it waits for your approval." },
-    ],
-  },
-  foundation: {
-    agent: "Foundation Cloud collaborator",
-    lines: [
-      { from: "agent", text: "Three systems call this field “client”. I've mapped them to one and flagged the rows that disagree." },
-      { from: "you", text: "Send me the list." },
-    ],
-  },
-  adoption: {
-    agent: "Adoption collaborator",
-    lines: [
-      { from: "agent", text: "Nine of your twelve champions used a Cloud collaborator this week. Finance hasn't yet, worth a look?" },
-      { from: "you", text: "Yes, set up a session with them." },
-    ],
-  },
-  governance: {
-    agent: "Governance collaborator",
-    lines: [
-      { from: "agent", text: "This Cloud collaborator was about to touch personnel data. That's outside its declared scope, so I stopped it." },
-      { from: "you", text: "Good. Log it and tell me who owns the policy." },
-    ],
-  },
-  managed: {
-    agent: "Run Cloud collaborator",
-    lines: [
-      { from: "agent", text: "The model provider shipped a breaking change on Tuesday. Your four Cloud collaborators were migrated Wednesday." },
-      { from: "you", text: "Anything I need to check?" },
-    ],
-  },
-};
+/** The plan card: every step of the approach, the one in focus in full ink. */
+function StepsCard({ s, at }: { s: Solution; at: number }) {
+  return (
+    <div className="w-full max-w-[420px] rounded-lg bg-[color:var(--vx-card)] p-5 text-[color:var(--vx-text)] hn-shadow-lg">
+      <div className="text-[12px] font-semibold">{s.approach.title}</div>
+      <ol className="mt-4 space-y-2">
+        {s.approach.steps.map((st, i) => (
+          <li
+            key={st.t}
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] transition-colors",
+              i === at ? "bg-[color:var(--vx-go)] text-[color:var(--vx-text)]" : i < at ? "bg-[color:var(--vx-fill)] text-[color:var(--vx-text)]" : "text-[color:var(--vx-quiet)]",
+            )}
+          >
+            {i < at ? (
+              <CheckCircle weight="fill" className="h-4 w-4 shrink-0 text-[#2f7d12]" />
+            ) : (
+              <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full text-[9px] font-semibold", i === at ? "bg-[color:var(--vx-card)] text-[color:var(--vx-text)]" : "border border-current")}>
+                {i + 1}
+              </span>
+            )}
+            {st.t}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
-const META_ICON: IconType[] = [Clock, Squares, ShieldCheck];
-const MARKS = ALL_TOOLS.filter((t) => ["Microsoft 365", "Salesforce", "Slack", "SAP", "Snowflake"].includes(t.name));
+/** The reference keeps a section's lead to a sentence or two. */
+/** A point is one sentence. Its first clause makes the heading, the rest
+    makes the body — so a page of cards reads as a page, not as a list of
+    "Point 01". */
+function split(text: string) {
+  const m = text.match(/^(.{12,58}?)(?:\s[—:,–]\s|\.\s|\s\u2014\s)(.+)$/);
+  if (m) return { title: m[1].replace(/[.,:;]$/, ""), body: m[2] };
+  const words = text.split(/\s+/);
+  return { title: words.slice(0, 5).join(" "), body: words.slice(5).join(" ") };
+}
+
+function firstSentences(text: string, n: number) {
+  const parts = text.match(/[^.!?]+[.!?]+/g) ?? [text];
+  return parts.slice(0, n).join("").trim();
+}
 
 export function SolutionPage() {
   const { slug } = useParams();
   const solution = getSolution(slug);
-  const [open, setOpen] = useState(0);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setOpen(0);
   }, [slug]);
 
   if (!solution) return <Navigate to="/solutions" replace />;
 
-  const art = SOLUTION_ART[solution.slug] ?? "blue";
-  const chat = CHAT[solution.slug];
-  const others = SOLUTIONS.filter((s) => s.slug !== solution.slug);
+  const [head, tail] = splitTitle(solution.title, 2);
 
   return (
-    <HnPage>
-      {/* ══ Hero ═════════════════════════════════════════════════════════ */}
-      <HnHero
-        variant="split"
-        tone="white"
-        eyebrow={`Solutions for ${solution.nav}`}
-        title={solution.title}
+    <VxPage>
+      <VxPageHero
+        chip={solution.nav}
+        title={head}
+        lit={tail}
         lead={solution.lead}
-        note={
-          <div>
-            <div className="max-w-[320px]">Works on the systems you already run</div>
-            <div className="mt-5 flex flex-wrap items-center gap-7 text-[#7d7d87]">
-              {MARKS.map((t) => (
-                <span key={t.name} className="flex items-center gap-1.5">
-                  <span style={{ color: `#${t.hex}` }} className="flex"><ToolMark tool={t} size={18} /></span>
-                  <span className="text-[15px] font-semibold tracking-[-0.02em]">{t.name}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        }
-        aside={
-          <ArtPanel art={art} className="flex h-full min-h-[480px] items-center justify-center rounded-[24px] p-6 lg:min-h-[640px]">
-            {chat && <ChatMock agent={chat.agent} lines={chat.lines} className="max-w-[380px]" />}
-          </ArtPanel>
-        }
-      >
-        <Btn to="/contact">Book a demo</Btn>
-      </HnHero>
+        actions={<VxHeroActions second={{ label: "All solutions", to: "/solutions" }} />}
+      />
 
-      {/* ══ The problem — where the reference quotes a customer ════════════ */}
-      <section className="bg-white py-16 lg:py-20">
-        <Container narrow className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-          <Card tone="bg" className="flex flex-col p-6 sm:p-8">
-            <h2 className="text-[28px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d] sm:text-[32px]">
-              “{solution.problem.title}”
-            </h2>
-            <p className="mt-6 text-[18px] leading-[1.3] text-[#5c5c66]">{solution.problem.body}</p>
-            <div className="mt-auto pt-10">
-              <div className="text-[20px] font-medium leading-[1.3] text-[#0d0d0d]">The problem</div>
-              <div className="text-[20px] font-medium leading-[1.3] text-[#5c5c66]">{solution.menu.label}</div>
-            </div>
-          </Card>
-          <ArtPanel art={art} className="flex min-h-[420px] flex-col justify-center gap-3 rounded-[24px] p-8">
-            {solution.problem.points.map((pt) => (
-              <div key={pt} className="flex items-start gap-3 rounded-[24px] bg-white/90 px-4 py-3 text-[16px] leading-[1.35] text-[#0d0d0d] backdrop-blur-sm">
-                <WarningCircle weight="fill" className="mt-0.5 h-5 w-5 shrink-0 text-[#d97706]" />
-                {pt}
-              </div>
-            ))}
-          </ArtPanel>
-        </Container>
-      </section>
+      {/* What the engagement actually commits to, before anything else. */}
+      <VxSpecs items={solution.meta} />
 
-      {/* ══ The approach — accordion, picture, three facts ═════════════════ */}
-      <section className="bg-white pb-16 lg:pb-24">
-        <Container narrow>
-          <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
-            <div className="flex flex-col">
-              <div className="px-6">
-                <H>{solution.approach.title}</H>
-                <P className="mt-4 max-w-[450px]">{solution.approach.body}</P>
-              </div>
-              <div className="mt-10 lg:mt-auto">
-                <AccordionList
-                  value={open}
-                  onChange={setOpen}
-                  items={solution.approach.steps.map((s) => ({ title: s.t, body: s.b }))}
-                />
-              </div>
-            </div>
-            <ArtPanel art={art} className="flex min-h-[460px] items-center justify-center rounded-[28px] p-8">
-              <div className="w-full max-w-[420px] rounded-[18px] bg-white p-5 text-[#0d0d0d] shadow-[0_30px_60px_-30px_rgba(0,20,60,0.55)]">
-                <div className="text-[14px] text-[#5c5c66]">Step {open + 1} of {solution.approach.steps.length}</div>
-                <div className="mt-1 text-[24px] font-medium leading-[1.2] tracking-[-0.04em]">{solution.approach.steps[open]?.t}</div>
-                <p className="mt-3 text-[16px] leading-[1.4] text-[#5c5c66]">{solution.approach.steps[open]?.b}</p>
-              </div>
-            </ArtPanel>
-          </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-3">
-            {solution.meta.map((m, i) => {
-              const Icon = META_ICON[i % META_ICON.length];
-              return (
-                <Card key={m.label} tone="bg" hover className="flex min-h-[200px] flex-col p-4">
-                  <Icon className="h-8 w-8 text-[#c9c9c9]" />
-                  <div className="mt-auto pt-10">
-                    <div className="text-[20px] font-medium leading-[1.3] text-[#0d0d0d]">{m.label}</div>
-                    <div className="mt-1 text-[18px] leading-[1.3] text-[#5c5c66]">{m.value}</div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </Container>
-      </section>
+      {/* Each symptom keeps its own first clause as its title: a reader
+          scanning the page gets the problem from the headings alone. */}
+      <VxCapabilities
+        chip="The problem"
+        title={solution.problem.title}
+        lead={firstSentences(solution.problem.body, 2)}
+        items={solution.problem.points.map(split)}
+        label="Symptom"
+      />
 
-      {/* ══ What you walk away with ════════════════════════════════════════ */}
-      <section className="border-t border-[#e8e8ee] bg-[#f5f5f8] py-16 lg:py-24">
-        <Container narrow className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-          <div>
-            <Head align="left" eyebrow="Deliverables" title="Everything on this list is yours to keep" />
-            {solution.proof && (
-              <div className="mt-10 border-l-2 border-[#4f1ad6] pl-5">
-                <div className="text-[32px] font-medium leading-[1.2] tracking-[-0.04em] text-[#0d0d0d]">
-                  {solution.proof.figure}
-                  <span className="text-[#4f1ad6]">{solution.proof.unit}</span>
-                </div>
-                <div className="mt-1 max-w-[320px] text-[18px] leading-[1.3] text-[#5c5c66]">{solution.proof.label}</div>
-              </div>
-            )}
-          </div>
-          <ul className="space-y-3">
-            {solution.deliverables.map((d) => (
-              <li key={d} className="hn-card hn-hover flex items-start gap-3 rounded-[24px] border border-[#e8e8ee] bg-white px-5 py-4 text-[18px] leading-[1.3] text-[#0d0d0d]">
-                <CheckCircle weight="fill" className="mt-0.5 h-5 w-5 shrink-0 text-[#4f1ad6]" />
-                {d}
-              </li>
-            ))}
-          </ul>
-        </Container>
-      </section>
-
-      {/* ══ Use cases ══════════════════════════════════════════════════════ */}
-      <section className="border-t border-[#e8e8ee] bg-white py-16 lg:py-24">
+      <section className="pb-12 pt-10">
         <Container>
-          <Head
-            eyebrow="Use cases"
-            title="Real work. Real systems."
-            lead="Illustrative workflows, what a Cloud collaborator does in each, described as the product runs it. Not customer results."
+          <SplitHead label="Our approach" title={solution.approach.title} lead={solution.approach.body} />
+        </Container>
+      </section>
+
+      <SwarmSteps
+        steps={solution.approach.steps.map((st, i) => ({ title: st.t, body: st.b, shape: STEP_SHAPES[i % STEP_SHAPES.length] }))}
+        chips={solution.meta.map((m) => ({ value: m.value, label: m.label.toLowerCase() }))}
+      />
+
+      {solution.proof && (
+        <div className="pt-24">
+          <SwarmFeature
+            glyph={`${solution.proof.figure} ${solution.proof.unit}`}
+            tags={[solution.nav, "Named before it starts"]}
+            title={solution.proof.label.charAt(0).toUpperCase() + solution.proof.label.slice(1)}
+            body={firstSentences(solution.problem.body, 1)}
           />
-        </Container>
-        <div className="mt-12 pl-5 sm:pl-8 lg:pl-12">
-          <UseCaseCarousel />
         </div>
-      </section>
+      )}
 
-      {/* ══ FAQ ════════════════════════════════════════════════════════════ */}
-      <section className="bg-white pb-16 lg:pb-24">
-        <Container narrow>
-          <H>Frequently asked questions</H>
-          <P className="mt-2 max-w-[640px]">
-            What teams ask about {solution.menu.label.toLowerCase()} before they start.
-          </P>
-          <div className="mt-8">
-            <FaqGrid items={solution.faq} />
-          </div>
-        </Container>
-      </section>
+      <VxCapabilities
+        chip="What you get"
+        title="What is handed over at the end."
+        lead="Named, so there is no argument later about what the engagement owed you."
+        ground="soft"
+        label="Deliverable"
+        items={solution.deliverables.map(split)}
+      />
 
-      {/* ══ The other solutions ════════════════════════════════════════════ */}
-      <section className="border-t border-[#e8e8ee] bg-[#f5f5f8] py-16">
-        <Container narrow>
-          <div className="text-[16px] font-medium text-[#5c5c66]">The other solutions</div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {others.map((s) => (
-              <Link key={s.slug} to={`/solutions/${s.slug}`} className="group">
-                <Card hover className="h-full overflow-hidden">
-                  <ArtPanel art={SOLUTION_ART[s.slug] ?? "blue"} className="h-20" />
-                  <div className="p-4">
-                    <div className="text-[16px] font-medium leading-[1.3] text-[#0d0d0d] group-hover:text-[#4f1ad6]">{s.menu.label}</div>
-                    <div className="mt-1 text-[14px] leading-[1.4] text-[#5c5c66]">{s.menu.blurb}</div>
-                  </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </Container>
-      </section>
-    </HnPage>
+      <VxFaq title="Before you ask." items={solution.faq} />
+    </VxPage>
   );
 }

@@ -10,19 +10,19 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { Plugin } from "@opencode/plugin";
-import { Schema } from "effect";
-import { startBridge, todosFromTodowrite, type RunOutcome } from "./bridge.ts";
+import { sessionEngine } from "./agent-session.ts";
+import { startBridge, todosFromTodowrite, type Bridge, type RunOutcome } from "./bridge.ts";
 import { formAnswer, startTaskRun } from "./chat.ts";
 import { createHarness, type Harness } from "./host.ts";
 import type { BoundRun, HarnessAgent } from "./store.ts";
-import { fakeProviderConfig, memoryStore, startFakeLlm, type FakeLlm } from "./testing.ts";
+import { fakeSupport, memoryStore, startFakeLlm, type FakeLlm } from "./testing.ts";
 import { legacyAliases, legacyNameFor, type KitTool } from "./toolkit/catalogue.ts";
+import type { Kit } from "./toolkit/mcp.ts";
 
-const AGENT: HarnessAgent = { id: "agent-1", name: "Ops", workspace_id: "ws", project_id: "pj", harness: "opencode" };
+const AGENT: HarnessAgent = { id: "agent-1", name: "Ops", workspace_id: "ws", project_id: "pj", harness: "claude-sdk" };
 
 describe("traductions du harnais", () => {
-  it("la liste de tâches d'OpenCode devient celle du run", () => {
+  it("la liste de tâches de l'agent (todowrite) devient celle du run", () => {
     assert.deepEqual(todosFromTodowrite({
       todos: [
         { id: "a", content: "Lire le brief", status: "completed" },
@@ -69,25 +69,18 @@ describe("fin d'exécution : le cycle de vie décide", () => {
   let llm: FakeLlm;
   let dir: string;
   let host: Harness;
-  const tools = Plugin.define({
-    id: "founderos-lifecycle-test",
-    setup: async (ctx) => {
-      await ctx.tool.transform((t) => {
-        t.add({
-          name: "founderos_lookup",
-          options: { codemode: false },
-          description: "Look up a record.",
-          input: Schema.Struct({ name: Schema.String }),
-          execute: async ({ name }) => ({ content: `fiche ${name}` }),
-        });
-      });
+  const kit: Kit = {
+    agentName: "Ops", isOrchestrator: false, skills: [],
+    legacy: {
+      defs: [{ name: "web_search", description: "Search the web.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } }],
+      run: async (_name, args) => `fiche ${String(args.query)}`,
     },
-  });
+  };
 
   before(async () => {
     llm = await startFakeLlm();
     dir = await mkdtemp(path.join(os.tmpdir(), "founderos-lifecycle-"));
-    host = await createHarness({ dataDir: dir, plugins: [tools], config: fakeProviderConfig(llm.baseUrl) });
+    host = await createHarness({ dataDir: dir });
   });
   after(async () => {
     await host?.close();
@@ -98,12 +91,15 @@ describe("fin d'exécution : le cycle de vie décide", () => {
   it("une relance garde le même run ; le second résultat clôt le run, preuves cumulées", async () => {
     const mem = memoryStore({ agents: [AGENT], conversations: [] });
     const settles: Array<{ run: BoundRun; outcome: RunOutcome }> = [];
-    const bridge = startBridge(host.opencode, mem.store, {
+    const agents = fakeSupport(llm.baseUrl, { name: "Ops", kit });
+    let bridge!: Bridge;
+    const sessions = sessionEngine(host, agents, () => bridge);
+    bridge = startBridge(sessions.engine, mem.store, {
       liveIntervalMs: 10, cancelPollMs: 100,
       settle: async (run, outcome) => {
         settles.push({ run, outcome: { ...outcome, trail: [...outcome.trail] } });
         if (settles.length === 1) {
-          await host.opencode.sessions.prompt({ sessionID: run.sessionId, text: "VÉRIFICATION ÉCHOUÉE : refais le contrôle." });
+          await sessions.deliver(run.sessionId, "VÉRIFICATION ÉCHOUÉE : refais le contrôle.");
           return "continue";
         }
         await mem.store.updateRun(run.runId, { status: "succeeded", final_output: outcome.text });
@@ -112,12 +108,13 @@ describe("fin d'exécution : le cycle de vie décide", () => {
     });
     try {
       llm.script = [
-        { tools: [{ id: "c1", name: "founderos_lookup", args: { name: "Acme" } }] },
+        { tools: [{ id: "c0", name: "open_lot", args: { lot: "web" } }] },
+        { tools: [{ id: "c1", name: "web", args: { action: "search", query: "Acme" } }] },
         { text: "Fait (premier jet)." },
-        { tools: [{ id: "c2", name: "founderos_lookup", args: { name: "Globex" } }] },
+        { tools: [{ id: "c2", name: "web", args: { action: "search", query: "Globex" } }] },
         { text: "Fait, vérifié." },
       ];
-      const out = await startTaskRun({ harness: host, store: mem.store, bridge }, {
+      const out = await startTaskRun({ harness: host, store: mem.store, bridge, agents }, {
         agent: AGENT, kind: "mission", runId: "run-m1", text: "Vérifie Acme.", unattended: true,
         meta: { mission_id: "m1" },
       });
@@ -127,12 +124,12 @@ describe("fin d'exécution : le cycle de vie décide", () => {
       assert.equal(settles.length, 2);
       assert.equal(settles[0].outcome.text, "Fait (premier jet).");
       assert.equal(settles[1].outcome.text, "Fait, vérifié.");
-      assert.deepEqual(settles[1].outcome.trail.map((t) => t.args.name), ["Acme", "Globex"]);
+      assert.deepEqual(settles[1].outcome.trail.filter((t) => t.name === "web").map((t) => t.args.query), ["Acme", "Globex"]);
       assert.equal(settles[1].run.kind, "mission");
       assert.equal((settles[1].run.meta as { mission_id?: string }).mission_id, "m1");
       assert.equal(run.status, "succeeded");
       assert.equal(run.final_output, "Fait, vérifié.");
-      assert.equal(mem.events.filter((e) => e.kind === "tool_call").length, 2);
+      assert.equal(mem.events.filter((e) => e.kind === "tool_call").length, 3);
     } finally {
       await bridge.stop();
     }

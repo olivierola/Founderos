@@ -1,0 +1,81 @@
+# Le manifeste d'une application Cyberlogie. Lu par Cyberlogie (agents, CI,
+# déploiements) : ne pas le supprimer. Les agents peuvent ajouter des étapes ou
+# des variables ; ils ne touchent pas à la liste `locked`.
+template: cyber-base
+version: 1.2.2
+runtime: node22
+framework: nextjs
+
+# Les plans vendus (Cyberlogie › Business › Revenus). Les prix Stripe des plans
+# payants viennent des variables STRIPE_PRICE_<PLAN>.
+billing:
+  currency: EUR
+  plans:
+    - { id: free, name: Free, price_monthly: 0 }
+    - { id: pro, name: Pro, price_monthly: 29 }
+    - { id: business, name: Business, price_monthly: 99 }
+
+# Le noyau : authentification, organisations, base, paiements, e-mails, audit.
+# Un agent n'y écrit pas : il étend l'application dans src/features et src/app.
+locked:
+  - src/core/**
+  - src/app/api/cyber-admin/**
+  - src/app/api/health/**
+  - src/app/api/auth/**
+  - src/app/api/stripe/**
+  - src/app/api/billing/**
+  - drizzle/meta/**
+  - cyber.yaml
+  - Dockerfile
+  - deploy/**
+  - .gitea/**
+
+# Où les agents construisent.
+extend:
+  - src/features/**
+  - src/app/**
+  - src/components/**
+  - src/messages/**
+  - tests/**
+  - drizzle/*.sql
+
+services:
+  web:
+    port: 3000
+    health: /api/health
+    start: npm run start
+    dev: npm run dev
+
+database:
+  engine: postgres
+  migrate: npm run db:migrate
+  generate: npm run db:generate
+
+# La CI : dans l'ordre, chaque étape doit passer.
+ci:
+  - name: install
+    run: npm ci --no-audit --no-fund
+  - name: typecheck
+    run: npm run typecheck
+  - name: test
+    run: npm test
+  - name: build
+    run: npm run build
+
+env:
+  required: [BETTER_AUTH_SECRET, DATABASE_URL]
+  optional:
+    - APP_URL
+    - STRIPE_SECRET_KEY
+    - STRIPE_WEBHOOK_SECRET
+    - STRIPE_PRICE_PRO
+    - STRIPE_PRICE_BUSINESS
+    - SMTP_URL
+    - MAIL_FROM
+    - STORAGE_DIR
+    - S3_ENDPOINT
+    - S3_BUCKET
+    - S3_ACCESS_KEY_ID
+    - S3_SECRET_ACCESS_KEY
+    - CRON_SECRET
+  secret: [BETTER_AUTH_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SMTP_URL, S3_SECRET_ACCESS_KEY, CRON_SECRET]

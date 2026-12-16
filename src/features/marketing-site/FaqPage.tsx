@@ -1,24 +1,15 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  MinusIcon as Minus,
-  PlusIcon as Plus,
-  MagnifyingGlassIcon as Search,
-} from "@phosphor-icons/react";
-import { LandingNav } from "./LandingNav";
-import { LandingFooter } from "./LandingFooter";
-import { ClosingCta, PageHero, useLandingSkin } from "./PageHero";
-import { CtaGhost, CtaPrimary, Reveal } from "./LandingKit";
+import { PROVIDERS } from "@/lib/providers";
+
+import { Card, Container, SearchField, Section } from "./vx/VxKit";
+import { VxPage, VxPageHero, splitTitle } from "./vx/VxPage";
+import { VxFaq, VxSteps } from "./vx/VxSections";
 
 /* ===================== FAQ =====================
-   An earlier cut repeated the same block six times: sticky group label on the
-   left, accordion stack on the right, once per category. Six of anything in a
-   row is a list, and a list of lists is unreadable.
-
-   So there is one of each shape instead. Three questions that get asked on
-   every single call are answered up front, open, no click required. Everything
-   else sits in a single continuous column with one contents rail beside it,
-   the way documentation is laid out, because that is what this is.
+   Built on deepgram.com's resource modules (25/11/2026): a title hero with
+   the breadcrumb and a search field, the three questions asked on every first
+   call answered open in three ruled columns, then pill tabs per category over
+   one ruled list, with the category's name and count on the left.
 
    The editorial rule for the answers: a claim plus the specific that makes it
    checkable. "Yes, it's secure" is not an answer. "Encrypted at rest with
@@ -31,7 +22,7 @@ type Group = { id: string; label: string; items: Item[] };
    asks anyone to click anything. */
 const HEADLINE: Item[] = [
   {
-    q: "What does Agent company actually do?",
+    q: "What does Cyber actually do?",
     a: "We help companies adopt super intelligence safely. In practice that is three things: we assess where your processes and data stand today, we build the secured foundation so super intelligence has something solid to work on, and we guide adoption across your organisation with the governance and change enablement that makes it stick.",
   },
   {
@@ -99,7 +90,7 @@ const GROUPS: Group[] = [
       },
       {
         q: "Which systems can you connect to?",
-        a: "Fifty-seven providers today across CRM, billing, support, code hosting, storage and messaging, plus anything that speaks MCP or exposes an HTTP API. No platform migration is required; Cloud collaborators layer onto the environment you already run.",
+        a: `${PROVIDERS.length} providers today across CRM, billing, support, code hosting, storage and messaging, plus anything that speaks MCP or exposes an HTTP API. No platform migration is required; Cloud collaborators layer onto the environment you already run.`,
       },
       {
         q: "Can Cloud collaborators work in Slack or Teams?",
@@ -189,195 +180,63 @@ const GROUPS: Group[] = [
 
 const ALL_ITEMS = GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, group: g.label })));
 
-function Accordion({ q, a, open }: Item & { open?: boolean }) {
-  return (
-    <details open={open} className="group border-b border-black/[0.08] py-6">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[17px] font-medium leading-snug tracking-[-0.01em] text-[#000007]">
-        {q}
-        <span className="mt-0.5 shrink-0 text-black/30 transition-colors group-hover:text-black/60">
-          <Plus className="h-[18px] w-[18px] group-open:hidden" />
-          <Minus className="hidden h-[18px] w-[18px] group-open:block" />
-        </span>
-      </summary>
-      <p className="mt-4 max-w-2xl text-[15.5px] leading-[1.7] text-[var(--amp-muted)]">{a}</p>
-    </details>
-  );
-}
-
 export function FaqPage() {
-  useLandingSkin();
   const [query, setQuery] = useState("");
-
   const q = query.trim().toLowerCase();
-  const results = useMemo(
-    () => (q ? ALL_ITEMS.filter((it) => (it.q + " " + it.a).toLowerCase().includes(q)) : []),
-    [q],
-  );
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: q ? g.items.filter((it) => (it.q + " " + it.a).toLowerCase().includes(q)) : g.items,
+  })).filter((g) => g.items.length > 0);
+  const [head, tail] = splitTitle("Everything teams ask, answered properly", 2);
 
   return (
-    /* No overflow clamp on the root: `overflow-x: hidden` would make this a
-       scroll container, and a scroll container that never scrolls kills the
-       sticky contents rail below. */
-    <div className="amplify hn min-h-screen bg-white">
-      <LandingNav />
-
-      <PageHero
-        label="FAQ"
-        frame={["Everything teams ask,"]}
-        claim="answered properly"
-        lead="The questions that come up before an engagement. If yours is not here, ask it directly and we will add it."
-        tiles={["scale", "foundation"]}
-      >
-        <div className="relative mx-auto max-w-md">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/35" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search the questions…"
-            aria-label="Search the questions"
-            className="h-12 w-full rounded-[10px] border border-black/[0.08] bg-white/80 pl-11 pr-4 text-[15px] text-[#000007] shadow-[0_10px_30px_-18px_rgba(0,0,7,0.35)] outline-none backdrop-blur-xl transition-colors placeholder:text-black/35 focus:border-black/20"
-          />
-        </div>
-      </PageHero>
-
-      {q ? (
-        /* ══ Search takes over the whole body ══════════════════════════════ */
-        <section className="amp-light relative bg-white">
-          <div className="mx-auto max-w-[1280px] px-4 sm:px-8">
-            <div className="amp-rails relative py-14">
-              <div className="mx-auto max-w-3xl">
-                <p className="text-[14px] text-black/45">
-                  {results.length} {results.length === 1 ? "answer" : "answers"} for “{query.trim()}”
-                </p>
-                {results.length > 0 ? (
-                  <div className="mt-6">
-                    {results.map((it) => (
-                      <div key={it.q}>
-                        <div className="pt-6 text-[11px] uppercase tracking-[0.14em] text-black/30">
-                          {it.group}
-                        </div>
-                        <Accordion q={it.q} a={it.a} open />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-8 rounded-[28px] bg-[#f7f7f7] px-8 py-16 text-center">
-                    <p className="text-[19px] font-medium text-[#000007]">
-                      Nothing matches that yet.
-                    </p>
-                    <p className="mx-auto mt-3 max-w-sm text-[15px] leading-[1.6] text-[var(--amp-muted)]">
-                      Ask us directly. We answer every message, and the good questions end up on
-                      this page.
-                    </p>
-                    <Link
-                      to="/contact"
-                      className="mt-8 inline-block rounded-[10px] bg-[#2b2b2b] px-6 py-3 text-[14.5px] font-medium text-white transition-colors hover:bg-[#0d0d0d]"
-                    >
-                      Ask your question
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <>
-          {/* ══ The three that come up on every call, answered open ═════════ */}
-          <section className="amp-light relative bg-white">
-            <div className="mx-auto max-w-[1280px] px-4 sm:px-8">
-              <div className="amp-rails relative pb-20">
-                <Reveal>
-                  <div className="overflow-hidden rounded-[28px] bg-[#f7f7f7]">
-                    {HEADLINE.map((it, i) => (
-                      <div
-                        key={it.q}
-                        className={
-                          "grid gap-4 p-8 sm:grid-cols-[0.75fr_1.25fr] sm:gap-10 sm:p-10 " +
-                          (i > 0 ? "border-t border-black/[0.07]" : "")
-                        }
-                      >
-                        <h2 className="text-balance text-[20px] font-semibold leading-[1.2] tracking-[-0.018em] text-[#000007]">
-                          {it.q}
-                        </h2>
-                        <p className="text-[15.5px] leading-[1.7] text-[var(--amp-muted)]">
-                          {it.a}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </Reveal>
-              </div>
-            </div>
-          </section>
-
-          {/* ══ Everything else: one column, one contents rail ══════════════ */}
-          <section className="amp-light relative bg-white">
-            <div className="mx-auto max-w-[1280px] px-4 sm:px-8">
-              <div className="amp-rails relative grid gap-12 pb-24 lg:grid-cols-[220px_1fr] lg:gap-20">
-                {/* One rail for the whole page, rather than a sticky header per
-                    group. It is a table of contents, so it looks like one. */}
-                <nav className="hidden lg:block">
-                  <div className="sticky top-[120px]">
-                    <div className="text-[11px] uppercase tracking-[0.14em] text-black/30">
-                      Contents
-                    </div>
-                    <ul className="mt-5 space-y-1">
-                      {GROUPS.map((g) => (
-                        <li key={g.id}>
-                          <a
-                            href={`#${g.id}`}
-                            className="flex items-baseline justify-between gap-3 rounded-lg py-2 pl-3 pr-2 text-[14px] text-black/55 transition-colors hover:bg-black/[0.04] hover:text-black"
-                          >
-                            {g.label}
-                            <span className="text-[12px] tabular-nums text-black/25">
-                              {g.items.length}
-                            </span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </nav>
-
-                <div className="min-w-0">
-                  {GROUPS.map((g) => (
-                    <section key={g.id} id={g.id} className="scroll-mt-[110px] pt-14 first:pt-0">
-                      <h2 className="text-[13px] font-medium uppercase tracking-[0.14em] text-[var(--amp-accent-deep)]">
-                        {g.label}
-                      </h2>
-                      <div className="mt-2 border-t border-black/[0.08]">
-                        {g.items.map((it) => (
-                          <Accordion key={it.q} q={it.q} a={it.a} />
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-        </>
-      )}
-
-      <ClosingCta
-        hue="amber"
-        eyebrow="Still Stuck?"
-        title="Still have questions? We're here to help."
-        lead="A thirty-minute conversation is usually enough to know whether we are a fit, and we would rather tell you early that we are not."
-        actions={
-          <>
-            <Link to="/contact">
-              <CtaPrimary>Contact Us</CtaPrimary>
-            </Link>
-            <Link to="/pricing">
-              <CtaGhost>See pricing</CtaGhost>
-            </Link>
-          </>
-        }
+    <VxPage>
+      <VxPageHero
+        chip="FAQ"
+        title={head}
+        lit={tail}
+        lead="What a Cloud collaborator is allowed to do, where your data goes, what it costs, and what we will not promise."
       />
 
-      <LandingFooter />
-    </div>
+      <Section>
+        <Container>
+          <div data-rise className="mx-auto max-w-[560px]">
+            <SearchField value={query} onChange={setQuery} placeholder="Search the questions…" label="Search the questions" />
+          </div>
+          <div data-rise className="mt-14 flex flex-col gap-4">
+            {HEADLINE.map((it) => (
+              <Card key={it.q} tone="brand" className="p-7">
+                <h2 className="vx-h4">{it.q}</h2>
+                <p className="vx-body mt-3 !text-[color:var(--vx-text)]">{it.a}</p>
+              </Card>
+            ))}
+          </div>
+        </Container>
+      </Section>
+
+      {groups.map((g) => (
+        <VxFaq key={g.id} chip={g.label} title={g.label} items={g.items} />
+      ))}
+
+      {/* The page cannot answer everything; say where the rest is written. */}
+      <VxSteps
+        chip="Still not answered"
+        title="Where the rest is written down."
+        lead="Everything on this site describes a mechanism that exists in the product, limits included."
+        steps={[
+          { t: "The docs", b: "How the product behaves, object by object, on one page." },
+          { t: "The changelog", b: "What shipped and when, with the date on every line." },
+          { t: "A person", b: "Write to us and someone who built it replies within one working day." },
+        ]}
+      />
+
+      {groups.length === 0 && (
+        <Section>
+          <Container>
+            <p className="vx-body text-center">Nothing matches that yet. Try another word.</p>
+          </Container>
+        </Section>
+      )}
+    </VxPage>
   );
 }

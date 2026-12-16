@@ -85,8 +85,8 @@ export function AgentsAnalyticsTab({
     return (
       <EmptyState
         illustration={<DashboardIllustration className="w-full" />}
-        title="Aucun collaborateur dans ce service"
-        hint="Les exécutions, les coûts, les outils et les livrables de vos collaborateurs apparaîtront ici dès qu'un collaborateur aura travaillé."
+        title="Aucun agent dans ce service"
+        hint="Les exécutions, les coûts, les outils et les livrables de vos agents apparaîtront ici dès qu'un agent aura travaillé."
       />
     );
   }

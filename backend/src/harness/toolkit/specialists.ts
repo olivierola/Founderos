@@ -4,7 +4,7 @@
 // L'agent principal reste le seul à parler à la personne, à décider et à garder
 // la mémoire. Quand une tâche est bien délimitée (une recherche, un rapport, une
 // analyse de données, une suite d'appels à une application), il la confie à un
-// spécialiste via l'outil `subagent` d'OpenCode. Le spécialiste reçoit :
+// spécialiste via l'outil `Agent` du Claude Agent SDK. Le spécialiste reçoit :
 //   - SES instructions (pas le prompt de l'agent, pas sa personnalité) ;
 //   - les données que l'agent lui passe dans la consigne, et les types de
 //     contexte de son métier (build_context restreint) ;
@@ -28,7 +28,7 @@ export interface KitSkill {
 
 export interface SpecialistSpec {
   id: string;
-  /** Ce que l'agent lit pour choisir (description de l'agent OpenCode). */
+  /** Ce que l'agent lit pour choisir (description du sous-agent du SDK). */
   description: string;
   instructions: string;
   /** Les outils du catalogue qu'il voit ; il existe si au moins un est là. */
@@ -41,8 +41,9 @@ export interface SpecialistSpec {
 
 const REPORT_BACK =
   "Tu travailles pour un agent FounderOS qui t'a confié UNE tâche. Tu ne parles pas à l'utilisateur. " +
-  "Fais la tâche avec tes outils, sans t'en écarter. Termine par un compte rendu court et factuel : " +
-  "le résultat, les sources ou identifiants utiles, et ce qui manque ou reste incertain. Réponds en français.";
+  "Fais la tâche avec tes outils, sans t'en écarter. Termine par un compte rendu court et factuel, 1 500 mots au plus : " +
+  "le résultat, les sources ou identifiants utiles (g1, chemins, URL, références o-… de read_tool_output) plutôt que leur texte recopié, " +
+  "et ce qui manque ou reste incertain. Réponds en français.";
 
 export const SPECIALISTS: SpecialistSpec[] = [
   {

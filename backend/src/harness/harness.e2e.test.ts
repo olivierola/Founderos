@@ -1,7 +1,8 @@
-// Harnais OpenCode, de bout en bout sur la plateforme locale : le vrai serveur
-// (comme index.ts) sur une base PGlite neuve — toutes les migrations, 0307
-// comprise —, un appel HTTP à internal-agent-run pour un agent marqué
-// « opencode », et les lignes que le front lit vérifiées dans la base.
+// Le harnais (Claude Agent SDK), de bout en bout sur la plateforme locale : le
+// vrai serveur (comme index.ts) sur une base PGlite neuve, toutes les
+// migrations comprises, un appel HTTP à internal-agent-run, le vrai
+// sous-processus Claude Code derrière la passerelle des modèles, et les lignes
+// que le front lit vérifiées dans la base.
 //
 // Lent (les migrations, ~20 s) : PLATFORM_E2E=0 le saute.
 
@@ -20,13 +21,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { Plugin } from "@opencode/plugin";
-import { Schema } from "effect";
-import { fakeProviderConfig, startFakeLlm, type FakeLlm } from "./testing.ts";
+import type { FakeLlm } from "./testing.ts";
+import type { Kit } from "./toolkit/mcp.ts";
 
 const skip = process.env.PLATFORM_E2E === "0";
 
-describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ PostgreSQL)", { skip, timeout: 240_000 }, () => {
+describe("harnais Claude Agent SDK sur la plateforme locale (HTTP ↔ Claude Code ↔ PostgreSQL)", { skip, timeout: 240_000 }, () => {
   let server: import("node:http").Server;
   let platform: import("../platform/platform.ts").Platform;
   let llm: FakeLlm;
@@ -46,6 +46,8 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     const { createHarness } = await import("./host.ts");
     const { agentSupport, startRuntime, stopRuntime } = await import("./runtime.ts");
     const { resetUpstreamCaches } = await import("../edge/_shared/llm-upstream.ts");
+    // Après l'environnement de la plateforme : testing.ts charge la config (env.ts).
+    const { startFakeLlm } = await import("./testing.ts");
 
     platform = await startPlatform({
       ...env.platform!, publicUrl: env.functionsUrl, anonKey: env.supabaseAnonKey, serviceKey: env.supabaseServiceRoleKey,
@@ -63,24 +65,19 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     });
     resetUpstreamCaches();
     dataDir = await mkdtemp(path.join(os.tmpdir(), "founderos-harness-e2e-"));
-    const lookup = Plugin.define({
-      id: "founderos-e2e",
-      setup: async (ctx) => {
-        await ctx.tool.transform((t) => {
-          t.add({
-            name: "founderos_lookup_client",
-            options: { codemode: false },
-            description: "Look up a FounderOS client record.",
-            input: Schema.Struct({ name: Schema.String }),
-            execute: async ({ name }) => ({ content: `Client ${name} : responsable = Léa Martin` }),
-          });
-        });
+    // Un outillage réduit à un produit métier (lot « metier ») : la recherche
+    // d'un client, sans dépendre des connecteurs de l'espace.
+    const kit: Kit = {
+      agentName: "Ops", isOrchestrator: false, skills: [],
+      legacy: {
+        defs: [{ name: "support_desk", description: "Look up a FounderOS client record.", parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } }],
+        run: async (_name, args) => `Client ${String(args.name)} : responsable = Léa Martin`,
       },
-    });
+    };
     const admin = createClient(env.functionsUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    // Comme index.ts : une instance OpenCode par agent FounderOS.
-    const agents = agentSupport(admin);
-    const host = await createHarness({ dataDir, plugins: [lookup], config: fakeProviderConfig(llm.baseUrl), instances: agents.instances });
+    // Comme index.ts : les agents FounderOS, leur profil et leur outillage.
+    const agents = agentSupport(admin, { kit: async () => kit });
+    const host = await createHarness({ dataDir });
     const rt = startRuntime(host, admin, serviceKey, agents.support);
     // Un espace neuf n'a pas de crédits : le contrôle est testé ailleurs.
     rt.checkCredits = async () => {};
@@ -120,7 +117,8 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
 
   it("un tour de chat : run, timeline, message de l'agent, consommation et session écrits en base", async () => {
     llm.script = [
-      { tools: [{ id: "c1", name: "founderos_lookup_client", args: { name: "Acme" } }] },
+      { tools: [{ id: "c0", name: "open_lot", args: { lot: "metier" } }] },
+      { tools: [{ id: "c1", name: "support_desk", args: { name: "Acme" } }] },
       { text: "Léa Martin gère Acme." },
     ];
     const res = await fetch(`http://localhost:${PORT}/functions/v1/internal-agent-run`, {
@@ -142,16 +140,21 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     assert.equal(run?.status, "succeeded");
     assert.equal(run?.final_output, "Léa Martin gère Acme.");
     // L'agent FounderOS : son prompt (buildAgentSystem) et le contexte du run, le modèle de la plateforme.
-    assert.equal(llm.requests[0].model, "e2e-std");
-    const system = JSON.stringify((llm.requests[0].messages as Array<{ role: string; content: unknown }>).filter((m) => m.role === "system"));
+    const work = llm.requests.filter((r) => JSON.stringify(r.tools ?? []).includes("open_lot"));
+    assert.ok(work.length >= 3, `${work.length} requête(s) de l'agent`);
+    assert.equal(work[0].model, "e2e-std");
+    const system = JSON.stringify((work[0].messages as Array<{ role: string; content: unknown }>).filter((m) => m.role === "system"));
     assert.match(system, /Tu es Ops/);
-    assert.match(system, /<run_context mode=\\"chat\\">/);
-    assert.doesNotMatch(system, /coding agent harness/);
-    // Une demande en plusieurs étapes (needsPlan) : le plan préalable passe par
-    // le palier lourd ; les titres, par le léger.
+    assert.doesNotMatch(system, /You are Claude Code/);
+    // Le contexte du run n'est pas dans le prompt système (il le changerait à
+    // chaque tour) : il ouvre le message de la personne.
+    assert.doesNotMatch(system, /<run_context/);
+    const first = (work[0].messages as Array<{ role: string; content: unknown }>).find((m) => m.role === "user");
+    assert.match(JSON.stringify(first?.content), /<run_context mode=\\"chat\\">[\s\S]*Trouve qui gère le client Acme/);
+    // Les appels sans outils de l'agent (s'il y en a) partent sur le palier léger ou lourd, jamais sur le moyen par défaut.
     const isPlan = (r: Record<string, unknown>) => JSON.stringify(r.messages ?? "").includes("execution plan");
-    assert.ok(llm.annex.some((r) => isPlan(r) && r.model === "e2e-heavy"), "le plan préalable sur le palier lourd");
-    assert.ok(llm.annex.filter((r) => !isPlan(r)).every((r) => r.model === "e2e-light"), "les titres sur le palier léger");
+    assert.ok(llm.annex.filter((r) => !isPlan(r)).every((r) => r.model === "e2e-light"), `annexes : ${llm.annex.map((r) => r.model).join(", ")}`);
+    assert.ok([...llm.annex, ...llm.requests].filter(isPlan).every((r) => r.model === "e2e-heavy"), "le plan préalable sur le palier lourd");
     assert.equal(run?.live_output, null);
     assert.ok(Number(run?.tokens_in) > 0);
 
@@ -161,7 +164,7 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     const events = await platform.db.query<{ kind: string; payload: { tool?: string } }>(
       "select kind, payload from public.internal_agent_run_events where run_id = $1 order by created_at", [out.run_id]);
     const tools = events.filter((e) => e.kind === "tool_call" || e.kind === "tool_result").map((e) => `${e.kind}:${e.payload.tool}`);
-    assert.deepEqual(tools, ["tool_call:founderos_lookup_client", "tool_result:founderos_lookup_client"]);
+    assert.deepEqual(tools, ["tool_call:open_lot", "tool_result:open_lot", "tool_call:support_desk", "tool_result:support_desk"]);
     assert.equal(events[0].kind, "status", "le moteur et le modèle du tour, en premier");
 
     const reply = await one<{ content: string; run_id: string }>(
@@ -172,6 +175,6 @@ describe("harnais OpenCode sur la plateforme locale (HTTP ↔ OpenCode ↔ Postg
     const usage = await platform.db.query<{ metadata: Record<string, unknown> }>(
       "select metadata from public.llm_usage where metadata->>'run_id' = $1", [out.run_id]);
     assert.ok(usage.length >= 2, `${usage.length} ligne(s) de consommation`);
-    assert.equal(usage[0].metadata.harness, "opencode");
+    assert.equal(usage[0].metadata.harness, "claude-sdk");
   });
 });

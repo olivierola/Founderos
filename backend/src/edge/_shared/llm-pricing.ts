@@ -80,6 +80,26 @@ const CACHED_INPUT_FACTOR = 0.1;
 /** Un modèle gratuit d'OpenRouter (`…:free`, ou son routeur `openrouter/free`). */
 export const isFreeModelId = (model: string): boolean => /:free$/.test(model) || model === "openrouter/free";
 
+/**
+ * Les quatre prix d'un modèle, en dollars par million de tokens, pour un
+ * moteur qui compte lui-même (OpenCode : model.cost). Même table et même
+ * repli que estimateCostUsd : entrée, sortie, lecture du cache (un dixième),
+ * écriture du cache (gratuite chez OpenAI et Azure, 1,25 fois l'entrée chez
+ * Claude, 2 fois pour une durée d'une heure).
+ */
+export function modelPriceUsdPerM(
+  model: string,
+  opts: { custom?: boolean; cacheTtl?: string } = {},
+): { input: number; output: number; cacheRead: number; cacheWrite: number } {
+  if (isFreeModelId(model)) return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const key = Object.keys(PRICING).find((k) => model.includes(k)) ?? "";
+  const price = PRICING[key] ?? (opts.custom ? CUSTOM_FALLBACK : FALLBACK);
+  const input = price.inputCentsPerM / 100;
+  const claude = /claude|anthropic/i.test(model);
+  const writeFactor = claude ? (/^\s*\d+\s*h/.test(opts.cacheTtl ?? "") ? 2 : 1.25) : 1;
+  return { input, output: price.outputCentsPerM / 100, cacheRead: input * CACHED_INPUT_FACTOR, cacheWrite: input * writeFactor };
+}
+
 function billableInput(promptTokens: number, opts?: EstimateOpts): number {
   const cached = Math.min(Math.max(0, opts?.cachedTokens ?? 0), promptTokens);
   return promptTokens - cached + cached * CACHED_INPUT_FACTOR;

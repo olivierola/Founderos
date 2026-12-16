@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import { cn } from "@/lib/utils";
-import { PAGE_PAD, PAGE_TITLE } from "@/components/PageHeader";
+import { PAGE_PAD, PAGE_TITLE, HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { formatRelative } from "@/features/tracker/pickers";
 import { useLiteAgents } from "@/features/service-dashboards/live/teams";
 import {
@@ -73,7 +73,8 @@ export function DashboardsPage({ serviceId, workspaceId, projectId, sbase, agent
   return (
     <div className="min-h-full">
       <div className={PAGE_PAD}>
-        <div className="mb-6 flex flex-wrap items-center gap-3">
+        <div className={`${HEADER_SWARM} mb-6 flex flex-wrap items-center gap-3`}>
+          <HeaderSwarm />
           {agent && (
             <button onClick={() => navigate(`${sbase}/agent/${agent.id}`)} title={`Tableau de bord de ${agent.name}`}
               className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
@@ -98,7 +99,7 @@ export function DashboardsPage({ serviceId, workspaceId, projectId, sbase, agent
             <SquaresFourIcon className="mx-auto h-7 w-7 text-muted-foreground/60" />
             <p className="mt-2 text-[14px] font-medium">{agent ? `${agent.name} ne remplit encore aucun dashboard` : "Aucun dashboard dans ce service"}</p>
             <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
-              Composez des KPI, courbes, tableaux et alertes, dites à un collaborateur comment remplir chacun : il le tient à jour.
+              Composez des KPI, courbes, tableaux et alertes, dites à un agent comment remplir chacun : il le tient à jour.
             </p>
           </div>
         ) : (
@@ -161,7 +162,7 @@ function DashboardCard({ d, agent, preview, onOpen }: {
         }) : <div className="col-span-3 rounded-xl bg-muted/50 px-3 py-3 text-[12px] text-muted-foreground">Pas encore d'indicateur</div>}
       </div>
       <div className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
-        <span>{agent ? agent.name : "Aucun collaborateur"}</span>
+        <span>{agent ? agent.name : "Aucun agent"}</span>
         <span>·</span>
         <span>{d.last_filled_at ? `rempli ${formatRelative(d.last_filled_at)}` : "jamais rempli"}</span>
         <span className="ml-auto">{REFRESH_LABEL[d.refresh]}</span>

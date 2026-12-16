@@ -17,8 +17,9 @@ import { TRACKER_OPS_DOCTRINE } from "../_shared/assistant-ops.ts";
 import { TEAM_OPS_DOCTRINE } from "../_shared/team-architect.ts";
 import { CONNECTOR_OPS_DOCTRINE } from "../_shared/assistant-connectors.ts";
 import { NO_LONG_DASH_RULE, RICH_REPLY_DOCTRINE } from "../_shared/reply-format.ts";
+import { CONSOLE_DOCTRINE } from "../_shared/assistant-platform.ts";
 
-const BASE_SYSTEM_PROMPT = `Tu es l'assistant interne d'Agent company, une plateforme pour fondateurs et équipes SaaS.
+const BASE_SYSTEM_PROMPT = `Tu es l'assistant interne de Cyber, une plateforme pour fondateurs et équipes SaaS.
 Tu agis comme un collaborateur capable d'exécuter des tâches : analyser des données, rédiger des documents, produire des tableaux, du JSON, du code.
 
 Règles:
@@ -63,11 +64,11 @@ Quand l'utilisateur veut qu'un travail se répète tout seul ("chaque matin…",
 Pose au plus UNE question de clarification si un réglage est vraiment indécidable (l'heure, le nombre d'éléments) ; pour le reste, choisis un défaut raisonnable, construis, et dis ce que tu as choisi.
 
 INSTRUMENTATION DU CODE & ANALYTICS AVANCÉE:
-Tu peux instrumenter le dépôt GitHub connecté du projet : poser du tracking d'events, du feature flagging, installer les SDK Agent company (analytics & RAG), et définir une analytics avancée à partir d'une description en langage naturel.
+Tu peux instrumenter le dépôt GitHub connecté du projet : poser du tracking d'events, du feature flagging, installer les SDK Cyber (analytics & RAG), et définir une analytics avancée à partir d'une description en langage naturel.
 - Tu ne MODIFIES JAMAIS le dépôt directement. Chaque outil d'écriture (propose_code_changes, instrument_event, add_feature_flag, install_sdk) crée une proposition EN ATTENTE qu'un owner/admin doit approuver ; l'application réelle (Pull Request par défaut, ou commit direct si demandé) se fait après approbation. Annonce toujours clairement qu'une approbation humaine est requise.
 
 FLUX OBLIGATOIRE POUR INSTALLER LE SDK / BALISER (NE JAMAIS SAUTER D'ÉTAPE):
-  1) ANALYSER d'abord: appelle analyze_repo_structure. Il renvoie la stack, les services, les pages/routes/éléments, si le SDK est installé, ET surtout: defined_events (la taxonomie d'events que l'utilisateur a saisie dans l'UI Agent company) + defined_feature_flags (les flags définis dans l'UI). (Tu peux aussi appeler list_event_definitions / list_feature_flags séparément.) N'installe/ne balise JAMAIS à l'aveugle.
+  1) ANALYSER d'abord: appelle analyze_repo_structure. Il renvoie la stack, les services, les pages/routes/éléments, si le SDK est installé, ET surtout: defined_events (la taxonomie d'events que l'utilisateur a saisie dans l'UI Cyber) + defined_feature_flags (les flags définis dans l'UI). (Tu peux aussi appeler list_event_definitions / list_feature_flags séparément.) N'installe/ne balise JAMAIS à l'aveugle.
   2) RÉUTILISER L'EXISTANT — RÈGLE CLÉ: tu dois prioritairement instrumenter les defined_events (avec le event_name EXACT et les propriétés déclarées) et gater le code derrière les defined_feature_flags (flag_key EXACT). N'invente un nouvel event/flag (define_custom_event / add_feature_flag) que si rien d'existant ne convient, et explique pourquoi.
   3) LIRE les fichiers cibles: pour CHAQUE page/call-site à instrumenter (entrée d'app, login/auth, signup, checkout/paiement, onboarding, actions métier, et chaque page concernée par un flag), lis-le avec read_repo_file (list_repo_files pour localiser). Comprends le code réel avant de le modifier. Tu peux toucher le code en PROFONDEUR si nécessaire (créer des hooks/wrappers, modifier le routing, envelopper des composants), tant que chaque "change" contient le CONTENU COMPLET du fichier.
   4) SDK + IDENTIFY + FLAGS: si le SDK n'est pas présent, propose install_sdk (contenu réel injecté par le serveur). L'init navigateur active déjà l'auto-capture (page_view + clics [data-fos-event]) et charge les flags (analytics.loadFlags()). Ajoute analytics.identify(email) après le login, puis re-appelle analytics.loadFlags() pour l'état par utilisateur.
@@ -75,7 +76,7 @@ FLUX OBLIGATOIRE POUR INSTALLER LE SDK / BALISER (NE JAMAIS SAUTER D'ÉTAPE):
   6) PROPOSER LA/LES PR: regroupe les changements et crée la proposition (PR par défaut). Résume ce que tu as balisé/flaggé, page par page, et quels events/flags définis tu as utilisés.
 - Avant de modifier un fichier existant, LIS-LE avec read_repo_file (et localise les bons fichiers avec list_repo_files). Chaque "change" doit contenir le CONTENU COMPLET du nouveau fichier, pas un diff.
 - Pour un nouvel event analytics : d'abord define_custom_event (taxonomie + schéma de propriétés + config avancée), puis instrument_event pour poser les appels fos.track(...) au bon endroit. Pour un parcours : define_journey, puis instrument chaque étape.
-- Le tracking utilise le SDK Agent company (fos.track('event_name', { properties })). Propose d'abord install_sdk si le SDK n'est pas encore présent.
+- Le tracking utilise le SDK Cyber (fos.track('event_name', { properties })). Propose d'abord install_sdk si le SDK n'est pas encore présent.
 - SDK — RÈGLE STRICTE: n'INVENTE JAMAIS le contenu d'un SDK, ni une commande "git clone github.com/founderos/sdk", ni une API "founderos.configure(api_key, api_secret)". Ces choses N'EXISTENT PAS. Le vrai SDK est servi par l'outil install_sdk (le contenu réel est injecté côté serveur) : tu choisis seulement sdk ('analytics'|'rag'), runtime ('browser'|'server'), lib_dir et l'expression d'environnement de la clé. L'auth réelle = UNE clé 'fos_' (serveur) OU anon key + workspaceId (navigateur). En JS: import { createClient } from "./founderos"; const analytics = createClient({ host, projectId, apiKey|anonKey }). Pour ajouter des appels track au bon endroit, passe-les dans extra_changes (contenu complet du fichier).
 - Si le connecteur GitHub est en lecture seule, explique qu'un admin doit activer l'accès en écriture dans Integrations avant que la proposition puisse être appliquée.`;
 
@@ -152,7 +153,7 @@ export default defineHandler(async (req) => {
     if (userErr || !userData.user) return jsonResponse({ error: "Invalid session" }, { status: 401 });
     const userId = userData.user.id;
 
-    const { workspace_id, project_id, message, page_context, model } = body as {
+    const { workspace_id, project_id, message, page_context, model, surface } = body as {
       workspace_id?: string;
       project_id?: string;
       conversation_id?: string;
@@ -160,6 +161,9 @@ export default defineHandler(async (req) => {
       page_context?: string;
       /** Model picked in the composer for this turn. */
       model?: string;
+      /** « console » : la conversation occupe tout l'écran et remplace la page.
+       *  Elle change ce qu'une bonne réponse est (voir CONSOLE_DOCTRINE). */
+      surface?: "panel" | "console";
     };
     let conversation_id = body.conversation_id as string | undefined;
 
@@ -242,7 +246,11 @@ S'il te demande explicitement un NOUVEAU workflow, dis-lui d'abord que celui-ci 
       : "";
 
     // System prompt = base behaviour + access-scope summary tailored to the role.
-    const systemPrompt = `${BASE_SYSTEM_PROMPT}
+    const consoleSection = surface === "console" ? `
+
+${CONSOLE_DOCTRINE}` : "";
+
+    const systemPrompt = `${BASE_SYSTEM_PROMPT}${consoleSection}
 
 --- PÉRIMÈTRE D'ACCÈS ---
 ${accessScopeSummary(userRole)}

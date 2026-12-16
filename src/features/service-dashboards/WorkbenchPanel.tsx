@@ -12,6 +12,7 @@ import { ArtifactViewer } from "./RoomArtifacts";
 import { CollaboratorInbox } from "./CollaboratorInbox";
 import { AgentSettingsPanel } from "./AgentSettingsPanel";
 import { useWorkbench, type PanelKind, type PanelTab } from "./workbench";
+import { useLiteAgents } from "./live/teams";
 
 // Ce que montre le panneau de droite, onglet par onglet.
 
@@ -87,16 +88,7 @@ function TasksFor({ agentId, sbase, conversationId }: { agentId: string; sbase: 
 function NoAgent({ dashboardId, openAgents, onPick }: {
   dashboardId: string; openAgents: string[]; onPick: (id: string) => void;
 }) {
-  const { data: agents } = useQuery({
-    queryKey: ["sd_panel_agents", dashboardId],
-    queryFn: async () => {
-      const { data } = await supabase.from("internal_agents")
-        .select("id, name, avatar_url, accent_color, is_orchestrator")
-        .eq("service_dashboard_id", dashboardId).eq("is_archived", false)
-        .order("is_orchestrator", { ascending: false }).order("created_at", { ascending: true });
-      return (data ?? []) as Array<{ id: string; name: string; avatar_url: string | null }>;
-    },
-  });
+  const { data: agents } = useLiteAgents(dashboardId);
   const list = (agents ?? []).filter((a) => openAgents.includes(a.id));
   const shown = list.length ? list : (agents ?? []).slice(0, 6);
 

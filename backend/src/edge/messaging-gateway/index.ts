@@ -43,6 +43,7 @@ import {
   discordApi, loadCredentials, parseApprovalButton, sendMessagingText, telegramApi,
   type MessagingProvider,
 } from "../_shared/messaging.ts";
+import { ambientShouldReply, joinFromChannel } from "../../meeting/channel-presence.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -119,13 +120,28 @@ async function ingest(
   admin: Admin,
   provider: MessagingProvider,
   channel: Channel,
-  m: { eventId: string; chatRef: string; threadRef: string | null; userRef: string; userName: string; text: string },
+  m: {
+    eventId: string; chatRef: string; threadRef: string | null; userRef: string; userName: string; text: string;
+    /** Un message de groupe qui ne s'adresse pas à l'agent (canal en mode « ambient »). */
+    ambient?: boolean;
+  },
 ): Promise<void> {
   const { error: dup } = await admin.from("internal_agent_channel_events").insert({ event_id: m.eventId });
   if (dup) return;
 
+  // Un lien de réunion adressé à l'agent : il la rejoint et poste le compte rendu ici.
+  if (!m.ambient) {
+    const ack = await joinFromChannel(admin as never, {
+      agentId: channel.agent_id, channelId: channel.id, channelRef: m.chatRef, threadRef: m.threadRef, text: m.text,
+    });
+    if (ack) {
+      await sendMessagingText(admin, channel.id, m.chatRef, m.threadRef, ack);
+      return;
+    }
+  }
+
   const missionMatch = m.text.match(/^\s*mission\b[\s:–—-]*([\s\S]{5,})$/i);
-  if (missionMatch) {
+  if (missionMatch && !m.ambient) {
     const brief = missionMatch[1].trim();
     const title = brief.replace(/\s+/g, " ").slice(0, 80) || "Mission";
     const { data: mission } = await admin.from("internal_agent_missions").insert({
@@ -177,6 +193,9 @@ async function ingest(
     content: `[${m.userName} in ${LABEL[provider]}] ${m.text}`,
     author_ref: m.userRef || null,
   });
+
+  // Mode ambiant : le message reste dans son contexte ; il ne répond que si c'est utile.
+  if (m.ambient && !(await ambientShouldReply(admin as never, { agentId: channel.agent_id, conversationId, text: m.text }))) return;
 
   if (SUPABASE_URL && SERVICE_KEY) {
     fetch(`${FUNCTIONS_URL}/functions/v1/internal-agent-run`, {
@@ -238,7 +257,8 @@ async function handleTelegram(req: Request, admin: Admin, channelId: string): Pr
   const isPrivate = msg.chat?.type === "private";
   const mentioned = !!botName && String(msg.text).includes(`@${botName}`);
   const replyToBot = msg.reply_to_message?.from?.username === botName;
-  if (!isPrivate && !mentioned && !replyToBot && channel.trigger !== "all") {
+  const addressed = isPrivate || mentioned || replyToBot;
+  if (!addressed && channel.trigger !== "all" && channel.trigger !== "ambient") {
     return jsonResponse({ ok: true });
   }
   const text = String(msg.text).replace(new RegExp(`@${botName}\\b`, "gi"), "").trim();
@@ -251,6 +271,7 @@ async function handleTelegram(req: Request, admin: Admin, channelId: string): Pr
     userRef: String(msg.from?.id ?? ""),
     userName: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") || "user",
     text,
+    ambient: !addressed && channel.trigger === "ambient",
   });
   return jsonResponse({ ok: true });
 }

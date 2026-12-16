@@ -392,13 +392,13 @@ export function LiveSpaceTab({ dashboardId, dashboardName, workspaceId, projectI
         </span>
         <p className="mt-4 text-[15px] font-semibold">Les locaux sont vides</p>
         <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">
-          Déployez un premier collaborateur : il prendra son poste ici, et vous le verrez travailler en direct.
+          Créez un premier agent : il prendra son poste ici, et vous le verrez travailler en direct.
         </p>
         <button
           type="button" onClick={() => navigate(`${base}/agents/new`)}
           className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
         >
-          <RocketLaunchIcon className="h-4 w-4" /> Déployer un collaborateur
+          <RocketLaunchIcon className="h-4 w-4" /> Créer un agent
         </button>
       </div>
     );

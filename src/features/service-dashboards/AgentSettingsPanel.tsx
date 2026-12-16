@@ -4,9 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeftIcon, CaretRightIcon, CircleNotchIcon as Loader2, PencilSimpleIcon, CpuIcon,
   FileTextIcon, PlugsConnectedIcon, FlowArrowIcon, ShieldCheckIcon,
-  SlidersHorizontalIcon, ArrowSquareOutIcon, CheckIcon,
+  SlidersHorizontalIcon, ArrowSquareOutIcon, CheckIcon, VideoCameraIcon,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
+import { MeetingSettings } from "@/features/meetings/MeetingSettings";
+import type { MeetingSettingsValue } from "@/features/meetings/api";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -34,7 +36,7 @@ import { AgentGoals } from "./AgentGoals";
 // identité et son modèle se règlent sur place, le reste s'ouvre en sous-vue
 // dans le même panneau, avec un retour. On ne quitte jamais la conversation.
 
-type View = "home" | "avatar" | "files" | "tools" | "automations" | "autonomy" | "advanced";
+type View = "home" | "avatar" | "files" | "tools" | "automations" | "autonomy" | "meetings" | "advanced";
 
 const VIEWS: Record<Exclude<View, "home">, { label: string; icon: PhosphorIcon }> = {
   avatar: { label: "Avatar", icon: PencilSimpleIcon },
@@ -42,6 +44,7 @@ const VIEWS: Record<Exclude<View, "home">, { label: string; icon: PhosphorIcon }
   tools: { label: "Ressources (pools)", icon: PlugsConnectedIcon },
   automations: { label: "Routines et déclencheurs", icon: FlowArrowIcon },
   autonomy: { label: "Autonomie", icon: ShieldCheckIcon },
+  meetings: { label: "Réunions et voix", icon: VideoCameraIcon },
   advanced: { label: "Réglages avancés", icon: SlidersHorizontalIcon },
 };
 
@@ -90,6 +93,7 @@ export function AgentSettingsPanel({ agentId, dashboardId }: { agentId: string; 
             </div>
           )}
           {view === "autonomy" && <AgentAutonomyTab agent={agent} />}
+          {view === "meetings" && <MeetingSettings agent={agent as InternalAgent & { meeting_enabled?: boolean; meeting_settings?: MeetingSettingsValue | null }} />}
           {view === "advanced" && <SettingsTab agent={agent} embedded />}
         </div>
       </div>
@@ -190,6 +194,8 @@ function AgentSettingsHome({ agent, dashboardId, onOpen }: {
           <Row view="tools" onOpen={onOpen} />
           <Row view="automations" onOpen={onOpen} />
           <Row view="autonomy" onOpen={onOpen} />
+          <Row view="meetings" onOpen={onOpen}
+            hint={(agent as { meeting_enabled?: boolean }).meeting_enabled ? "Activées" : "Désactivées"} />
         </Group>
 
         <Group label="Plus">

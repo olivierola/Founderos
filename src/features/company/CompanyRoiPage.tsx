@@ -185,7 +185,7 @@ export function CompanyRoiPage() {
     <div className="space-y-5 px-6 py-6">
       <PageHeader
         title="ROI de la workforce"
-        description="Ce que vos agents produisent, en face de ce qu'ils coûtent. Chaque euro affiché se retrace jusqu'au livrable qui l'a produit."
+        description="Ce qu'ils produisent, en face de ce qu'ils coûtent. Chaque euro se retrace."
         actions={
           <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
             {RANGES.map((r) => (

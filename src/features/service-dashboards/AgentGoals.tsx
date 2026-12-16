@@ -1,3 +1,4 @@
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -124,7 +125,8 @@ export function AgentGoals({ agent }: { agent: InternalAgent }) {
 
   return (
     <section className="mx-auto max-w-3xl">
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className={`${HEADER_SWARM} mb-4 flex items-end justify-between gap-3`}>
+        <HeaderSwarm />
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Objectifs permanents</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -170,7 +172,7 @@ export function AgentGoals({ agent }: { agent: InternalAgent }) {
                       <span className={cn("font-medium", state === "off" ? "text-amber-700 dark:text-amber-400" : state === "on" ? "text-emerald-700 dark:text-emerald-400" : "")}>
                         {state === "never" ? "jamais mesuré" : `${g.current_value}${unit} · ${state === "off" ? "en écart" : "tenu"}`}
                       </span>
-                      {g.measured_at && <span>mesuré {formatRelative(g.measured_at)}{g.measured_by === "agent" ? " par le collaborateur" : ""}</span>}
+                      {g.measured_at && <span>mesuré {formatRelative(g.measured_at)}{g.measured_by === "agent" ? " par l'agent" : ""}</span>}
                     </div>
                     {pct != null && (
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">

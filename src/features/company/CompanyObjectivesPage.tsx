@@ -342,7 +342,7 @@ export function CompanyObjectivesPage() {
         <EmptyState
           icon={Target}
           title="Aucun objectif défini"
-          description="Sans objectif, vos agents exécutent des demandes sans savoir ce qu'elles servent, et ne peuvent rien arbitrer seuls. Commencez par le plus large : ce que l'entreprise veut atteindre ce trimestre."
+          description="Sans objectif, un agent exécute sans pouvoir arbitrer. Commencez par le trimestre."
           action={<Button onClick={() => openNew(null)}><Plus className="mr-1.5 h-4 w-4" />Premier objectif</Button>}
         />
       ) : (

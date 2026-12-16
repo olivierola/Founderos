@@ -5,6 +5,9 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { BoundRun, HarnessAgent, HarnessStore, UsageRow } from "./store.ts";
+import { BUILTIN_CAPABILITIES, modelForRoute, type AgentProfile } from "./agent-profile.ts";
+import { newAgentState, type AgentSupport } from "./agent-session.ts";
+import type { Kit } from "./toolkit/mcp.ts";
 
 // ── Magasin en mémoire ───────────────────────────────────────────────────────
 
@@ -43,6 +46,11 @@ export function memoryStore(seed: {
     activeRun: async (conversationId) => {
       const r = [...runs].reverse().find((x) => x.conversation_id === conversationId && x.status === "running");
       return r ? { runId: r.id, sessionId: r.opencode_session_id } : null;
+    },
+    pendingQuestion: async (conversationId) => {
+      const r = [...runs].reverse().find((x) => x.conversation_id === conversationId && x.status === "awaiting_input");
+      const q = r?.pending_question as { form_id?: string; fields?: Array<{ key: string; options?: string[]; multiple?: boolean }> } | null | undefined;
+      return r && q?.form_id ? { runId: r.id, sessionId: r.opencode_session_id, formId: q.form_id, fields: q.fields ?? [] } : null;
     },
     createRun: async ({ agent, conversationId, sessionId, runId, meta }) => {
       const existing = runId ? runs.find((r) => r.id === runId) : undefined;
@@ -119,6 +127,17 @@ export async function startFakeLlm(): Promise<FakeLlm> {
         res.end(JSON.stringify({ error: { message: turn.error ?? "erreur", type: "invalid_request_error" } }));
         return;
       }
+      const usage = { prompt_tokens: 120, completion_tokens: 12, total_tokens: 132 };
+      if (!body.stream) {
+        // Une requête sans flux : la réponse entière.
+        const tool_calls = (turn.tools ?? []).map((t) => ({ id: t.id, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) } }));
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({
+          id: "chatcmpl-test", object: "chat.completion", created: 0, model: body.model, usage,
+          choices: [{ index: 0, finish_reason: tool_calls.length ? "tool_calls" : "stop", message: { role: "assistant", content: turn.text ?? null, ...(tool_calls.length ? { tool_calls } : {}) } }],
+        }));
+        return;
+      }
       const base = { id: "chatcmpl-test", object: "chat.completion.chunk", created: 0, model: body.model };
       const chunks: unknown[] = [];
       if (turn.text) chunks.push({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: turn.text }, finish_reason: null }] });
@@ -127,7 +146,7 @@ export async function startFakeLlm(): Promise<FakeLlm> {
         choices: [{ index: 0, delta: { tool_calls: [{ index, id: t.id, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) } }] }, finish_reason: null }],
       }));
       chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: turn.tools?.length ? "tool_calls" : "stop" }] });
-      chunks.push({ ...base, choices: [], usage: { prompt_tokens: 120, completion_tokens: 12, total_tokens: 132 } });
+      chunks.push({ ...base, choices: [], usage });
       sse(res, chunks);
     });
   });
@@ -140,14 +159,43 @@ export async function startFakeLlm(): Promise<FakeLlm> {
   return fake;
 }
 
-/** La configuration OpenCode qui pointe sur la fausse passerelle. */
-export const fakeProviderConfig = (baseUrl: string) => ({
-  model: "fake/test-model",
-  providers: {
-    fake: {
-      package: "@opencode/ai/providers/openai-compatible",
-      settings: { baseURL: baseUrl, apiKey: "test" },
-      models: { "test-model": {} },
-    },
-  },
-});
+/**
+ * Un agent FounderOS de test (AgentSupport) sur la fausse passerelle : son
+ * profil, ses paliers, et l'outillage donné (le noyau seul sans kit).
+ */
+export function fakeSupport(baseUrl: string, opts: {
+  name?: string;
+  system?: string;
+  routes?: Record<string, string>;
+  kit?: Kit | null;
+  steps?: number;
+} = {}): AgentSupport {
+  const load = async (agentId: string): Promise<AgentProfile> => ({
+    agent: { id: agentId, name: opts.name ?? "Agent test", workspace_id: "ws", project_id: "pj" } as AgentProfile["agent"],
+    system: opts.system ?? `Tu es ${opts.name ?? "Agent test"}, agent FounderOS.\n## Capacités\n${BUILTIN_CAPABILITIES}`,
+    ...(opts.steps ? { steps: opts.steps } : {}),
+    connection: { baseURL: baseUrl, apiKey: "test", headers: {}, openrouter: false, source: "connector" },
+    routes: opts.routes ?? { light: "m-light", standard: "m-std", heavy: "m-heavy" },
+  });
+  return {
+    state: newAgentState(),
+    load,
+    choose: async (p) => ({ model: modelForRoute(p, "standard"), tier: "standard", need: null }),
+    ...(opts.kit ? { kit: async () => opts.kit! } : {}),
+  };
+}
+
+/** Attend qu'une condition soit vraie (au plus `ms`). */
+export async function until(cond: () => boolean, ms = 20_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  if (!cond()) throw new Error("condition jamais remplie");
+}
+
+/** Les noms d'outils d'une requête OpenAI, triés. */
+export const toolNames = (body: Record<string, any>): string[] =>
+  ((body.tools ?? []) as Array<{ function: { name: string } }>).map((t) => t.function.name).sort();
+
+/** Le prompt système d'une requête OpenAI. */
+export const systemOf = (body: Record<string, any>): string =>
+  ((body.messages ?? []) as Array<{ role: string; content: unknown }>).filter((m) => m.role === "system").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");

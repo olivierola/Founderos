@@ -214,7 +214,7 @@ function DeliverableBlock({ props, agentName, onOpen }: {
   return (
     <WorkCard
       title={name}
-      subtitle={agentName ? `Créé par ${agentName}` : "Livrable du collaborateur"}
+      subtitle={agentName ? `Créé par ${agentName}` : "Livrable de l'agent"}
       kind={kind}
       onOpen={open}
     />
@@ -713,6 +713,116 @@ function ProductsBlock({ props }: { props: Record<string, unknown> }) {
   );
 }
 
+// ── entity_cards / nav_card ──────────────────────────────────────────────────
+//
+// (04/12/2026) La console a besoin de MONTRER ce qu'elle vient de faire. Un
+// agent créé, un workflow monté, un set garni : la phrase « c'est fait » oblige
+// à aller vérifier soi-même. Ces deux blocs ferment la boucle — l'objet porte
+// son nom, ses faits et le chemin qui l'ouvre.
+//
+// Le chemin est reconstruit ici, à partir de l'adresse courante, et non donné
+// par le modèle : une URL écrite par un modèle est une URL qu'il peut inventer.
+// Il ne choisit que la SECTION et l'identifiant.
+
+/** Les sections où une carte peut emmener. Une valeur hors liste ne navigue
+ *  pas : mieux vaut une carte inerte qu'un clic vers une page inexistante. */
+const NAV_TABS = new Set([
+  "agents", "agent", "workflows", "connectors", "pools", "memory", "machines",
+  "dashboards", "projects", "teamz", "embedded", "settings", "docs", "assistant",
+]);
+
+/** Le chemin d'un objet, selon ce qu'il est. */
+const ENTITY_TAB: Record<string, string> = {
+  agent: "agent", workflow: "workflows", pool: "pools", collection: "memory",
+  machine: "machines", mission: "projects", team: "teamz", dashboard: "dashboards",
+};
+
+const ENTITY_ICON: Record<string, typeof Sparkle> = {
+  agent: Sparkle, workflow: Sparkle, pool: Sparkle, collection: FileText,
+  machine: ChartBar, mission: Check, team: Sparkle, dashboard: ChartBar,
+};
+
+/** Le préfixe du tableau de service ouvert, ou null hors d'un tableau. */
+function useServiceBase(): string | null {
+  const { workspaceSlug, projectSlug, dashboardId } = useParams();
+  if (!workspaceSlug || !projectSlug || !dashboardId) return null;
+  return `/app/${workspaceSlug}/${projectSlug}/service/${dashboardId}`;
+}
+
+function EntityCards({ props }: { props: Record<string, unknown> }) {
+  const navigate = useNavigate();
+  const base = useServiceBase();
+  const kind = str(props.kind) || "agent";
+  const items = (Array.isArray(props.items) ? props.items : []).slice(0, 12) as Array<Record<string, unknown>>;
+  if (!items.length) return null;
+  const tab = ENTITY_TAB[kind];
+  const Icon = ENTITY_ICON[kind] ?? Sparkle;
+  return (
+    <div className="my-2 grid gap-2 sm:grid-cols-2">
+      {items.map((it, i) => {
+        const id = str(it.id);
+        // La collection n'a pas de page à elle : on ouvre la base de connaissance.
+        const to = base && tab ? (kind === "collection" ? `${base}/memory/rag` : id ? `${base}/${tab}/${id}` : `${base}/${tab}`) : null;
+        const facts = (Array.isArray(it.facts) ? it.facts : []).map(str).filter(Boolean).slice(0, 3);
+        return (
+          <button
+            key={id || i}
+            type="button"
+            disabled={!to}
+            onClick={() => to && navigate(to)}
+            className={cn(chatCard, "group flex items-start gap-3 p-3.5 text-left transition-shadow",
+              to ? "hover:shadow-sm" : "cursor-default")}
+          >
+            <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+              <Icon className="h-4 w-4" weight="bold" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-13 font-semibold text-foreground">{str(it.name) || "Sans nom"}</span>
+              {str(it.subtitle) && (
+                <span className="mt-0.5 block line-clamp-2 text-11 text-muted-foreground">{str(it.subtitle)}</span>
+              )}
+              {facts.length > 0 && (
+                <span className="mt-1.5 flex flex-wrap gap-1">
+                  {facts.map((f, j) => (
+                    <span key={j} className="rounded-full bg-muted px-1.5 py-0.5 text-10 font-medium text-muted-foreground">{f}</span>
+                  ))}
+                </span>
+              )}
+            </span>
+            {to && <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function NavCard({ props }: { props: Record<string, unknown> }) {
+  const navigate = useNavigate();
+  const base = useServiceBase();
+  const tab = str(props.tab);
+  const label = str(props.label) || "Ouvrir la page";
+  if (!base || !NAV_TABS.has(tab)) return null;
+  const sub = str(props.sub);
+  const to = [base, tab, sub].filter(Boolean).join("/");
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(to)}
+      className={cn(chatCard, "group my-2 flex w-full items-center gap-3 p-3.5 text-left transition-shadow hover:shadow-sm")}
+    >
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+        <ExternalLink className="h-4 w-4" weight="bold" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-13 font-semibold text-foreground">{label}</span>
+        {str(props.hint) && <span className="mt-0.5 block truncate text-11 text-muted-foreground">{str(props.hint)}</span>}
+      </span>
+      <span className="shrink-0 text-11 font-medium text-muted-foreground transition-colors group-hover:text-foreground">Ouvrir</span>
+    </button>
+  );
+}
+
 // ── Registry ─────────────────────────────────────────────────────────────────
 function renderBlock(
   b: UiBlock, key: number | string,
@@ -739,6 +849,9 @@ function renderBlock(
     case "connectors": return <ConnectorCards key={key} proposal={b.props as ConnectorProposal} />;
     // Un dashboard créé par l’assistant (manage_dashboards) : on l’ouvre d’un clic.
     case "dashboard_card": return <DashboardCardBlock key={key} props={b.props} />;
+    // La console : ce qu'elle vient de faire, et où aller le voir.
+    case "entity_cards": case "entity_card": return <EntityCards key={key} props={b.props} />;
+    case "nav_card": return <NavCard key={key} props={b.props} />;
     default: return null; // unknown component → graceful no-op
   }
 }

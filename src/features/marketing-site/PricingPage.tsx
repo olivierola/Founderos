@@ -1,37 +1,31 @@
-import { Fragment, useEffect } from "react";
-import { Link } from "react-router-dom";
-import {
-  ArrowRightIcon as ArrowRight,
-  CheckIcon as Check,
-  LockIcon as Lock,
-  MinusIcon as Minus,
-  RocketLaunchIcon as Rocket,
-  ShieldCheckIcon as ShieldCheck,
-} from "@phosphor-icons/react";
-import { LandingNav } from "./LandingNav";
-import { LandingFooter } from "./LandingFooter";
-import { LandingClose } from "./LandingClose";
-import { PricingPlans } from "./PricingPlans";
-import { Reveal } from "./LandingKit";
-import { PaperHero } from "./PaperHero";
-import { PAPER_ACCENT, Plate, SectionTitle } from "./PaperKit";
-import { ToneCanvas, ToneSection } from "./LandingTone";
+import { useMemo, useState } from "react";
+import { CheckIcon as Check } from "@phosphor-icons/react";
+import { SwarmField } from "@/components/swarm/SwarmField";
+import { cn } from "@/lib/utils";
+import { Btn, Container } from "./vx/VxKit";
+import { VxFaq } from "./vx/VxSections";
+import { VxPage, VxPageHero } from "./vx/VxPage";
+import { Label, SplitHead } from "./vx/VxSwarmKit";
+import { PricingPlans, YearlySwitch, usePlans } from "./PricingPlans";
 
 /* ═══ Pricing ════════════════════════════════════════════════════════════════
-   The page that sells, so it stays on paper the whole way down and only drops
-   into the dark for the closing slab. The earlier cut alternated dark and light
-   bands; on a page whose whole job is a comparison, every change of ground was
-   a place where the reader had to re-orient instead of reading across.
+   swarm-ai.framer.website/pricing, section for section (10/12/2026):
 
-   The register is the paper kit (see PaperKit): register marks at the corners
-   of anything that is a surface, monospace for the labels, two-tone headings,
-   and hairlines rather than gaps between things meant to be compared.        */
+     the title across from a grey line → a dark panel "How much … do you
+     need?": a large figure over a slider, the price and a mono line under it,
+     the strokes thickening as the slider moves → the plan cards, each headed
+     by a figure drawn in strokes, the popular one dark → "Every plan, side
+     by side." as a ruled table → "Before you ask." Then ours: the add-ons.
 
-const INK = "#141414";
+   Every figure in the table restates billing_plans (migration 0194); the
+   cards read the table itself (PricingPlans.usePlans). */
 
-const COMPARE_GROUPS = [
+type Row = { feature: string; individual: string; pro: string; agencies: string; ent: string };
+
+const COMPARE_GROUPS: { label: string; lead: string; rows: Row[] }[] = [
   {
     label: "Usage",
+    lead: "What each plan includes every month. Credits measure what Cloud collaborators actually do.",
     rows: [
       { feature: "Credits / month", individual: "12,000", pro: "60,000", agencies: "220,000", ent: "Negotiated" },
       { feature: "Cloud collaborators", individual: "3", pro: "10", agencies: "50", ent: "Unlimited" },
@@ -44,6 +38,7 @@ const COMPARE_GROUPS = [
   },
   {
     label: "Platform",
+    lead: "The runtime is the same on every plan. What changes is how far governance and tooling reach.",
     rows: [
       { feature: "Encrypted secrets vault", individual: "✓", pro: "✓", agencies: "✓", ent: "✓" },
       { feature: "Governance registry", individual: "✓", pro: "✓", agencies: "✓", ent: "✓" },
@@ -56,6 +51,7 @@ const COMPARE_GROUPS = [
   },
   {
     label: "Security & support",
+    lead: "Who answers, how fast, and whose keys run the models.",
     rows: [
       { feature: "Bring your own provider keys", individual: "—", pro: "—", agencies: "—", ent: "✓" },
       { feature: "SLA", individual: "99%", pro: "99%", agencies: "99.5%", ent: "99.9%" },
@@ -66,46 +62,28 @@ const COMPARE_GROUPS = [
 
 /* ── Add-ons ────────────────────────────────────────────────────────────────
    Bought on top of a plan rather than instead of one, so they sit in their own
-   block below the table and never inside the plan columns — a column that mixes
-   what you get with what you can also buy stops being comparable. */
+   block below the table and never inside the plan columns. */
 const ADDONS = [
   {
     name: "Voice",
     tag: "Includes call recording",
     body: "Cloud collaborators that answer and place calls, with transcription and the same approval gates as everything else. Twilio and Deepgram, wired for you.",
     price: "€89",
-    unit: "/mo",
-    accent: true,
+    unit: "/ month",
   },
   {
     name: "Sandbox runners",
+    tag: "Per service",
     body: "Dedicated compute for cloud engineers that write code, run tests and drive a browser. Isolated per service, scaled to the fleet you actually run.",
     price: "€149",
-    unit: "/mo",
+    unit: "/ month",
   },
   {
     name: "Managed run",
+    tag: "Monthly retainer",
     body: "Our architect, functional consultant and developer on a monthly retainer, keeping the platform current as your systems and your models move.",
     price: "From €2,400",
-    unit: "/mo",
-  },
-];
-
-const GUARANTEES = [
-  {
-    icon: ShieldCheck,
-    t: "Approval-gated by default",
-    b: "Every write a Cloud collaborator performs is gated and recorded in an exportable audit log.",
-  },
-  {
-    icon: Rocket,
-    t: "Cancel any time",
-    b: "No lock-in and no notice period. Export your data and pause the collaborators whenever you want.",
-  },
-  {
-    icon: Lock,
-    t: "Encrypted secrets",
-    b: "Credentials are encrypted at rest with AES-GCM; no plaintext ever reaches the browser.",
+    unit: "/ month",
   },
 ];
 
@@ -118,292 +96,197 @@ const PRICING_FAQ = [
   { q: "What payment methods?", a: "Card via Stripe. Wire transfer + PO available on Enterprise." },
 ];
 
-/** Une cellule du comparatif — ✓ / — deviennent des icônes, le reste du texte. */
-function MatrixCell({ value, highlight }: { value: string; highlight?: boolean }) {
-  let content: React.ReactNode = value;
-  if (value === "✓")
-    content = <Check className="mx-auto h-4 w-4" style={{ color: highlight ? PAPER_ACCENT : INK }} />;
-  else if (value === "—") content = <Minus className="mx-auto h-4 w-4 text-black/25" />;
+const PLAN_COLS = [
+  { key: "individual", label: "Individual" },
+  { key: "pro", label: "Pro" },
+  { key: "agencies", label: "Agencies" },
+  { key: "ent", label: "Enterprise" },
+] as const;
+
+/** A cell of the table: a tick, a dash, or the figure itself. The reference
+    sets the values of the paid tiers in yellow and the last column in white. */
+function Cell({ value, last }: { value: string; last: boolean }) {
+  if (value === "✓") return <Check aria-label="Included" weight="bold" className={cn("h-4 w-4", last ? "text-[color:var(--vx-text)]" : "text-[color:var(--vx-hot-ink)]")} />;
+  if (value === "—") return <span aria-label="Not included" className="block h-px w-3 bg-[color:var(--vx-fill-3)]" />;
+  return <span className={cn("text-[15px] tabular-nums", "text-[color:var(--vx-text)]")}>{value}</span>;
+}
+
+function CompareTable({ yearly, onYearly }: { yearly: boolean; onYearly: (v: boolean) => void }) {
+  const { plans, enterprise } = usePlans();
+  const all = [...plans, enterprise];
+  const priceOf = (i: number) => {
+    const p = all[i];
+    const v = yearly ? p?.yearlyPrice : p?.price;
+    return v == null ? "Custom" : `€${v} / ${yearly ? "yr" : "mo"}`;
+  };
+  const grid = "grid grid-cols-[1.6fr_repeat(4,1fr)] gap-4";
   return (
-    <td className={"px-4 py-3.5 text-center " + (highlight ? "font-medium" : "text-black/60")}>{content}</td>
+    <section id="compare" className="scroll-mt-24 py-24 md:py-32">
+      <Container>
+        <SplitHead label="Compare" title="Every plan, side by side." className="mb-12" />
+        <div className="overflow-x-auto [scrollbar-width:none]">
+          <div className="min-w-[820px] border-t border-[color:var(--vx-line)]">
+            <div className={cn(grid, "items-start border-b border-[color:var(--vx-line)] py-8")}>
+              <div>
+                <p className="text-[22px] tracking-[-0.02em] text-[color:var(--vx-text)]">Every plan</p>
+                <div className="mt-3">
+                  <YearlySwitch yearly={yearly} onChange={onYearly} />
+                </div>
+              </div>
+              {PLAN_COLS.map((c, i) => (
+                <div key={c.key}>
+                  <p className="text-[22px] tracking-[-0.02em] text-[color:var(--vx-text)]">{c.label}</p>
+                  <p className="mt-1 text-[15px] font-light text-[color:var(--vx-muted)]">{priceOf(i)}</p>
+                </div>
+              ))}
+            </div>
+            {COMPARE_GROUPS.map((g) => (
+              <div key={g.label} className="pt-9">
+                <p className="text-[15px] font-medium text-[color:var(--vx-text)]">{g.label}</p>
+                <ul className="mt-3">
+                  {g.rows.map((r) => (
+                    <li key={r.feature} className={cn(grid, "items-center py-2.5")}>
+                      <span className="text-[15px] font-light text-[color:var(--vx-muted)]">{r.feature}</span>
+                      {PLAN_COLS.map((c, i) => (
+                        <span key={c.key} className="flex items-center">
+                          <Cell value={r[c.key]} last={i === PLAN_COLS.length - 1} />
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="vx-label mt-10 max-w-[100ch] normal-case text-[color:var(--vx-quiet)]">
+          Annual plans are billed at ten months. An alert fires at 80% of the included volume, before you hit the wall.
+          Overage never switches itself on: you allow it, and you cap it.
+        </p>
+      </Container>
+    </section>
+  );
+}
+
+/* ── How much will you hand over? ────────────────────────────────────────── */
+
+const MIN = 5000;
+const MAX = 400000;
+/** Credits a full mission spends, the middle of the FAQ's 300 to 800. */
+const PER_MISSION = 500;
+
+const creditsAt = (t: number) => Math.round((MIN * Math.pow(MAX / MIN, t)) / 1000) * 1000;
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+function Sizer() {
+  const { plans } = usePlans();
+  const [t, setT] = useState(0.55);
+  const credits = creditsAt(t);
+  const tiers = useMemo(
+    () =>
+      plans.map((p) => ({
+        plan: p,
+        included: parseInt((p.features[0] ?? "").replace(/[^\d]/g, ""), 10) || 0,
+      })),
+    [plans],
+  );
+  const fit = tiers.find((x) => x.included >= credits);
+  const missions = Math.max(1, Math.round(credits / PER_MISSION));
+  return (
+    <section className="px-3 pb-24 sm:px-5 md:pb-32">
+      <div className="vx-dark vx-panel relative min-h-[560px] overflow-hidden bg-[color:var(--vx-page)]">
+        <SwarmField tone="dark" density={0.0012 + t * 0.0095} maxCount={12000} free={0.25} fit={{ x: 0.72, y: 0.5, w: 0.5, h: 0.8 }} className="[clip-path:inset(0_0_0_30%)]" />
+        <div className="relative flex min-h-[560px] flex-col justify-between px-7 py-12 sm:px-14 sm:py-[70px]">
+          <div>
+            <Label className="text-[color:var(--vx-quiet)]">Size your workspace</Label>
+            <h2 className="mt-5 max-w-[12ch] text-[clamp(36px,4vw,56px)] font-normal leading-[1.04] tracking-[-0.03em]">How much work will you hand over?</h2>
+          </div>
+          <div className="mt-14 max-w-[520px]">
+            <Label className="text-[color:var(--vx-quiet)]">Credits a month</Label>
+            <p className="mt-2 text-[clamp(56px,6vw,84px)] leading-none tracking-[-0.045em] tabular-nums">{fmt(credits)}</p>
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              value={Math.round(t * 1000)}
+              onChange={(e) => setT(Number(e.target.value) / 1000)}
+              aria-label="Credits a month"
+              className="vx-range mt-6 w-full"
+              style={{ ["--p" as string]: `${t * 100}%` }}
+            />
+            <div className="vx-label mt-2 flex justify-between text-[color:var(--vx-quiet)]">
+              <span>{fmt(MIN)}</span>
+              <span>{fmt(MAX)}</span>
+            </div>
+            <div className="mt-8 flex flex-wrap items-baseline gap-x-6 gap-y-2 border-t border-[color:var(--vx-line)] pt-6">
+              <p className="flex items-baseline gap-2">
+                <span className="text-[30px] tracking-[-0.03em]">{fit && fit.plan.price != null ? `€${fit.plan.price}` : "Custom"}</span>
+                <span className="vx-label text-[color:var(--vx-quiet)]">{fit && fit.plan.price != null ? `a month, ${fit.plan.name}` : "Enterprise"}</span>
+              </p>
+              <p className="vx-label normal-case text-[color:var(--vx-muted)]">
+                About <span className="text-[color:var(--vx-orange)]">{fmt(missions)}</span> full missions, at roughly {PER_MISSION} credits each
+              </p>
+            </div>
+            {!fit && (
+              <div className="mt-6">
+                <Btn to="/contact" variant="accent">Talk to us</Btn>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function PricingPage() {
-  useEffect(() => {
-    document.documentElement.classList.add("mkt-no-scrollbar", "amp-root", "hn-root");
-    return () => document.documentElement.classList.remove("mkt-no-scrollbar", "amp-root", "hn-root");
-  }, []);
-
+  const [yearly, setYearly] = useState(false);
   return (
-    <div
-      className="amplify hn min-h-screen"
-      /* Same two reasons as the landing page: `.amplify` would paint over the
-         tone canvas, and an `overflow-x-hidden` root kills sticky. */
-      style={{ backgroundColor: "transparent" }}
-    >
-      <LandingNav />
+    <VxPage>
+      <VxPageHero
+        chip="Pricing"
+        title="Pay for the work done, not for empty seats."
+        lead="Every plan runs the full runtime. Plans differ in how much work they include, how many collaborators they run and how long the record is kept."
+      />
 
-      <ToneCanvas initial="paper">
-        {/* ══ The claim ═══════════════════════════════════════════════════
-            Left-aligned, no collage, no framing grey line: this hero has a
-            working block directly underneath it, and a centred column over a
-            left-aligned table reads as two pages stapled together. */}
-        <ToneSection tone="paper">
-          <PaperHero
-            plain
-            tiles={[]}
-            label="Pricing"
-            frame={["One subscription for a fleet of Cloud collaborators"]}
-            claim="that does the work."
-            note={
-              <>
-                <Check className="h-3.5 w-3.5 text-[#0E0E0E]" weight="bold" />
-                <span className="font-mono text-[11.5px] uppercase tracking-[0.11em] underline decoration-black/30 underline-offset-[4px]">
-                  No per-seat tax on machine work
-                </span>
-              </>
-            }
+      <Sizer />
+
+      <section className="pb-6">
+        <Container>
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <Label>Plans</Label>
+            <YearlySwitch yearly={yearly} onChange={setYearly} />
+          </div>
+          <PricingPlans yearly={yearly} />
+        </Container>
+      </section>
+
+      <CompareTable yearly={yearly} onYearly={setYearly} />
+
+      <section className="pb-24 md:pb-32">
+        <Container>
+          <SplitHead
+            label="Add-ons"
+            title="Bought on top of any plan."
+            lead="Added or removed at any time and prorated to the day. None of them is required to run collaborators."
           />
-        </ToneSection>
-
-        {/* ══ The plans ═══════════════════════════════════════════════════ */}
-        <ToneSection tone="paper">
-          <div className="px-5 pb-24 sm:px-8 lg:px-12 sm:pb-28" style={{ color: INK }}>
-            <PricingPlans />
-          </div>
-        </ToneSection>
-
-        {/* ══ Add-ons ═════════════════════════════════════════════════════ */}
-        <ToneSection tone="paper">
-          <div className="px-5 pb-24 sm:px-8 lg:px-12 sm:pb-28" style={{ color: INK }}>
-            <Reveal>
-              <SectionTitle frame="bought on top of any plan" claim="Add-ons," flip />
-              <p className="mt-5 max-w-xl text-[15.5px] leading-[1.6] text-[#6E6E6E]">
-                Added or removed at any time, prorated to the day. None of them is required to run Cloud collaborators.
-              </p>
-            </Reveal>
-
-            <div className="mt-12 grid gap-5 md:grid-cols-3">
-              {ADDONS.map((a, i) => (
-                <Plate key={a.name} accent={a.accent} delay={i * 90}>
-                  <div className="flex h-full flex-col px-7 py-8">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <h3 className="text-[22px] font-semibold leading-none tracking-[-0.035em]">{a.name}</h3>
-                      {a.tag && (
-                        <span className="flex items-center gap-2 text-[13.5px] text-[#4A4A4A]">
-                          <span aria-hidden className="h-[7px] w-[7px]" style={{ background: PAPER_ACCENT }} />
-                          {a.tag}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-4 text-[14.5px] leading-[1.6] text-[#5A5A5A]">{a.body}</p>
-
-                    {/* Pushed to the foot of the card so three cards of unequal
-                        prose still line their prices up on one row. */}
-                    <div className="mt-auto pt-12">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-[26px] font-semibold leading-none tracking-[-0.045em]">
-                          {a.price}
-                        </span>
-                        <span className="text-[14px] text-[#6E6E6E]">{a.unit}</span>
-                      </div>
-                      <Link
-                        to="/contact"
-                        className="mt-4 inline-block text-[14px] underline decoration-black/25 underline-offset-[3px] hover:decoration-black/60"
-                      >
-                        Learn more
-                      </Link>
-                    </div>
-                  </div>
-                </Plate>
-              ))}
-            </div>
-          </div>
-        </ToneSection>
-
-        {/* ══ The comparison ══════════════════════════════════════════════ */}
-        <ToneSection tone="bone" id="compare">
-          <div className="px-5 py-24 sm:px-8 lg:px-12 sm:py-28" style={{ color: INK }}>
-            <Reveal>
-              <SectionTitle frame="Every line," claim="side by side" />
-            </Reveal>
-
-            <Reveal delay={100}>
-              {/* The table scrolls inside its own box: a marketing page must
-                  never scroll horizontally as a whole. */}
-              <div
-                className="mt-12 overflow-x-auto rounded-[24px] border bg-white"
-                style={{ borderColor: "rgba(20,20,20,0.13)" }}
-              >
-                <table className="w-full min-w-[820px] text-[13.5px]">
-                  <thead
-                    className="font-mono text-[11px] uppercase tracking-[0.11em] text-black/45"
-                    style={{ background: "rgba(20,20,20,0.03)" }}
-                  >
-                    <tr>
-                      <th className="px-4 py-3.5 text-left font-normal">Feature</th>
-                      <th className="px-4 py-3.5 text-center font-normal">Individual</th>
-                      <th className="px-4 py-3.5 text-center font-normal" style={{ color: PAPER_ACCENT }}>
-                        Pro
-                      </th>
-                      <th className="px-4 py-3.5 text-center font-normal">Agencies</th>
-                      <th className="px-4 py-3.5 text-center font-normal">Enterprise</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {COMPARE_GROUPS.map((g) => (
-                      <Fragment key={g.label}>
-                        <tr style={{ background: "rgba(20,20,20,0.03)" }}>
-                          <td
-                            colSpan={5}
-                            className="border-t px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.11em] text-black/45"
-                            style={{ borderColor: "rgba(20,20,20,0.08)" }}
-                          >
-                            {g.label}
-                          </td>
-                        </tr>
-                        {g.rows.map((r) => (
-                          <tr
-                            key={r.feature}
-                            className="border-t transition-colors hover:bg-black/[0.02]"
-                            style={{ borderColor: "rgba(20,20,20,0.07)" }}
-                          >
-                            <td className="px-4 py-3.5 text-black/75">{r.feature}</td>
-                            <MatrixCell value={r.individual} />
-                            <MatrixCell value={r.pro} highlight />
-                            <MatrixCell value={r.agencies} />
-                            <MatrixCell value={r.ent} />
-                          </tr>
-                        ))}
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Reveal>
-          </div>
-        </ToneSection>
-
-        {/* ══ Get an estimate ═════════════════════════════════════════════ */}
-        <ToneSection tone="paper">
-          <div className="px-5 py-24 sm:px-8 lg:px-12 sm:py-28" style={{ color: INK }}>
-            <Reveal>
-              <SectionTitle frame="Get an estimate" claim="based on your own numbers" />
-            </Reveal>
-
-            <div className="mt-12 grid gap-5 lg:grid-cols-2">
-              <Plate accent delay={80}>
-                <div className="px-8 py-10">
-                  <h3 className="max-w-[16ch] text-balance text-[26px] font-semibold leading-[1.15] tracking-[-0.045em] sm:text-[32px]">
-                    Find the right plan for your team
-                  </h3>
-                  <p className="mt-5 max-w-[46ch] text-[15px] leading-[1.6] text-[#5A5A5A]">
-                    An estimated monthly cost from your team size, the number of services you run and the
-                    volume of collaborator work you expect.
-                  </p>
-                  <Link
-                    to="/contact"
-                    className="mt-8 inline-block text-[15px] underline decoration-black/30 underline-offset-[4px] hover:decoration-black/60"
-                  >
-                    Calculate costs
-                  </Link>
-                </div>
-              </Plate>
-
-              <Plate delay={160}>
-                <div className="px-8 py-10">
-                  <h3 className="max-w-[16ch] text-balance text-[26px] font-semibold leading-[1.15] tracking-[-0.045em] sm:text-[32px]">
-                    See what the work costs you today
-                  </h3>
-                  <p className="mt-5 max-w-[46ch] text-[15px] leading-[1.6] text-[#5A5A5A]">
-                    The same processes priced as human hours, so the comparison lands against your current
-                    bill rather than against zero.
-                  </p>
-                  <Link
-                    to="/contact"
-                    className="mt-8 inline-block text-[15px] underline decoration-black/30 underline-offset-[4px] hover:decoration-black/60"
-                  >
-                    Calculate savings
-                  </Link>
-                </div>
-              </Plate>
-            </div>
-          </div>
-        </ToneSection>
-
-        {/* ══ The guarantees ══════════════════════════════════════════════ */}
-        <ToneSection tone="paper">
-          <div className="px-5 pb-24 sm:px-8 lg:px-12 sm:pb-28" style={{ color: INK }}>
-            <div
-              className="grid gap-9 border-t pt-12 sm:grid-cols-3"
-              style={{ borderColor: "rgba(0,0,0,0.12)" }}
-            >
-              {GUARANTEES.map((it, i) => {
-                const I = it.icon;
-                return (
-                  <Reveal key={it.t} delay={i * 90}>
-                    <I className="h-5 w-5" style={{ color: PAPER_ACCENT }} />
-                    <h3 className="mt-5 text-[16.5px] font-medium leading-snug tracking-[-0.015em] text-[#0E0E0E]">
-                      {it.t}
-                    </h3>
-                    <p className="mt-3.5 text-[14px] leading-[1.6] text-[#6E6E6E]">{it.b}</p>
-                  </Reveal>
-                );
-              })}
-            </div>
-          </div>
-        </ToneSection>
-
-        {/* ══ FAQ — billing only; the rest lives on /faq ══════════════════ */}
-        <ToneSection tone="paper">
-          <div className="px-5 pb-24 sm:px-8 lg:px-12 sm:pb-28" style={{ color: INK }}>
-            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-              <Reveal>
-                <SectionTitle frame="What people ask" claim="about the bill" />
-                <p className="mt-6 max-w-sm text-[15px] leading-[1.6] text-[#6E6E6E]">
-                  Six questions on billing. Security, governance and the platform have their own page.
+          <div className="mt-12 grid gap-3 md:grid-cols-3">
+            {ADDONS.map((a) => (
+              <div key={a.name} data-rise className="flex flex-col rounded-[20px] border border-[color:var(--vx-line)] bg-[color:var(--vx-card)] p-6">
+                <Label>{a.tag}</Label>
+                <h3 className="mt-3 text-[26px] tracking-[-0.025em]">{a.name}</h3>
+                <p className="mt-3 text-[14.5px] leading-[1.5] text-[color:var(--vx-muted)]">{a.body}</p>
+                <p className="mt-auto flex items-baseline gap-2 pt-8">
+                  <span className="text-[32px] leading-none tracking-[-0.03em]">{a.price}</span>
+                  <span className="vx-label text-[color:var(--vx-quiet)]">{a.unit}</span>
                 </p>
-                <Link to="/faq" className="group mt-8 inline-flex items-center gap-2 text-[14px] text-[#0E0E0E]">
-                  <span className="underline decoration-black/25 underline-offset-[3px] group-hover:decoration-black/60">
-                    All questions, not just pricing
-                  </span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </Reveal>
-
-              <Reveal delay={100}>
-                <div className="border-t" style={{ borderColor: "rgba(0,0,0,0.12)" }}>
-                  {PRICING_FAQ.map((f, i) => (
-                    <details
-                      key={f.q}
-                      open={i === 0}
-                      className="group border-b"
-                      style={{ borderColor: "rgba(0,0,0,0.12)" }}
-                    >
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-[16.5px] leading-snug tracking-[-0.015em] text-[#0E0E0E] sm:text-[17.5px]">
-                        {f.q}
-                        <span className="ml-4 shrink-0 text-black/35 transition-transform group-open:rotate-45">
-                          +
-                        </span>
-                      </summary>
-                      <p className="max-w-[62ch] pb-7 pr-8 text-[14.5px] leading-[1.65] text-[#6E6E6E]">
-                        {f.a}
-                      </p>
-                    </details>
-                  ))}
-                </div>
-              </Reveal>
-            </div>
+              </div>
+            ))}
           </div>
-        </ToneSection>
+        </Container>
+      </section>
 
-        <LandingClose />
-
-        <ToneSection tone="paper">
-          <LandingFooter band="transparent" />
-        </ToneSection>
-      </ToneCanvas>
-    </div>
+      <VxFaq title="Before you ask." items={PRICING_FAQ} />
+    </VxPage>
   );
 }

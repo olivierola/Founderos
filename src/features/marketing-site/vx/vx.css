@@ -1,0 +1,653 @@
+/* ══ The register ═════════════════════════════════════════════════════════════
+   Copied from swarm-ai.framer.website (10/12/2026) at the user's word
+   ("copie plutôt ce site, ces animations, ces effets de particules, ces
+   couleurs"), measured off the page at 1440:
+
+     day          ground #f5f6f8, soft surfaces #e9eaee / #f1f2f6, ink
+                  #0b0c13, second ink #5e616e, quiet #9799a8;
+     night        the same page on #07080d, near-white text #f1f2f6;
+     dark panels  #0b0c13 with cards #15161f, in either mode;
+     particles    ink (or white) strokes and a ramp orange #ff9a1f → coral
+                  #ff5a3c → pink #ff2e63 → magenta #c23bdc → violet #3a2bff;
+     type         Funnel Display 400–500 at −3 % for titles, Funnel Sans for
+                  text, Geist Mono 12px for labels;
+     shapes       pills everywhere, 18px cards, 44px panels.
+
+   Only the layout, the palette, the motion and the shapes are theirs: the
+   copy, the logo and the pictures stay ours.
+
+   Everything is scoped to `.vx`, and every colour goes through a variable,
+   so one component reads right by day, by night and inside a dark panel. */
+
+.vx {
+  --vx-page: #f5f6f8;
+  --vx-band: #f1f2f6;
+  --vx-soft: #e9eaee;
+  --vx-pale: #f1f2f6;
+  --vx-card: #ffffff;
+  --vx-raised: #f1f2f6;
+  --vx-ink: #0b0c13;
+  --vx-deep: #0b0c13;
+  --vx-text: #0b0c13;
+  --vx-muted: #5e616e;
+  --vx-quiet: #8b8e9c;
+  --vx-ghost: rgba(11, 12, 19, 0.18);
+  --vx-line: rgba(11, 12, 19, 0.09);
+  --vx-line-2: rgba(11, 12, 19, 0.16);
+  --vx-fill: rgba(11, 12, 19, 0.035);
+  --vx-fill-2: rgba(11, 12, 19, 0.07);
+  --vx-fill-3: rgba(11, 12, 19, 0.16);
+  --vx-inv: #0b0c13;
+  --vx-on-inv: #f5f6f8;
+
+  --vx-orange: #ff9a1f;
+  --vx-coral: #ff5a3c;
+  --vx-pink: #ff2e63;
+  --vx-magenta: #c23bdc;
+  --vx-violet: #3a2bff;
+  --vx-ramp: linear-gradient(90deg, #ff9a1f 0%, #ff5a3c 28%, #ff2e63 50%, #c23bdc 74%, #3a2bff 100%);
+  --vx-hot: #ff2e63;
+  --vx-hot-ink: #e0144c;
+  --vx-hot-pale: rgba(255, 46, 99, 0.08);
+  --vx-brand: #3a2bff;
+  --vx-go: #12a46b;
+  --vx-accent: #ff2e63;
+
+  --vx-r-panel: 44px;
+  --vx-r-card: 18px;
+  --vx-r-sm: 11px;
+  --vx-r-pill: 999px;
+
+  --vx-display-font: "Funnel Display", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --vx-font: "Funnel Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --vx-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  background-color: var(--vx-page);
+  color: var(--vx-text);
+  font-family: var(--vx-font);
+  font-weight: 400;
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+/* Night: the toggle in the bar. */
+html.vx-night .vx {
+  --vx-page: #07080d;
+  --vx-band: #0b0c13;
+  --vx-soft: #15161f;
+  --vx-pale: #0f1017;
+  --vx-card: #0f1017;
+  --vx-raised: #15161f;
+  --vx-text: #f1f2f6;
+  --vx-muted: #9799a8;
+  --vx-quiet: #6c6f7d;
+  --vx-ghost: rgba(241, 242, 246, 0.18);
+  --vx-line: rgba(241, 242, 246, 0.08);
+  --vx-line-2: rgba(241, 242, 246, 0.16);
+  --vx-fill: rgba(255, 255, 255, 0.035);
+  --vx-fill-2: rgba(255, 255, 255, 0.07);
+  --vx-fill-3: rgba(255, 255, 255, 0.18);
+  --vx-inv: #f1f2f6;
+  --vx-on-inv: #0b0c13;
+  --vx-hot-ink: #ff5c86;
+  --vx-brand: #9d93ff;
+  --vx-go: #3ddc97;
+  color-scheme: dark;
+}
+
+/* The dark panels and cards, dark in either mode. */
+.vx .vx-dark,
+.vx .vx-card-brand,
+.vx .vx-card-accent,
+.vx .vx-card-deep,
+.vx .vx-panel-brand,
+.vx .vx-panel-deep {
+  --vx-page: #0b0c13;
+  --vx-band: #0b0c13;
+  --vx-soft: #15161f;
+  --vx-pale: #15161f;
+  --vx-card: #15161f;
+  --vx-raised: #1c1d28;
+  --vx-text: #f1f2f6;
+  --vx-muted: #9799a8;
+  --vx-quiet: #6c6f7d;
+  --vx-ghost: rgba(241, 242, 246, 0.2);
+  --vx-line: rgba(255, 255, 255, 0.08);
+  --vx-line-2: rgba(255, 255, 255, 0.16);
+  --vx-fill: rgba(255, 255, 255, 0.04);
+  --vx-fill-2: rgba(255, 255, 255, 0.08);
+  --vx-fill-3: rgba(255, 255, 255, 0.2);
+  --vx-inv: #f1f2f6;
+  --vx-on-inv: #0b0c13;
+  --vx-hot-ink: #ff5c86;
+  --vx-brand: #9d93ff;
+  --vx-go: #3ddc97;
+  color: var(--vx-text);
+}
+
+html.vx-root,
+html.vx-root body {
+  background-color: #f5f6f8;
+}
+html.vx-root.vx-night,
+html.vx-root.vx-night body {
+  background-color: #07080d;
+}
+
+.vx ::selection {
+  background: rgba(255, 46, 99, 0.22);
+}
+
+/* ── Fills that carry their own ink ─────────────────────────────────────── */
+.vx .vx-fill-inv {
+  background: var(--vx-inv);
+  color: var(--vx-on-inv);
+  --vx-text: var(--vx-on-inv);
+}
+.vx .vx-fill-hot {
+  background: var(--vx-hot);
+  color: #ffffff;
+  --vx-text: #ffffff;
+}
+.vx .vx-fill-brand {
+  background: var(--vx-violet);
+  color: #ffffff;
+  --vx-text: #ffffff;
+}
+
+/* The ramp, set in type: the lit phrase of a title. */
+.vx .vx-lit {
+  background: var(--vx-ramp);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Type ──────────────────────────────────────────────────────────────────
+   Display titles in Funnel Display, tight; text in Funnel Sans. */
+.vx :is(h1, h2, h3, h4, .vx-display, .vx-display-s, .vx-h2, .vx-h3, .vx-h4, .vx-giant) {
+  font-family: var(--vx-display-font);
+}
+.vx .vx-giant {
+  font-weight: 700;
+  line-height: 0.76;
+  letter-spacing: -0.05em;
+}
+.vx .vx-display {
+  font-size: clamp(40px, 4.4vw, 64px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.vx .vx-display-s {
+  font-size: clamp(34px, 3.4vw, 52px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+.vx .vx-h2 {
+  font-size: clamp(34px, 4.3vw, 62px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.vx .vx-h3 {
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.vx .vx-h4 {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.vx .vx-lead {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--vx-muted);
+}
+.vx .vx-body {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--vx-muted);
+}
+.vx .vx-body-s {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--vx-muted);
+}
+.vx .vx-label {
+  font-family: var(--vx-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.vx .vx-mono {
+  font-family: var(--vx-mono);
+}
+
+/* ── The eyebrow ────────────────────────────────────────────────────────────
+   The reference heads a block with a mono line ("Run 4821, live"); ours
+   starts with the pink dot of its "Press to scatter" pill. */
+.vx .vx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--vx-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--vx-muted);
+}
+.vx .vx-chip::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--vx-hot);
+}
+.vx .vx-chip-dot {
+  display: none;
+}
+.vx .vx-chip-lavender::before {
+  background: var(--vx-violet);
+}
+.vx .vx-chip-teal::before {
+  background: var(--vx-orange);
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────────
+   Pills, no chevron: the ink one for the action (white on a dark ground),
+   an outlined one for the second, a bare one beside them. */
+.vx :where(.vx-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vx .vx-btn {
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: var(--vx-r-pill);
+  font-family: var(--vx-font);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+.vx .vx-btn:active {
+  transform: scale(0.98);
+}
+.vx .vx-btn-disc {
+  display: none;
+}
+
+.vx .vx-btn-accent {
+  background: var(--vx-inv);
+  color: var(--vx-on-inv);
+}
+.vx .vx-btn-accent:hover {
+  opacity: 0.86;
+}
+
+.vx .vx-btn-white {
+  background: var(--vx-fill);
+  color: var(--vx-text);
+  box-shadow: inset 0 0 0 1px var(--vx-line-2);
+}
+.vx .vx-btn-white:hover {
+  background: var(--vx-fill-2);
+}
+
+.vx .vx-btn-ink {
+  background: transparent;
+  color: var(--vx-text);
+  padding: 0 14px;
+}
+.vx .vx-btn-ink:hover {
+  background: var(--vx-fill-2);
+}
+
+.vx .vx-btn:focus-visible,
+.vx .vx-link:focus-visible {
+  outline: 2px solid var(--vx-violet);
+  outline-offset: 3px;
+}
+
+/* ── The opening's question: a solid box in front of the name ─────────────── */
+.vx .vx-ask {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 14px 14px 24px;
+  border-radius: var(--vx-r-card);
+  background: var(--vx-card);
+  box-shadow: inset 0 0 0 1px var(--vx-line-2);
+  transition: box-shadow 0.2s ease;
+}
+.vx .vx-ask:hover {
+  box-shadow: inset 0 0 0 1px var(--vx-ghost);
+}
+.vx .vx-ask:focus-within {
+  box-shadow: inset 0 0 0 1px var(--vx-ghost), 0 0 0 4px var(--vx-fill-2);
+}
+.vx .vx-ask-field {
+  position: relative;
+  padding-right: 10px;
+}
+.vx .vx-ask-input {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--vx-text);
+  font-family: var(--vx-font);
+  font-size: 19px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.vx .vx-ask-hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  color: var(--vx-quiet);
+  font-size: 19px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  animation: vx-ask-in 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes vx-ask-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.vx .vx-ask-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.vx .vx-ask-go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--vx-r-pill);
+  background: var(--vx-inv);
+  color: var(--vx-on-inv);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.vx .vx-ask-go:hover {
+  opacity: 0.86;
+}
+.vx .vx-ask-go:active {
+  transform: scale(0.95);
+}
+.vx .vx-ask-go:focus-visible {
+  outline: 2px solid var(--vx-violet);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx .vx-ask-hint { animation: none; }
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────────── */
+.vx .vx-card {
+  background: var(--vx-card);
+  border: 1px solid var(--vx-line);
+  border-radius: var(--vx-r-card);
+  transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s ease;
+}
+.vx a:hover > .vx-card,
+.vx button:hover > .vx-card,
+.vx .vx-card-lift:hover {
+  border-color: var(--vx-line-2);
+  transform: translateY(-2px);
+}
+
+.vx .vx-sheet {
+  border: 1px solid var(--vx-line);
+  border-radius: var(--vx-r-sm);
+  background: var(--vx-page);
+  overflow: hidden;
+}
+.vx .vx-sheet > * + * {
+  border-top: 1px solid var(--vx-line);
+}
+
+.vx .vx-ghost {
+  position: absolute;
+  right: 14px;
+  bottom: -26px;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--vx-display-font);
+  font-weight: 500;
+  font-size: 110px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--vx-fill-2);
+}
+.vx .vx-card-soft {
+  background: var(--vx-soft);
+  border: 1px solid transparent;
+  border-radius: var(--vx-r-card);
+}
+.vx .vx-card-brand,
+.vx .vx-card-accent,
+.vx .vx-card-deep {
+  background: var(--vx-page);
+  border: 1px solid var(--vx-line);
+  border-radius: var(--vx-r-card);
+}
+.vx .vx-card-light {
+  background: var(--vx-card);
+  border: 1px solid var(--vx-line);
+  border-radius: var(--vx-r-card);
+}
+/* The accent card wears the ramp as a hairline along its top. */
+.vx .vx-card-accent {
+  position: relative;
+  overflow: hidden;
+}
+.vx .vx-card-accent::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--vx-ramp);
+}
+
+/* The round an icon sits in, like the reference's row of agents. */
+.vx .vx-tile {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--vx-soft);
+  color: var(--vx-text);
+}
+
+/* ── The boxes that carry a whole section ──────────────────────────────────── */
+.vx .vx-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--vx-r-panel);
+}
+.vx .vx-panel-brand,
+.vx .vx-panel-deep {
+  background: var(--vx-page);
+}
+.vx .vx-panel-pale {
+  background: var(--vx-soft);
+}
+
+.vx .vx-dots {
+  background-image: radial-gradient(var(--vx-fill-3) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.vx .vx-grid {
+  background-image:
+    linear-gradient(to right, var(--vx-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--vx-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ── Links ───────────────────────────────────────────────────────────────── */
+.vx .vx-link {
+  color: var(--vx-muted);
+  transition: color 0.2s ease;
+}
+.vx .vx-link:hover {
+  color: var(--vx-text);
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────────── */
+@keyframes vx-enter {
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: none; }
+}
+.vx [data-enter] {
+  opacity: 0;
+  animation: vx-enter 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.vx [data-rise] {
+  opacity: 0;
+  translate: 0 26px;
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.vx [data-rise].is-in {
+  opacity: 1;
+  translate: none;
+}
+
+@keyframes vx-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.vx .vx-marquee {
+  animation: vx-marquee 48s linear infinite;
+}
+
+/* The row of agent rounds, rising and falling like a wave. */
+@keyframes vx-bob {
+  0%, 100% { translate: 0 -26px; }
+  50% { translate: 0 26px; }
+}
+.vx .vx-bob {
+  animation: vx-bob 5.2s ease-in-out infinite;
+}
+
+/* A word of the statement, lit as the page scrolls past. */
+.vx .vx-word {
+  transition: color 0.35s ease;
+  color: var(--vx-ghost);
+}
+.vx .vx-word.is-lit {
+  color: var(--vx-text);
+}
+
+/* The live dot. */
+@keyframes vx-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.vx .vx-pulse {
+  animation: vx-pulse 1.6s ease-in-out infinite;
+}
+
+/* A mono cursor after a typed line. */
+@keyframes vx-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.vx .vx-caret {
+  animation: vx-caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx [data-enter] { opacity: 1; animation: none; }
+  .vx [data-rise] { opacity: 1; translate: none; transition: none; }
+  .vx .vx-marquee,
+  .vx .vx-bob,
+  .vx .vx-pulse,
+  .vx .vx-caret { animation: none; }
+  .vx .vx-word { color: var(--vx-text); }
+}
+
+/* The cards of the run panel, drifting a few pixels. */
+@keyframes vx-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx [style*="vx-float"] { animation: none !important; }
+}
+
+/* The reference's slider: a hairline track, filled up to the thumb, and a
+   white thumb ringed in the ramp's orange. */
+.vx .vx-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.vx .vx-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--vx-text) var(--p, 50%), var(--vx-fill-3) var(--p, 50%));
+}
+.vx .vx-range::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--vx-text) var(--p, 50%), var(--vx-fill-3) var(--p, 50%));
+}
+.vx .vx-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f1f2f6;
+  border: 3px solid var(--vx-orange);
+}
+.vx .vx-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #f1f2f6;
+  border: 3px solid var(--vx-orange);
+}
+.vx .vx-range:focus-visible {
+  outline: 2px solid var(--vx-brand);
+  outline-offset: 4px;
+}
+
+/* At night a dark panel sits on a ground almost as dark as itself: a
+   hairline keeps its edge, as the reference's panels keep theirs by day. */
+html.vx-night .vx .vx-panel.vx-dark,
+html.vx-night .vx .vx-dark.rounded-\[22px\],
+html.vx-night .vx .vx-dark.rounded-\[16px\] {
+  box-shadow: inset 0 0 0 1px rgba(241, 242, 246, 0.07);
+}

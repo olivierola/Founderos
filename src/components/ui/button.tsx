@@ -4,25 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  // La pilule, comme sur le site (registre Hunar, 04/10/2026) : bouton plein
-  // bleu à texte blanc, plus sombre au survol, arrondi léger (8 px), graisse
-  // medium et interlettrage serré comme les boutons du site. Les champs
-  // gardent le rayon de l'interface (--radius).
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium tracking-[-0.02em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+  // La pilule du registre Swarm (10/12/2026), comme sur le site : pleine à
+  // l'encre en clair (blanche en sombre), contour fin pour la seconde, pas de
+  // dégradé coloré. Les champs gardent le rayon de l'interface (--radius).
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium tracking-[-0.005em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-teal-accent",
+        // --rainbow porte l'encre de la pilule (10/12/2026) ; le survol l'adoucit.
+        default: "bg-primary bg-[image:var(--rainbow)] text-primary-foreground hover:opacity-90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-border bg-transparent hover:bg-accent hover:text-accent-foreground",
+        outline: "border border-foreground/15 bg-transparent hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-3.5 py-1.5",
-        sm: "h-8 px-3 text-[13px]",
-        lg: "h-10 px-5",
+        default: "h-9 px-4 py-1.5",
+        sm: "h-8 px-3.5 text-[13px]",
+        lg: "h-11 px-6",
         icon: "h-9 w-9",
       },
     },

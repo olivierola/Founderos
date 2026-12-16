@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { HeaderSwarm, HEADER_SWARM } from "@/components/PageHeader";
 import {
   CircleNotchIcon as Loader2,
   FloppyDiskIcon as Save,
@@ -97,7 +98,7 @@ Ce que tu refuses : promettre à la place de quelqu'un d'autre. Écris le caract
     label: "Préférences",
     fileName: "preferences.md",
     icon: Sparkles,
-    blurb: () => "Comment votre équipe aime les choses. Une préférence par ligne, le collaborateur en ajoute lui-même quand vous en exprimez une.",
+    blurb: () => "Comment votre équipe aime les choses. Une préférence par ligne, l'agent en ajoute lui-même quand vous en exprimez une.",
     soft: 12000,
     placeholder: `- [langue] Répondre en français, même sur une demande en anglais.
 - [format] Les rapports font 2 pages maximum, avec un encadré de conclusion.
@@ -265,7 +266,8 @@ export function InstructionsEditor({ agent }: { agent: InternalAgent }) {
       {switcher}
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 pb-3">
+      <div className={`${HEADER_SWARM} flex items-start justify-between gap-4 pb-3`}>
+        <HeaderSwarm />
         <div className="min-w-0">
           <h2 className="text-base font-semibold">{spec.label}</h2>
           <p className="text-xs text-muted-foreground">{spec.blurb(agent.name)}</p>

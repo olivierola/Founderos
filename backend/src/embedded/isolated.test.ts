@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { localStore, parseJournal } from "./local-store.ts";
 import { startLocalServer } from "./local-server.ts";
 
-const agent = { id: "agent-1", name: "Agent ERP", workspace_id: "ws", project_id: "pj", harness: "opencode" as const };
+const agent = { id: "agent-1", name: "Agent ERP", workspace_id: "ws", project_id: "pj", harness: "claude-sdk" as const };
 
 describe("mode isolé : le magasin local", () => {
   let dir: string;

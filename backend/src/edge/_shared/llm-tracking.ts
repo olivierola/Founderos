@@ -20,7 +20,7 @@ import { upstreamKind } from "./llm-upstream.ts";
  * le nomme. Jusqu'au 24/11/2026 elle notait « deepseek/gpt-5.6-terra » pour un
  * appel servi par Azure, et « deepseek/…:free » pour OpenRouter.
  */
-const ROUTED = new Set(["deepseek", "groq", "openai", "founderos", "opencode"]);
+const ROUTED = new Set(["deepseek", "groq", "openai", "founderos", "opencode", "claude-sdk"]);
 
 /** Le fournisseur qui a réellement servi un appel. */
 export function servedBy(provider: string): string {
@@ -37,7 +37,8 @@ export interface LogLlmUsageInput {
   model: string;
   task?: string;
   feature?: string;
-  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  /** cached_tokens : la part de l'entrée lue dans le cache du fournisseur (facturée un dixième). */
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number; cached_tokens?: number };
   /** Self-hosted / company-registered model (no public rate) → custom estimate. */
   custom?: boolean;
   /**
@@ -59,7 +60,7 @@ export async function logLlmUsage(input: LogLlmUsageInput): Promise<void> {
     const prompt = input.usage?.prompt_tokens ?? 0;
     const completion = input.usage?.completion_tokens ?? 0;
     const total = input.usage?.total_tokens ?? prompt + completion;
-    const cost = estimateCostCents(input.model, prompt, completion, { custom: input.custom });
+    const cost = estimateCostCents(input.model, prompt, completion, { custom: input.custom, cachedTokens: input.usage?.cached_tokens });
     const admin = createServiceClient();
     await admin.from("llm_usage").insert({
       workspace_id: input.workspace_id ?? null,

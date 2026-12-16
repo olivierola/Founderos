@@ -1,0 +1,15 @@
+# La CI dans Gitea Actions (même syntaxe que GitHub Actions). Cyberlogie
+# exécute aussi ces étapes lui-même (cyber.yaml → ci) quand aucun runner n'est branché.
+name: ci
+on: [push, pull_request]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

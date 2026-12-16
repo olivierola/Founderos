@@ -1,60 +1,46 @@
-// Les tours d'un agent sur le harnais OpenCode : le pendant de runChat et de
+// Les tours d'un agent sur le Claude Agent SDK : le pendant de runChat et de
 // runMission de l'ancien moteur, avec le même contrat pour le front.
 //
 // Un tour de chat (startChatTurn) :
 //   - Le message de la personne est déjà enregistré dans internal_agent_messages ;
 //     on le lit, on ne le reçoit pas.
-//   - Réponse : { ok, run_id, queued } — le front suit le run (timeline) et
+//   - Réponse : { ok, run_id, queued } : le front suit le run (timeline) et
 //     attend le message de l'agent, comme avant.
 //   - Un message envoyé pendant un tour en cours n'ouvre pas de second run : il
-//     entre dans la session en `steer` (pris en compte à la prochaine étape) et
+//     entre dans la session, et l'agent le traite juste après ce qu'il fait ;
 //     la réponse est { ok, run_id, injected }.
 //   - Si l'agent attend une réponse à SA question (outil question), le message
-//     est cette réponse : le formulaire est rempli et le même run reprend.
+//     est cette réponse : la session reprend dans le même run.
 //
-// Une conversation garde UNE session OpenCode. La première fois, la session est
-// amorcée avec les derniers échanges de la conversation.
+// Une conversation garde UNE session du SDK (son identifiant dans
+// opencode_session_id, nom historique de la colonne), reprise à chaque tour.
+// La première fois, ou quand la session n'existe plus (ancienne session
+// OpenCode, disque effacé), elle est amorcée avec les derniers échanges.
 //
 // Un tour hors conversation (startTaskRun : mission, salle, workflow, message
 // d'un collègue) a sa propre session, le run déjà créé par l'appelant au besoin.
+//
+// Le contexte du run (<run_context>) et le bilan de l'agent ouvrent le message
+// du run : le prompt système reste identique d'un tour à l'autre (cache).
 
-import { AGENT_ID, PROVIDER_ID, modelForRoute, profileModels, type AgentProfile } from "./agent-profile.ts";
-import type { AgentState } from "./agent-plugin.ts";
+import { randomUUID } from "node:crypto";
+import {
+  loadAgent, openAgentSession, plainAgent, plainState,
+  type AgentState, type AgentSupport, type LoadedAgent,
+} from "./agent-session.ts";
 import type { Bridge } from "./bridge.ts";
+import { isSdkSessionId, sessionExists } from "./engine.ts";
 import type { Harness } from "./host.ts";
-import type { HarnessAgent, HarnessStore, RunKind } from "./store.ts";
+import type { BoundRun, HarnessAgent, HarnessStore, RunKind } from "./store.ts";
 
-/** Les agents FounderOS dans OpenCode. Absent : l'agent par défaut d'OpenCode
- *  et le modèle de la configuration (tests du pont). */
-export interface AgentSupport {
-  state: AgentState;
-  load: (agentId: string) => Promise<AgentProfile>;
-  choose: (
-    profile: AgentProfile, text: string, opts: { composer?: string | null; contextChars?: number },
-  ) => Promise<{ model: string; tier: string; need: string | null }>;
-}
+export type { AgentSupport } from "./agent-session.ts";
 
 export interface ChatDeps {
   harness: Harness;
   store: HarnessStore;
   bridge: Bridge;
+  /** Les agents FounderOS ; absent : un agent simple sur la connexion de la plateforme (tests du pont). */
   agents?: AgentSupport;
-}
-
-/** Le profil à jour de l'agent, et le modèle de ce tour (déclaré à l'instance au besoin). */
-async function prepareAgent(agents: AgentSupport, agentId: string, text: string, composer: string | null | undefined, contextChars: number) {
-  const control = agents.state.controls.get(agentId);
-  const profile = control ? await control.refresh() : await agents.load(agentId);
-  const choice = await agents.choose(profile, text, { composer, contextChars });
-  const declared = profileModels(profile).some((m) => m.id === choice.model)
-    || (agents.state.extraModels.get(agentId)?.has(choice.model) ?? false);
-  if (!declared) {
-    const set = agents.state.extraModels.get(agentId) ?? new Set<string>();
-    set.add(choice.model);
-    agents.state.extraModels.set(agentId, set);
-    await control?.refresh();
-  }
-  return { profile, choice };
 }
 
 export interface ChatTurn {
@@ -67,14 +53,14 @@ export interface ChatTurn {
 
 /** Ce qu'un appelant ajoute à un tour : le contexte du run, son état métier, la personne qui le pilote. */
 export interface TurnExtras {
-  /** Le bloc <run_context> du run (mémoire, skills, mode…), ajouté au prompt de chaque requête. */
+  /** Le bloc <run_context> du run (mémoire, skills, mode…), en tête du message qui ouvre le run. */
   runContext?: string;
   /** L'état métier du run (run_meta). */
   meta?: Record<string, unknown>;
   actingUserId?: string | null;
 }
 
-/** « fournisseur/modèle » → référence OpenCode ; null pour un alias (« @heavy ») ou une valeur vide. */
+/** « fournisseur/modèle » → ses deux parties ; null pour un alias (« @heavy ») ou une valeur vide. */
 export function parseModelRef(value: string | null | undefined): { providerID: string; id: string } | null {
   const v = String(value ?? "").trim();
   if (!v || v.startsWith("@")) return null;
@@ -111,82 +97,108 @@ export function formAnswer(fields: Array<{ key: string; options?: string[]; mult
   return { [f.key]: t };
 }
 
+/** Le message qui ouvre un run : son contexte, le bilan de l'agent, puis la demande. */
+export function withRunContext(text: string, runContext?: string | null, runNotes?: string | null): string {
+  const head = [runContext ?? "", runNotes ?? ""].filter((x) => x.trim()).join("\n\n");
+  return head ? `${head}\n\n${text}` : text;
+}
+
+/** L'état et l'agent d'un tour : l'agent FounderOS à jour, ou l'agent simple. */
+async function agentOf(deps: ChatDeps, agentId: string, composer?: string | null): Promise<{ agent: LoadedAgent; state: AgentState }> {
+  if (deps.agents) return { agent: await loadAgent(deps.agents, agentId), state: deps.agents.state };
+  const model = composer && !composer.startsWith("@") ? composer : null;
+  return { agent: await plainAgent(model), state: plainState };
+}
+
+/** Le modèle de ce tour (palier, critère, AgentPilot, ou le choix du composer), posé sur la session. */
+async function chooseModel(deps: ChatDeps, agent: LoadedAgent, state: AgentState, sessionId: string, text: string, composer: string | null | undefined, contextChars: number) {
+  if (!deps.agents) return null;
+  const choice = await deps.agents.choose(agent.profile, text, { composer, contextChars });
+  state.turnModels.set(sessionId, choice.model);
+  while (state.turnModels.size > 1024) state.turnModels.delete(state.turnModels.keys().next().value as string);
+  return choice;
+}
+
+const engineLine = (c: { model: string; tier: string; need: string | null } | null, kind?: string) =>
+  `Claude Agent SDK${kind ? ` · ${kind}` : ""}${c ? ` · modèle ${c.model} · palier ${c.tier}${c.need ? ` · critère ${c.need}` : ""}` : ""}.`;
+
+/** Une session reprenable : écrite sur disque par le SDK. */
+const resumable = async (harness: Harness, id: string | null | undefined): Promise<boolean> =>
+  !!id && isSdkSessionId(id) && (harness.sessions.has(id) || await sessionExists(harness.engine.configDir, id));
+
 export async function startChatTurn(
   deps: ChatDeps,
   input: { agent: HarnessAgent; conversationId: string; model?: string | null; runId?: string | null } & TurnExtras,
 ): Promise<ChatTurn> {
   const { harness, store, bridge } = deps;
-  const opencode = harness.opencode;
   const history = await store.recentMessages(input.conversationId, 13);
   const lastUserIndex = history.map((m) => m.role).lastIndexOf("user");
   const text = lastUserIndex >= 0 ? history[lastUserIndex].content : "";
   if (!text.trim()) throw new Error("aucun message de l'utilisateur dans cette conversation");
 
-  // L'agent attendait la réponse à SA question : ce message l'est.
+  // L'agent attendait la réponse à SA question : ce message l'est, le même run reprend.
   const waiting = await store.pendingQuestion?.(input.conversationId);
-  if (waiting) {
-    await opencode.session.form.reply({ sessionID: waiting.sessionId, formID: waiting.formId, answer: formAnswer(waiting.fields, text) as never });
+  if (waiting && await resumable(harness, waiting.sessionId)) {
+    const answer = Object.values(formAnswer(waiting.fields, text))[0] ?? text;
+    const run: BoundRun = bridge.binding(waiting.sessionId)?.runId === waiting.runId
+      ? bridge.binding(waiting.sessionId)!
+      : {
+        runId: waiting.runId, sessionId: waiting.sessionId, agentId: input.agent.id, workspaceId: input.agent.workspace_id,
+        projectId: input.agent.project_id, conversationId: input.conversationId, actingUserId: input.actingUserId ?? null, kind: "chat",
+      };
     await store.updateRun(waiting.runId, { status: "running", pending_question: null, finished_at: null });
     await store.insertEvent(waiting.runId, input.agent.id, "status", { message: "Réponse reçue : je reprends." });
+    bridge.bind({ ...run, actingUserId: input.actingUserId ?? run.actingUserId ?? null });
+    const { agent, state } = await agentOf(deps, input.agent.id);
+    await openAgentSession(harness, state, agent, {
+      sessionId: waiting.sessionId, resume: !harness.sessions.has(waiting.sessionId), feed: bridge.feed, extraTools: deps.agents?.extraTools,
+      firstMessage: `Réponse de la personne à ta question : ${Array.isArray(answer) ? answer.join(", ") : answer}`,
+    });
     return { ok: true, run_id: waiting.runId, answered: true };
   }
+  // Une question d'avant la bascule (session OpenCode) : elle ne se reprend pas, le message ouvre un tour neuf.
+  if (waiting) await store.updateRun(waiting.runId, { status: "cancelled", pending_question: null, finished_at: new Date().toISOString() });
 
   // Un tour est déjà en cours : le message le pilote, sans second run.
   const active = await store.activeRun(input.conversationId);
-  if (active) {
-    await opencode.sessions.prompt({ sessionID: active.sessionId, text, delivery: "steer" });
+  if (active && isSdkSessionId(active.sessionId)) {
+    const open = harness.sessions.get(active.sessionId);
+    if (open && !open.isClosed) open.push(text);
+    else {
+      const { agent, state } = await agentOf(deps, input.agent.id);
+      await openAgentSession(harness, state, agent, {
+        sessionId: active.sessionId, resume: await resumable(harness, active.sessionId), firstMessage: text, feed: bridge.feed, extraTools: deps.agents?.extraTools,
+      });
+    }
     return { ok: true, run_id: active.runId, injected: true };
   }
 
   const conv = await store.conversation(input.conversationId, input.agent.id);
   if (!conv) throw new Error("conversation introuvable pour cet agent");
 
-  // L'agent FounderOS : son profil à jour et le modèle de CE tour (palier,
-  // critère, AgentPilot, ou le choix du composer). Sans support d'agent, le
-  // modèle « fournisseur/modèle » du composer s'applique tel quel.
-  const prepared = deps.agents
-    ? await prepareAgent(deps.agents, input.agent.id, text, input.model, history.reduce((n, m) => n + m.content.length, 0))
-    : null;
-  const model = prepared
-    ? { providerID: PROVIDER_ID, id: modelForRoute(prepared.profile, "standard") }
-    : parseModelRef(input.model);
-
-  let sessionId: string;
+  const { agent, state } = await agentOf(deps, input.agent.id, input.model);
+  const resume = await resumable(harness, conv.sessionId);
+  const sessionId = resume ? conv.sessionId! : randomUUID();
   let prompt = text;
-  if (!conv.sessionId) {
-    const directory = await harness.agentDir(input.agent.id);
-    const session = await opencode.sessions.create({
-      location: { directory },
-      metadata: { workspace_id: input.agent.workspace_id, agent_id: input.agent.id, conversation_id: input.conversationId },
-      ...(prepared ? { agent: AGENT_ID } : {}),
-      ...(model ? { model } : {}),
-    });
-    sessionId = session.id;
+  if (!resume) {
     await store.setConversationSession(input.conversationId, sessionId);
     prompt = seedText(history.slice(0, Math.max(0, lastUserIndex)), text);
-  } else {
-    sessionId = conv.sessionId;
-    if (model && !prepared) await opencode.session.switchModel({ sessionID: sessionId, model });
   }
-  // Lu par les hooks de l'instance quand la requête du tour part.
-  if (prepared) deps.agents!.state.turnModels.set(sessionId, prepared.choice.model);
-  if (deps.agents && input.runContext) deps.agents.state.runContexts.set(sessionId, input.runContext);
+  const choice = await chooseModel(deps, agent, state, sessionId, text, input.model, history.reduce((n, m) => n + m.content.length, 0));
 
   const meta = { kind: "chat" as RunKind, ...(input.meta ?? {}), ...(input.runContext ? { run_context: input.runContext } : {}) };
   const runId = await store.createRun({ agent: input.agent, conversationId: input.conversationId, sessionId, via: "chat", meta, runId: input.runId ?? null });
-  if (prepared) {
-    const c = prepared.choice;
-    await store.insertEvent(runId, input.agent.id, "status", {
-      message: `Moteur OpenCode · modèle ${c.model} · palier ${c.tier}${c.need ? ` · critère ${c.need}` : ""}.`,
-    });
-  }
+  await store.insertEvent(runId, input.agent.id, "status", { message: engineLine(choice) });
   // Attaché AVANT le message : aucun événement du tour ne peut passer à côté.
   bridge.bind({
     runId, sessionId, agentId: input.agent.id, workspaceId: input.agent.workspace_id,
     projectId: input.agent.project_id, conversationId: input.conversationId,
     actingUserId: input.actingUserId ?? null, kind: "chat", meta,
   });
-  await opencode.sessions.prompt({ sessionID: sessionId, text: prompt, metadata: { run_id: runId } });
+  await openAgentSession(harness, state, agent, {
+    sessionId, resume, feed: bridge.feed, extraTools: deps.agents?.extraTools,
+    firstMessage: withRunContext(prompt, input.runContext, agent.profile.runNotes),
+  });
   return { ok: true, run_id: runId, queued: true };
 }
 
@@ -210,37 +222,23 @@ export async function startTaskRun(
   } & TurnExtras,
 ): Promise<ChatTurn> {
   const { harness, store, bridge } = deps;
-  const opencode = harness.opencode;
-  const prepared = deps.agents ? await prepareAgent(deps.agents, input.agent.id, input.text, input.model, input.text.length) : null;
-  const model = prepared ? { providerID: PROVIDER_ID, id: modelForRoute(prepared.profile, "standard") } : parseModelRef(input.model);
-  const directory = await harness.agentDir(input.agent.id);
-  const session = await opencode.sessions.create({
-    location: { directory },
-    title: `${input.kind} ${input.runId ?? ""}`.trim(),
-    metadata: { workspace_id: input.agent.workspace_id, agent_id: input.agent.id, kind: input.kind, ...(input.runId ? { run_id: input.runId } : {}) },
-    ...(prepared ? { agent: AGENT_ID } : {}),
-    ...(model ? { model } : {}),
-    ...(input.unattended ? { permissions: [{ action: "question", resource: "*", effect: "deny" as const }] } : {}),
-  });
-  const sessionId = session.id;
-  if (prepared) deps.agents!.state.turnModels.set(sessionId, prepared.choice.model);
-  if (deps.agents && input.runContext) deps.agents.state.runContexts.set(sessionId, input.runContext);
+  const { agent, state } = await agentOf(deps, input.agent.id, input.model);
+  const sessionId = randomUUID();
+  const choice = await chooseModel(deps, agent, state, sessionId, input.text, input.model, input.text.length);
 
   const meta = { kind: input.kind, ...(input.meta ?? {}), ...(input.runContext ? { run_context: input.runContext } : {}) };
   const runId = await store.createRun({
     agent: input.agent, conversationId: null, sessionId, via: input.via ?? input.kind, runId: input.runId ?? null, meta,
   });
-  if (prepared) {
-    const c = prepared.choice;
-    await store.insertEvent(runId, input.agent.id, "status", {
-      message: `Moteur OpenCode · ${input.kind} · modèle ${c.model} · palier ${c.tier}${c.need ? ` · critère ${c.need}` : ""}.`,
-    });
-  }
+  await store.insertEvent(runId, input.agent.id, "status", { message: engineLine(choice, input.kind) });
   bridge.bind({
     runId, sessionId, agentId: input.agent.id, workspaceId: input.agent.workspace_id,
     projectId: input.agent.project_id, conversationId: null, actingUserId: input.actingUserId ?? null,
     kind: input.kind, meta,
   });
-  await opencode.sessions.prompt({ sessionID: sessionId, text: input.text, metadata: { run_id: runId } });
+  await openAgentSession(harness, state, agent, {
+    sessionId, resume: false, unattended: input.unattended, feed: bridge.feed, extraTools: deps.agents?.extraTools,
+    firstMessage: withRunContext(input.text, input.runContext, agent.profile.runNotes),
+  });
   return { ok: true, run_id: runId, queued: true };
 }

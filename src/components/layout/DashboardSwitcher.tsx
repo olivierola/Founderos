@@ -62,7 +62,7 @@ export function DashboardSwitcher() {
           aria-label="Changer de dashboard"
           title={activeDef.label}
         >
-          <span className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-primary-foreground", activeDef.color)}>
+          <span className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-white", activeDef.color)}>
             <ActiveIcon weight="fill" className="h-3.5 w-3.5" />
           </span>
           <span className="min-w-0 truncate text-[14px] font-semibold tracking-tight">{activeDef.label}</span>
@@ -80,7 +80,7 @@ export function DashboardSwitcher() {
               onSelect={() => navigate(`${base}/${dashboardLandingSlug(d.id)}`)}
               className={cn("rounded-xl", isActive && "bg-accent")}
             >
-              <span className={cn("mr-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-primary-foreground", d.color)}>
+              <span className={cn("mr-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white", d.color)}>
                 <Icon weight="fill" className="h-3.5 w-3.5" />
               </span>
               <span className="min-w-0 flex-1 truncate">{d.label}</span>
@@ -111,7 +111,7 @@ export function DashboardSwitcher() {
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Nouveau dashboard de service</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Un espace dédié à un service, ses collaborateurs, rooms, tâches et un hub Assets, séparé du reste.</p>
+            <p className="text-sm text-muted-foreground">Un espace dédié à un service, ses agents, rooms, tâches et un hub Assets, séparé du reste.</p>
             <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createService()} placeholder="ex. Marketing, Support, Finance…" />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setCreating(false)}>Annuler</Button>

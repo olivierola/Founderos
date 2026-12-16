@@ -208,7 +208,7 @@ export function itemsInGroup(module: ModuleNavItem, group: string): SubNavItem[]
  * fois pour toute l'organisation. Le travail quotidien (agents, missions,
  * ressources) vit dans les espaces (dashboards de service) ; la liste d'agents
  * en double, AI Ops infra, Fine-tuning, DevOps, Simulations, Test runs et
- * Vibe Code en page sont partis dans inutiles/ (voir inutiles/README.md).
+ * Vibe Code en page ont été retirés (leur code est dans l'historique git).
  */
 const GOVERNANCE_TO_ADMIN: Record<string, string> = {
   guardrails: "gov-guardrails", "agent-access": "gov-access", prompts: "gov-prompts",
@@ -325,7 +325,7 @@ export const MODULES: ModuleNavItem[] = [
 /**
  * Modules routés mais absents de la navigation. Vide depuis la refonte du
  * 24/11/2026 : les anciens (AI Ops infra, Fine-tuning, DevOps, Simulations,
- * Test runs, Dépôts, Vibe Code) sont dans inutiles/front, leurs adresses
+ * Test runs, Dépôts, Vibe Code) ont été retirés, leurs adresses
  * ramènent à l'accueil (router.tsx, FROZEN_PREFIXES).
  */
 export const HIDDEN_MODULES: ModuleNavItem[] = [];

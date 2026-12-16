@@ -451,7 +451,7 @@ export function AvatarPicker({
             )}
             {kind === "bot" && tab === "body" && (
               <>
-                <Section label="Corps" hint={look.body ? undefined : "En automatique, le nom du collaborateur choisit le corps."}>
+                <Section label="Corps" hint={look.body ? undefined : "En automatique, le nom de l'agent choisit le corps."}>
                   <button
                     type="button"
                     onClick={() => set("body", undefined)}

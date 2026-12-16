@@ -1,5 +1,5 @@
-// Agent company onboarding co-pilot — runs page-agent's live GUI loop INSIDE the
-// host page (the client's app or Agent company itself). Built into a standalone
+// Cyber onboarding co-pilot — runs page-agent's live GUI loop INSIDE the
+// host page (the client's app or Cyber itself). Built into a standalone
 // IIFE (public/onboarding-agent.js) that the widget injects when an agent has
 // copilot onboarding on and the user opts in.
 //

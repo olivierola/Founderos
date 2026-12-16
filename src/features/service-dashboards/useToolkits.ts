@@ -13,16 +13,45 @@ export interface ToolNeed {
   connected: boolean;
 }
 
+/** Le catalogue tel qu'il est rangé en cache. `configured: false` veut dire que
+ *  l'installation n'a pas de clé Composio — le catalogue est vide pour cette
+ *  raison, pas parce que la recherche ne trouve rien. */
+export interface ComposioCatalogData {
+  toolkits: ComposioToolkit[];
+  configured: boolean;
+}
+
+/**
+ * Le catalogue Composio : une seule requête, une seule forme.
+ *
+ * Plusieurs écrans la partagent sous la clé `composio_toolkits`. Tant que
+ * chacun écrivait sa propre forme dessous (tantôt le tableau, tantôt
+ * `{ toolkits, configured }`), le premier arrivé cassait les autres — ouvrir
+ * Outils › Applications puis Sets d'outils faisait tomber la page. D'où cette fabrique :
+ * tout le monde passe par elle.
+ */
+function catalogQuery() {
+  return {
+    queryKey: ["composio_toolkits"] as const,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async (): Promise<ComposioCatalogData> => {
+      const res = await callEdge<{ toolkits?: ComposioToolkit[]; configured?: boolean }>("composio-catalog", {});
+      return {
+        toolkits: Array.isArray(res?.toolkits) ? res.toolkits : [],
+        configured: res?.configured !== false,
+      };
+    },
+  };
+}
+
+/** Le catalogue entier, et s'il est configuré. */
+export function useComposioCatalog() {
+  return useQuery(catalogQuery());
+}
+
 /** Composio's catalogue, fetched once and shared by every card on the page. */
 export function useComposioToolkits() {
-  return useQuery({
-    queryKey: ["composio_toolkits"],
-    staleTime: 10 * 60 * 1000,
-    queryFn: async () => {
-      const res = await callEdge<{ toolkits: ComposioToolkit[] }>("composio-catalog", {});
-      return res.toolkits ?? [];
-    },
-  });
+  return useQuery({ ...catalogQuery(), select: (d: ComposioCatalogData) => d.toolkits });
 }
 
 /** slug → connection status for this project (source = composio). */
